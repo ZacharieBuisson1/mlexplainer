@@ -447,6 +447,7 @@ jobs:
 Notes :
 - Les SHA ont été résolus le 2026-12-17 depuis les tags avec `gh api repos/<action>/commits/<tag>`. Épingler par SHA (comme feedwren pour les actions tierces) protège contre un tag déplacé ; dependabot les tient à jour (§3.5).
 - La matrice compte 8 jobs de test plus 4 autres. Le repo est public, les minutes sont donc gratuites.
+- Après la 1.1.0, macOS 3.15 a été retiré de la matrice : les runners macOS restaient souvent plus d'une heure en file (macOS ne teste plus que 3.12).
 - `--preview-features audit-command` : vérifier, au moment de la migration, si `uv audit` est toujours en preview dans la version d'uv utilisée.
 
 ### 3.3 `.github/workflows/release.yml` (Trusted Publishing, déclenché par tag)
