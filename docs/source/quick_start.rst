@@ -52,7 +52,7 @@ or display one in a notebook as the last expression of a cell. The figures are c
 outside pyplot: ``plt.show()`` ignores them and there is nothing to close. Useful
 keyword arguments: ``features_to_explain`` (a subset of ``features``), ``q`` (number of
 quantiles, ``"auto"`` by default), ``threshold_nb_values`` and ``style``, a
-:class:`~mlexplainer.visualization.style.PlotStyle` for the size, the resolution, the
+:class:`~mlexplainer.visualization.PlotStyle` for the size, the resolution, the
 colors and the format of the target axis:
 
 .. code-block:: python
@@ -99,7 +99,7 @@ a group of ``n`` rows has a standard error of ``sqrt(p(1 - p) / n)``: about 0.05
 for a rate ``p = 0.2`` and 50 rows, the size of the differences of rate the check
 reads. Fewer rows per group would flag noise as inconsistencies. ``"auto"`` gives
 20 quantiles for 1,000 rows, 10 for 500 and 4 for 200; below 100 non-missing
-rows it keeps 2 quantiles and warns. :func:`~mlexplainer.utils.quantiles.auto_quantiles`
+rows it keeps 2 quantiles and warns. :func:`~mlexplainer.validation.auto_quantiles`
 exposes the rule, with its ``max_q`` and ``min_group_size`` parameters.
 ``explain(q="auto")`` applies the same rule to the target rate curves. An integer
 ``q`` sets the number of quantiles; ``q=None`` means ``"auto"``. Whatever ``q``, a
@@ -150,8 +150,9 @@ Key concepts
 * Binary target: :class:`~mlexplainer.BinaryMLExplainer` and
   :class:`~mlexplainer.BinaryMLPredictor`.
 * Multiclass target (one label among several): :class:`~mlexplainer.MulticlassMLExplainer`
-  and :class:`~mlexplainer.MulticlassMLPredictor`. True multilabel targets (several
-  labels per row) are not supported.
+  and :class:`~mlexplainer.MulticlassMLPredictor`. Multilabel models (several labels
+  per row, such as a ``MultiOutputClassifier``) are not supported: the constructors
+  raise a ``ValueError``.
 
 **Feature types**
 

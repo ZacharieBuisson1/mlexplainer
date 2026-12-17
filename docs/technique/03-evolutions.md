@@ -7,6 +7,18 @@ Ce document fait suite à la [synthèse](README.md) et aux audits [01](01-modern
 
 ---
 
+## 0. État à la 2.0.0
+
+Les jalons 3 (1.2.0) et 4 (2.0.0) sont livrés. Les sections suivantes gardent le raisonnement d'origine ; les chemins de fichiers qu'elles citent sont ceux de la 1.x.
+
+- **Livré en 2.0.0** : #59 (`correctness_features` en `DataFrame`, `q="auto"` par défaut), #60 (base commune `BaseMLExplainer`, `explain()` renvoie des `Figure`, `PlotStyle`), #61 (sortie des predictors avec `base_value` et `output_space`), #62 (noms `Multiclass*`, arguments mot-clé, retraits des alias et de `ShapWrapper`).
+- **Arborescence 2.0** : `compute_shap()` vit dans `core/shap.py` ; les bases dans `explainers/_base.py` et `predictors/_base.py` ; la validation dans `validation/consistency.py` et `validation/grouping.py` (ex `utils/quantiles.py`) ; `utils/` n'existe plus. La table « ancien chemin → nouveau chemin » est dans `docs/source/migration.rst`.
+- **API figée** : chaque paquet public déclare `__all__`, les modules internes sont préfixés par `_`, tout argument après le premier est mot-clé, et `tests/test_public_api.py` compare l'API à l'instantané `tests/public_api.txt` (règle 9 du CLAUDE.md, D9).
+- **Multilabel** : un modèle multi-sorties lève un `ValueError` explicite ; il n'est pas prévu de le supporter.
+- **Reste à faire** : #33 (comparaison des jeux, 2.1.0) et #16 (régression, 2.2.0), décrits aux §2 et §4. Ils s'ajoutent sans rupture sur la base commune : #33 étend `BaseMLExplainer` et `assign_groups(bins=...)`, #16 ajoute un `RegressorModel` et réutilise `OutputSpace`.
+
+---
+
 ## 1. Résumé
 
 - **Deux tickets se ferment** : #14 (sortie lisible de `correctness_features`) fait doublon avec #59, et #18 (mypy) est soldé par #55 (ty bloquant en CI).

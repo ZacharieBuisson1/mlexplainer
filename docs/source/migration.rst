@@ -1,77 +1,239 @@
-Migrating to 2.0
-================
+Migrating from 1.x to 2.0
+=========================
 
-Version 2.0.0 changes some names, signatures and outputs. Version 1.2 announces
-each change with a warning, and already offers the new behaviour: code that runs
-without any of these warnings on 1.2 keeps working on 2.0.0.
+Version 2.0.0 changes names, signatures, outputs and the layout of the package. It
+removes everything 1.2 deprecated, and freezes the public API so that later versions
+cannot break it by accident (see `Public API`_).
 
-Two categories of warnings are used:
+**How to migrate.** Version 1.2 announces most changes with a warning, and already
+offers the 2.0 behaviour. The safest path is:
 
-* ``DeprecationWarning``: a name or a parameter that 2.0.0 removes;
-* ``FutureWarning``: a call that stays valid, but whose result changes in 2.0.0.
-
-Each warning points at the line of your code that triggers it. Python hides
-``DeprecationWarning`` outside ``__main__`` by default: to list them all, run your
-code or your tests with ``python -W error::DeprecationWarning`` or
-``pytest -W error::DeprecationWarning``.
+1. upgrade to 1.2 and run your code or your tests with
+   ``python -W error::DeprecationWarning -W error::FutureWarning`` (or
+   ``pytest -W error::DeprecationWarning -W error::FutureWarning``), then fix each
+   warning with the tables below. Python hides ``DeprecationWarning`` outside
+   ``__main__`` by default;
+2. upgrade to 2.0 and fix the imports with the `Moved modules`_ table: 2.0.0
+   reorganises the package without keeping the old modules.
 
 Summary
 -------
 
 .. list-table::
    :header-rows: 1
-   :widths: 40 15 45
+   :widths: 45 55
 
    * - 1.x code
-     - Warning
-     - 2.0 code, available since 1.2
-   * - ``MultilabelMLExplainer``
-     - Deprecation
-     - ``MulticlassMLExplainer``, same arguments
-   * - ``MultilabelMLPredictor``
-     - Deprecation
-     - ``MulticlassMLPredictor``, same arguments, 2.0 output (see below)
+     - 2.0 code
+   * - ``MultilabelMLExplainer``, ``MultilabelMLPredictor``
+     - ``MulticlassMLExplainer``, ``MulticlassMLPredictor``, same arguments; the
+       predictor returns the labels under ``result["labels"]``
    * - ``BinaryMLExplainer(x_train, y_train, features, model)``
-     - Deprecation
-     - ``BinaryMLExplainer(model, x_train=..., y_train=...)``; a positional argument
-       after ``model`` raises a ``TypeError`` in 2.0.0
+     - ``BinaryMLExplainer(model, x_train=..., y_train=...)``
    * - ``BinaryMLPredictor(model, x_train, pipeline)``
-     - Deprecation (``TypeError`` in 2.0)
      - ``BinaryMLPredictor(model, x_train=..., pipeline=...)``
+   * - any public function called with several positional arguments
+     - only the first argument is positional, see `Keyword-only arguments`_
    * - ``explainer.explain()``, ``explain(show=...)``
-     - Future
-     - ``figures = explainer.explain()``: always the figures, never displayed;
-       ``show`` raises a ``TypeError`` in 2.0.0
-   * - ``explainer.correctness_features()``, ``correctness_features(q=None)``,
-       ``correctness_features(as_frame=...)``
-     - Future
-     - ``explainer.correctness_features()``: a ``DataFrame``; ``as_frame`` raises a
-       ``TypeError`` in 2.0.0 (see below)
-   * - ``explainer.explain(demo_mode=True)``, ``pip install "mlexplainer[streamlit]"``
-     - Deprecation
-     - ``st.pyplot(fig)`` for each figure of ``explain()``; ``demo_mode`` raises a
-       ``TypeError`` and the ``streamlit`` extra is gone in 2.0.0
+     - ``figures = explainer.explain()``: always the figures, never displayed
+   * - ``explainer.correctness_features()``, ``correctness_features(as_frame=...)``
+     - ``explainer.correctness_features()``: a ``DataFrame``
+   * - ``explain(demo_mode=True)``, ``pip install "mlexplainer[streamlit]"``
+     - ``st.pyplot(fig)`` for each figure of ``explain()``
    * - ``explain(figsize=..., dpi=..., color=...)``
-     - None
      - ``explain(style=PlotStyle(figsize=..., dpi=..., target_color=...))``
    * - ``mlexplainer.visualization.plot_*_binary``, ``plot_*_multilabel``
-     - None
      - ``plot_numerical_feature``, ``plot_categorical_feature``,
-       ``plot_global_importance`` (see below)
+       ``plot_global_importance``
+   * - ``ShapWrapper(model).compute(df, features)``
+     - ``compute_shap(model, data=df[features])``
    * - ``explainer.string_features``, ``predictor.string_features``
-     - Deprecation
      - ``categorical_features``
-   * - ``mlexplainer.utils.get_index(column, df)``
-     - Deprecation
-     - ``mlexplainer.utils.get_index_of_features(df, column)``
+   * - ``mlexplainer.utils``
+     - removed: see `Removed names`_
+   * - a multilabel model (``MultiOutputClassifier``...)
+     - not supported: a ``ValueError`` instead of an obscure error
+   * - ``mlexplainer.explainers.shap.binary`` and the other old modules
+     - see `Moved modules`_
+
+Moved modules
+-------------
+
+2.0.0 reorganises the package: ``core`` holds the shared primitives and depends on no
+other subpackage, the explainers and the predictors hold their own base class, and
+the internal modules start with an underscore. No compatibility module is kept: an
+old path raises a ``ModuleNotFoundError``. Import the public names from the packages
+(``from mlexplainer import ...``, ``from mlexplainer.explainers import ...``): their
+``__all__`` is the public API, and stays put whatever the files are called.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - 1.x path
+     - 2.0 path
+   * - ``mlexplainer.core.base_explainer`` (``BaseMLExplainer``)
+     - ``mlexplainer.explainers`` (module ``explainers._base``, internal)
+   * - ``mlexplainer.core.base_predictor`` (``BaseMLPredictor``)
+     - ``mlexplainer.predictors`` (module ``predictors._base``, internal)
+   * - ``mlexplainer.core.base_text_explainer`` (``BaseTextExplainer``)
+     - ``mlexplainer.interpretation``
+   * - ``mlexplainer.explainers.shap``
+     - ``mlexplainer.explainers``
+   * - ``mlexplainer.explainers.shap.binary``
+     - ``mlexplainer.explainers.binary``
+   * - ``mlexplainer.explainers.shap.multilabel``
+     - ``mlexplainer.explainers.multiclass``
+   * - ``mlexplainer.explainers.shap.result`` (``compute_shap``, ``ShapResult``)
+     - ``mlexplainer.core.shap``, exported by ``mlexplainer.core`` and ``mlexplainer``
+   * - ``mlexplainer.explainers.shap.wrapper`` (``ShapWrapper``)
+     - removed: ``compute_shap``
+   * - ``mlexplainer.predictors.binary_predictor``
+     - ``mlexplainer.predictors.binary``
+   * - ``mlexplainer.predictors.multilabel_predictor``
+     - ``mlexplainer.predictors.multiclass``
+   * - ``mlexplainer.interpretation.text_explainer_template``
+     - ``mlexplainer.interpretation.template``
+   * - ``mlexplainer.interpretation.text_explainer_llm``
+     - ``mlexplainer.interpretation.llm``
+   * - ``mlexplainer.interpretation.model_cache`` (``LLMModelCache``)
+     - ``mlexplainer.interpretation`` (module ``interpretation._model_cache``,
+       internal)
+   * - ``mlexplainer.validation.feature_interpretation``
+     - ``mlexplainer.validation.consistency``, exported by ``mlexplainer.validation``
+   * - ``mlexplainer.utils.quantiles`` (``assign_groups``, ``group_bounds``,
+       ``auto_quantiles``)
+     - ``mlexplainer.validation.grouping``, exported by ``mlexplainer.validation``
+   * - ``mlexplainer.utils.feature_types`` (``split_feature_types``,
+       ``FeatureTypes``)
+     - ``mlexplainer.core._feature_types``, internal
+   * - ``mlexplainer.utils.data_processing``
+     - removed (see `Removed names`_)
+   * - ``mlexplainer.visualization.shap_plots``, ``visualization.target_plots``
+     - ``visualization._shap_plots``, ``visualization._target_plots``, internal:
+       use the functions of ``mlexplainer.visualization``
+
+Removed names
+-------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+
+   * - Removed in 2.0.0
+     - Replacement
+   * - ``MultilabelMLExplainer``, ``MultilabelMLPredictor``
+     - ``MulticlassMLExplainer``, ``MulticlassMLPredictor``
+   * - ``ShapWrapper`` (``calculate``, ``compute``, ``output_space``)
+     - ``compute_shap(model, data=df[features])``; the unit of the SHAP values is
+       ``explained_output_space(TreeExplainer(model))`` (``mlexplainer.core``), or
+       ``predictor.output_space``
+   * - ``explainer.string_features``, ``predictor.string_features``,
+       ``FeatureTypes.string``
+     - ``categorical_features``: text features are explained as categorical ones
+   * - ``mlexplainer.utils.get_index(column, df)`` and
+       ``get_index_of_features(df, column)``
+     - ``list(df.columns).index(column)``
+   * - ``mlexplainer.utils.is_in_quantile``
+     - ``assign_groups(x, bins=bounds)`` gives the group of every value
+   * - ``mlexplainer.utils.group_values(x, y, q)``
+     - ``groups, q = assign_groups(x, q=q)``, then
+       ``y.groupby(groups.to_numpy(), dropna=False).agg(["mean", "size"])``
+   * - ``mlexplainer.utils.nb_min_quantiles``
+     - internal: ``assign_groups`` applies it
+   * - ``mlexplainer.utils.target_groupby_category``, ``split_feature_types``,
+       ``FeatureTypes``
+     - internal
+   * - ``from mlexplainer.core import BaseTextExplainer``
+     - ``from mlexplainer.interpretation import BaseTextExplainer``
+   * - ``MulticlassMLExplainer.ymean_train``
+     - ``(y_train == label).mean()`` per class
+   * - ``mlexplainer.utils.data_processing.calculate_min_max_value``
+     - none: only the explainers used it
+   * - ``mlexplainer.validation.validate_single_feature_interpretation``
+     - ``mlexplainer.validation.feature_consistency_frame``, same arguments
+   * - ``uses_quantile_groups``
+     - ``assign_groups`` returns ``q=None`` when it groups value by value
+   * - the ``streamlit`` extra, ``explain(demo_mode=True)``
+     - ``st.pyplot(fig)``, see `Streamlit`_
+
+Keyword-only arguments
+----------------------
+
+In 2.0.0, every public function, method and class takes at most one positional
+argument: the model, the data or the observation it works on. Every other argument
+is keyword-only, and a positional one raises a ``TypeError``. Passing arguments by
+keyword works with every version, so code written this way runs on 1.x and 2.0.
+
+.. code-block:: python
+
+   # 1.x
+   explainer = BinaryMLExplainer(x_train, y_train, features, model)
+   predictor = MulticlassMLPredictor(model, x_train, ["bronze", "silver", "gold"])
+
+   # 2.0
+   explainer = BinaryMLExplainer(model, x_train=x_train, y_train=y_train)
+   predictor = MulticlassMLPredictor(
+       model, x_train=x_train, label_names=["bronze", "silver", "gold"]
+   )
+
+The signatures that change:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - 1.x
+     - 2.0
+   * - ``BinaryMLExplainer(x_train, y_train, features, model)``, same for
+       ``MulticlassMLExplainer``
+     - ``BinaryMLExplainer(model, *, x_train, y_train, features=None, ...)``
+   * - ``BinaryMLPredictor(model, x_train, pipeline)``,
+       ``MulticlassMLPredictor(model, x_train, label_names, pipeline)``
+     - ``BinaryMLPredictor(model, *, x_train, pipeline=None, on_unknown="warn")``
+   * - ``predict_with_contributions(observation, decimals)``
+     - ``predict_with_contributions(observation, *, decimals=4)``
+   * - ``compute_shap(model, data)``
+     - ``compute_shap(model, *, data, positive_class_only=True, explainer=None)``
+   * - ``ShapResult(values, base_values, feature_names, output_names)``
+     - ``ShapResult(shap_values=..., base_values=..., feature_names=...,
+       output_names=...)``
+   * - ``shap_drift(reference, current)``
+     - ``shap_drift(reference, *, current, n_bins=10)``
+   * - ``plot_numerical_feature(x, shap_values, y=...)``,
+       ``plot_categorical_feature(x, shap_values, y=...)``
+     - ``plot_numerical_feature(x, *, shap_values, y, ...)``
+   * - ``PlotStyle((12, 6), 120)``
+     - ``PlotStyle(figsize=(12, 6), dpi=120)``
+   * - ``assign_groups(x, q, threshold_nb_values)``,
+       ``group_bounds(x, q, threshold_nb_values)``
+     - ``assign_groups(x, *, q="auto", threshold_nb_values=15, bins=None)``
+   * - ``feature_consistency_frame(x_train, y_binary, feature, ...)``,
+       ``concat_consistency_frames(frames, names)``
+     - ``feature_consistency_frame(x_train, *, y_binary, feature, ...)``,
+       ``concat_consistency_frames(frames, *, names)``
+   * - ``TextExplainerTemplate(language, feature_name_mapping)``
+     - ``TextExplainerTemplate(language="fr", *, feature_name_mapping=None)``
+   * - ``TextExplainerLLM(language, model_name, quantization, max_new_tokens,
+       temperature)``
+     - ``TextExplainerLLM(language="fr", *, model_name=..., ...)``
+   * - ``generate_explanation(prediction, contributions, values, top_n,
+       target_name, **kwargs)``
+     - ``generate_explanation(prediction, *, contributions, values, top_n=3,
+       target_name=None, output_space=None)``; ``TextExplainerLLM`` adds
+       ``max_new_tokens`` and ``temperature``. An unknown keyword raises a
+       ``TypeError`` (1.x ignored it)
+   * - ``top_features(contributions, values, top_n)``
+     - ``top_features(contributions, *, values, top_n=3)``
+   * - ``LLMModelCache.get_model(model_name, quantization)``
+     - ``get_model(model_name, *, quantization="4bit", ...)``
 
 Multiclass classes
 ------------------
 
-``MultilabelMLExplainer`` and ``MultilabelMLPredictor`` explain **multiclass**
-models (one label among several per row); true multilabel models are not
-supported. They are renamed ``MulticlassMLExplainer`` and ``MulticlassMLPredictor``.
-The old names still work in 1.x: they warn when imported and when instantiated.
+``MultilabelMLExplainer`` and ``MultilabelMLPredictor`` explained **multiclass**
+models (one label among several per row). They are renamed
+``MulticlassMLExplainer`` and ``MulticlassMLPredictor``; the old names are removed.
 
 .. code-block:: python
 
@@ -81,9 +243,9 @@ The old names still work in 1.x: they warn when imported and when instantiated.
    # 2.0
    from mlexplainer import MulticlassMLExplainer, MulticlassMLPredictor
 
-``MulticlassMLExplainer`` gives exactly the same results as
-``MultilabelMLExplainer``. ``MulticlassMLPredictor`` returns the 2.0 output: the
-labels move under a ``"labels"`` key, apart from the values of the observation.
+``MulticlassMLExplainer`` gives the same results as ``MultilabelMLExplainer``.
+``MulticlassMLPredictor`` moves the labels under a ``"labels"`` key, apart from the
+values of the observation:
 
 .. code-block:: python
 
@@ -97,35 +259,23 @@ labels move under a ``"labels"`` key, apart from the values of the observation.
    result["labels"]["gold"]["prediction"]
    result["values_after_processing"]
 
-Keyword arguments
------------------
-
-In 2.0.0, the model becomes the first argument of the explainers, and every other
-argument is keyword-only, for the explainers and the predictors. A positional
-argument after ``model`` raises a ``TypeError``. Passing arguments by keyword works
-with every version:
-
-.. code-block:: python
-
-   # 1.x
-   explainer = BinaryMLExplainer(x_train, y_train, features, model)
-
-   # 2.0
-   explainer = BinaryMLExplainer(model, x_train=x_train, y_train=y_train)
-   explainer = BinaryMLExplainer(
-       x_train=x_train, y_train=y_train, features=features, model=model
-   )
-   predictor = BinaryMLPredictor(model, x_train=x_train, pipeline=pipeline)
+**Multilabel models are not supported.** A model with several outputs, one per label
+(a ``MultiOutputClassifier``, a scikit-learn forest fitted on several target
+columns), now raises a ``ValueError`` in the constructor of the explainers and of
+the predictors; 1.x failed later, with an ``IndexError`` or an error of shap. A model
+whose ``predict_proba`` returns one array per output is caught when the predictor
+predicts. Explain each output with its own model instead, for example each
+estimator of ``MultiOutputClassifier.estimators_``.
 
 Features read from the model
 ----------------------------
 
-In 2.0.0, ``features`` is optional (#62). By default the explainers explain the
-features the model was trained on, with the rule of the predictors:
-``model.feature_names_in_`` (scikit-learn, XGBoost, LightGBM trained on a
-``DataFrame``), else ``feature_names_`` (CatBoost). A model trained on a numpy array
-records no name, or placeholders (``"0"``, ``"Column_0"``): the columns of
-``x_train`` are then its inputs, and their number must match ``n_features_in_``.
+``features`` is optional. By default the explainers explain the features the model
+was trained on, with the rule of the predictors: ``model.feature_names_in_``
+(scikit-learn, XGBoost, LightGBM trained on a ``DataFrame``), else
+``feature_names_`` (CatBoost). A model trained on a numpy array records no name, or
+placeholders (``"0"``, ``"Column_0"``): the columns of ``x_train`` are then its
+inputs, and their number must match ``n_features_in_``.
 
 The inputs are also checked earlier:
 
@@ -157,11 +307,8 @@ the same in a script, a server or a notebook:
 
 .. code-block:: python
 
-   # 1.x, or 1.2 with show=True
+   # 1.x
    explainer.explain(q=10)
-
-   # 1.2, opt-in
-   figures = explainer.explain(show=False, q=10)
 
    # 2.0
    figures = explainer.explain(q=10)
@@ -174,10 +321,9 @@ The other changes of ``explain()``:
 * it takes explicit keyword arguments instead of ``**kwargs``: a misspelt argument
   raises a ``TypeError`` instead of being ignored;
 * ``figsize``, ``dpi`` and ``color`` move to a
-  :class:`~mlexplainer.visualization.style.PlotStyle`, passed as ``style``.
-  Passing them raises a ``TypeError``. ``color`` becomes ``target_color``; the
-  colors of the SHAP values, the markers and the format of the target axis are new
-  options;
+  :class:`~mlexplainer.visualization.PlotStyle`, passed as ``style``. Passing them
+  raises a ``TypeError``. ``color`` becomes ``target_color``; the colors of the SHAP
+  values, the markers and the format of the target axis are new options;
 * its default is ``q="auto"``, as for ``correctness_features()``, and ``q=None`` means
   ``"auto"`` too (in 1.x, the default was 20 and ``q=None`` drew one point per
   distinct value);
@@ -217,10 +363,11 @@ a test set with the groups of the training set) instead of ``q``.
      - 2.0
    * - ``plot_feature_target_numerical_binary`` and
        ``plot_shap_values_numerical_binary``
-     - ``plot_numerical_feature(x, shap_values, y=..., groups=..., ax=..., style=...)``
+     - ``plot_numerical_feature(x, shap_values=..., y=..., groups=..., ax=...,
+       style=...)``
    * - ``plot_feature_target_categorical_binary`` and
        ``plot_shap_values_categorical_binary``
-     - ``plot_categorical_feature(x, shap_values, y=..., ax=..., style=...)``
+     - ``plot_categorical_feature(x, shap_values=..., y=..., ax=..., style=...)``
    * - ``plot_*_multilabel``
      - one call per class, on the axes of your choice
    * - the global importance chart of ``explain()``
@@ -228,21 +375,22 @@ a test set with the groups of the training set) instead of ``q``.
 
 .. code-block:: python
 
-   from mlexplainer.utils.quantiles import assign_groups
+   from mlexplainer.validation import assign_groups
    from mlexplainer.visualization import plot_numerical_feature
 
    j = explainer.features.index("age")
-   groups, q = assign_groups(x_train["age"], "auto")
+   groups, q = assign_groups(x_train["age"], q="auto")
    fig = plot_numerical_feature(
        x_train["age"],
-       explainer.shap_values_train[:, j],
+       shap_values=explainer.shap_values_train[:, j],
        y=(y_train == explainer.positive_class).astype(int),
        groups=groups,
    )
 
 The helpers of ``visualization.shap_plots`` and ``visualization.target_plots``
 (``plot_shap_scatter``, ``colorize_yticklabel_shap``, ``creneau``, ``add_nans``,
-``reformat_y_axis``...) are replaced by the drawing functions these modules now hold.
+``reformat_y_axis``...) are removed; the drawing code that replaced them is internal
+(``visualization._shap_plots``, ``visualization._target_plots``).
 
 Consistency checks
 ------------------
@@ -264,9 +412,6 @@ continuous feature. In 2.0.0 (#59):
    checks = explainer.correctness_features(q=10)
    checks["age"]  # [('-2.069', '-1.097', True), ...]
 
-   # 1.2, opt-in
-   checks = explainer.correctness_features(q="auto", as_frame=True)
-
    # 2.0
    checks = explainer.correctness_features()
    checks.loc["age"]               # one row per group of "age"
@@ -275,36 +420,28 @@ continuous feature. In 2.0.0 (#59):
 The ``DataFrame`` is indexed by ``(feature, group)``, with a ``class`` level first
 for ``MulticlassMLExplainer``, and has the columns ``lower``, ``upper``,
 ``target_rate``, ``shap_mean``, ``n`` and ``consistent``. ``consistent`` holds the
-boolean of the 1.x tuples. Its format is the one of ``as_frame=True`` in 1.2,
-unchanged.
+boolean of the 1.x tuples.
 
 There is no option to group a continuous feature value by value any more: one-row
 groups have no meaningful target rate. A numerical feature with at most 15 distinct
 values (``threshold_nb_values``) is still grouped value by value, whatever ``q``.
 
-The functions behind it change accordingly:
+The grouping functions move from ``mlexplainer.utils.quantiles`` to
+``mlexplainer.validation`` (module ``validation.grouping``):
 
-* ``mlexplainer.validation.validate_single_feature_interpretation`` (the tuples of
-  one feature) is removed: use
-  :func:`~mlexplainer.validation.feature_interpretation.feature_consistency_frame`,
-  which takes the same arguments and returns the rows of one feature;
-* in :mod:`mlexplainer.utils.quantiles`, ``q=None`` means ``"auto"`` for
-  ``assign_groups`` and ``group_values`` too, and their default is ``"auto"``. When
-  a feature is grouped value by value, the ``q`` they return is ``None`` instead of
-  the ``q`` passed in;
-* ``nb_min_quantiles(x, q)`` requires ``q``: its adaptive branch (``q=None``),
-  which no code path reached, is removed. Use ``auto_quantiles(x)`` instead;
-* ``uses_quantile_groups`` is removed: ``assign_groups`` returns ``q=None`` when it
-  groups value by value.
-
-New in 2.0.0, as a step towards comparing a training and a test set (#33):
-``group_bounds(x_train, q)`` returns the bounds of the groups, and
-``assign_groups(x_test, bins=bounds)`` cuts other data with them.
+* ``assign_groups``, ``group_bounds`` and ``auto_quantiles``: ``q=None`` means
+  ``"auto"``, their default. When a feature is grouped value by value, the ``q``
+  they return is ``None``;
+* ``group_bounds(x_train, q=q)`` returns the bounds of the groups, and
+  ``assign_groups(x_test, bins=bounds)`` cuts other data with them, a step towards
+  comparing a training and a test set (#33);
+* ``group_values``, ``is_in_quantile`` and ``nb_min_quantiles`` are removed (see
+  `Removed names`_).
 
 Streamlit
 ---------
 
-``demo_mode=True`` sent each figure to Streamlit. It is removed in 2.0.0, with the
+``demo_mode=True`` sent each figure to Streamlit. It is removed, with the
 ``streamlit`` extra: mlexplainer no longer imports streamlit. Install streamlit
 yourself and render the returned figures:
 
@@ -315,47 +452,23 @@ yourself and render the returned figures:
    for fig in explainer.explain().values():
        st.pyplot(fig)
 
-Predictor outputs
------------------
+Predictors
+----------
 
-Since 1.2, both predictors add two keys, without removing any:
+Outputs
+~~~~~~~
+
+Both predictors return, for each explained output, ``prediction``, ``base_value``,
+``output_space`` and ``contributions``:
 
 * ``base_value``: the SHAP base value, rounded like the contributions;
 * ``output_space``: ``"log_odds"`` for boosting models (XGBoost, LightGBM, CatBoost,
   scikit-learn gradient boosting), ``"probability"`` for scikit-learn forests.
 
 ``base_value + sum(contributions.values())`` equals the raw output of the model in
-``output_space``. With ``MulticlassMLPredictor``, the two keys are inside each entry
-of ``result["labels"]``.
-
-Predictors in 2.0.0
--------------------
-
-Keyword-only arguments
-~~~~~~~~~~~~~~~~~~~~~~
-
-``model`` is the only positional argument of ``BinaryMLPredictor`` and
-``MulticlassMLPredictor``; any other positional argument raises a ``TypeError``
-(1.2 warned). The same holds for the options of ``predict_with_contributions()`` and
-``predict_with_text_explanation()``: only the observation is positional.
-
-.. code-block:: python
-
-   # 1.x
-   BinaryMLPredictor(model, x_train, pipeline)
-   MulticlassMLPredictor(model, x_train, ["bronze", "silver", "gold"])
-
-   # 2.0
-   BinaryMLPredictor(model, x_train=x_train, pipeline=pipeline)
-   MulticlassMLPredictor(model, x_train=x_train, label_names=["bronze", "silver", "gold"])
-
-Multiclass output
-~~~~~~~~~~~~~~~~~
-
-The 1.x layout, with the labels at the root next to the ``values_*`` keys, is gone:
-``MultilabelMLPredictor`` now returns the same result as ``MulticlassMLPredictor``,
-with the labels under ``result["labels"]``. The name itself is still a deprecated
-alias; use ``MulticlassMLPredictor``.
+``output_space``. With ``MulticlassMLPredictor``, the entries sit under
+``result["labels"]``. The ``shap_wrapper`` attribute is removed: read the unit with
+the ``output_space`` property.
 
 Text explanations
 ~~~~~~~~~~~~~~~~~
@@ -379,9 +492,11 @@ typo such as ``target_nme="churn"`` used to pass silently).
    * - ``MulticlassMLPredictor``: ``target_name=`` raised an obscure ``TypeError``
      - ``ValueError``: each sentence names its class, set ``label_names``
    * - ``text_explainer._extract_top_features(...)``
-     - ``text_explainer.top_features(...)``, now public
+     - ``text_explainer.top_features(contributions, values=..., top_n=...)``
 
-``predict_with_contributions()`` takes only ``decimals`` besides the observation.
+``mode="llm"`` and ``TextExplainerLLM`` are **experimental**: their text is not
+reproducible and their options may change in a minor version (see
+:doc:`interpretation`).
 
 Feature detection
 ~~~~~~~~~~~~~~~~~
@@ -392,16 +507,16 @@ Feature detection
   ``ValueError`` (1.x failed at the first prediction). ``x_train`` must be a
   ``DataFrame`` (``TypeError`` otherwise).
 * The feature types come from the dtypes of ``x_train`` only, as for the explainers.
-  ``categorical_features`` now lists the ``category``, boolean and text features;
-  1.x read XGBoost's ``feature_types``, LightGBM's ``categorical_feature`` or
-  CatBoost's ``cat_features_``, and could force a text column into a one-category
+  ``categorical_features`` lists the ``category``, boolean and text features; 1.x
+  read XGBoost's ``feature_types``, LightGBM's ``categorical_feature`` or CatBoost's
+  ``cat_features_``, and could force a text column into a one-category
   ``category``.
 
 Unseen categories
 ~~~~~~~~~~~~~~~~~
 
 A value of a ``category`` feature that ``x_train`` does not contain used to become
-``NaN`` silently. It still reaches the model as a missing value, but the new
+``NaN`` silently. It still reaches the model as a missing value, but the
 ``on_unknown`` argument decides what else happens: ``"warn"`` (default,
 ``UserWarning``), ``"raise"`` (``ValueError``) or ``"ignore"`` (the 1.x behaviour).
 
@@ -420,23 +535,42 @@ raises a ``ValueError`` when the pipeline cannot provide them: call
 Other changes
 ~~~~~~~~~~~~~
 
-* The ``shap_wrapper`` attribute of the predictors is removed: read the unit with the
-  ``output_space`` property.
 * An observation that is neither a dict nor a ``DataFrame`` raises a ``TypeError``
   (``ValueError`` in 1.x).
-* A model whose ``predict_proba`` returns one array per output (multi-output) raises
-  a ``ValueError``.
 
-Removed helpers
----------------
+Monitoring
+----------
 
-* ``string_features`` was the text subset of ``categorical_features``. Text features
-  are explained as categorical ones: use ``categorical_features``.
-* ``mlexplainer.utils.get_index(column, df)`` becomes
-  ``get_index_of_features(df, column)``: note the order of the arguments.
-* ``MulticlassMLExplainer.ymean_train``, deprecated since 1.1 (the mean of class
-  labels is meaningless), is removed: use ``(y_train == label).mean()`` per class.
-* ``mlexplainer.utils.data_processing.calculate_min_max_value``, which only the
-  explainers used, is removed.
-* The ``shap_values_train`` attribute of the explainers is read-only: the SHAP values
-  live in ``explainer.shap_result``.
+``shap_drift`` and ``plot_shap_drift`` (new in 1.2) follow the keyword-only rule, and
+``plot_shap_drift`` takes a ``style`` like the other figures:
+
+.. code-block:: python
+
+   # 1.2
+   drift = shap_drift(explainer.shap_result, current)
+
+   # 2.0
+   current = compute_shap(model, data=x_prod[explainer.features])
+   drift = shap_drift(explainer.shap_result, current=current)
+   fig = plot_shap_drift(drift, style=PlotStyle(positive_color="tab:red"))
+
+``style`` sets the colors of the bars (``positive_color``, ``negative_color``) and the
+resolution of a new figure (``dpi``); the size of a new figure still grows with the
+number of bars. The explainers' ``shap_values_train`` attribute is read-only: the
+SHAP values live in ``explainer.shap_result``.
+
+Public API
+----------
+
+From 2.0.0 on, the public API of mlexplainer is what the ``__all__`` of the package
+and of its public subpackages and modules list: ``mlexplainer``,
+``mlexplainer.core``, ``mlexplainer.explainers``, ``mlexplainer.predictors``,
+``mlexplainer.interpretation``, ``mlexplainer.validation``,
+``mlexplainer.visualization``, ``mlexplainer.monitoring`` and their modules whose name
+does not start with an underscore. A module, a function or an attribute whose name
+starts with an underscore is internal and may change in any version.
+
+A test of the project compares this API with a snapshot, so that no change of a
+public name or signature goes unnoticed. A change that breaks it is announced with a
+``DeprecationWarning`` (or a ``FutureWarning`` for a behaviour that changes) in a
+minor version, and applied in the next major version only.

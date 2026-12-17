@@ -13,7 +13,7 @@ MLExplainer now supports **automatic natural language generation** to explain mo
 ```python
 from mlexplainer import BinaryMLPredictor
 
-predictor = BinaryMLPredictor(model, x_train, pipeline=preprocessing_pipeline)
+predictor = BinaryMLPredictor(model, x_train=x_train, pipeline=preprocessing_pipeline)
 
 result = predictor.predict_with_text_explanation(
     observation={'Age': 42, 'NumOfProducts': 1, 'IsActiveMember': 1},
@@ -49,9 +49,14 @@ not mean "+53 percentage points". Pass `output_space='log_odds'` or
 - 📦 No additional dependencies
 - ✅ Production-ready
 
-### 2. LLM Mode (Advanced, Requires Optional Dependencies)
+### 2. LLM Mode (Experimental, Requires Optional Dependencies)
 
 **Intelligent reformulation using local Small Language Models**
+
+> **Experimental.** The text is not reproducible (unless `temperature=0`), depends on
+> the model and may misstate a value. The options and prompts of `TextExplainerLLM`
+> and `LLMModelCache` may change in a minor version, outside the semver guarantees of
+> the rest of the package. The template mode is stable.
 
 ```python
 result = predictor.predict_with_text_explanation(
@@ -95,12 +100,12 @@ The model's own Python code is never run unless you pass `trust_remote_code=True
 mlexplainer/
 ├── interpretation/
 │   ├── base.py                      # BaseTextExplainer, abstract base class
-│   ├── text_explainer_template.py   # Template-based generation
-│   ├── text_explainer_llm.py        # LLM-based generation
-│   └── model_cache.py               # Singleton cache for LLM models
+│   ├── template.py                  # Template-based generation
+│   ├── llm.py                       # LLM-based generation (experimental)
+│   └── _model_cache.py              # Bounded cache for LLM models
 └── predictors/
-    ├── binary_predictor.py          # predict_with_text_explanation()
-    └── multilabel_predictor.py      # predict_with_text_explanation()
+    └── _base.py                     # predict_with_text_explanation(), shared by
+                                     # BinaryMLPredictor and MulticlassMLPredictor
 ```
 
 ### Design Patterns

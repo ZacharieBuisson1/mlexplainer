@@ -4,53 +4,34 @@ Explainers
 Explainers analyse a trained model on a whole dataset: global importance, per-feature
 plots and consistency checks. See :doc:`quick_start` for a first example.
 
-Base class
-----------
+.. code-block:: text
 
-.. automodule:: mlexplainer.core.base_explainer
+   BinaryMLExplainer(model, *, x_train, y_train, features=None,
+                     global_explainer=True, local_explainer=True)
+
+``MulticlassMLExplainer`` takes the same arguments. Every argument after ``model`` is
+keyword-only. ``MulticlassMLExplainer`` handles multiclass targets (one label among
+several per row). Multilabel models (several labels per row, one output per label,
+such as a ``MultiOutputClassifier``) are not supported: the constructor raises a
+``ValueError``.
+
+``BaseMLExplainer`` is exported for subclassing: a subclass implements
+``_compute_shap``, ``_targets`` and ``_layout``.
+
+.. automodule:: mlexplainer.explainers
    :members:
-   :undoc-members:
    :show-inheritance:
-
-SHAP explainers
----------------
-
-Binary classification
-~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: mlexplainer.explainers.shap.binary
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Multiclass classification
-~~~~~~~~~~~~~~~~~~~~~~~~~
-
-``MulticlassMLExplainer`` handles multiclass targets (one label among several per
-row), not true multilabel targets. ``MultilabelMLExplainer`` is its deprecated former
-name (see :doc:`migration`).
-
-.. automodule:: mlexplainer.explainers.shap.multilabel
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-SHAP wrapper
-~~~~~~~~~~~~
-
-.. automodule:: mlexplainer.explainers.shap.wrapper
-   :members:
-   :undoc-members:
-   :show-inheritance:
+   :inherited-members:
 
 Validation
 ----------
 
-.. automodule:: mlexplainer.validation.feature_interpretation
+:func:`~mlexplainer.validation.feature_consistency_frame` is the core of
+``correctness_features()``; :func:`~mlexplainer.validation.assign_groups` cuts a
+numerical feature into the groups of ``explain()`` and ``correctness_features()``.
+
+.. automodule:: mlexplainer.validation
    :members:
-   :undoc-members:
-   :show-inheritance:
-   :exclude-members: asarray, inf, isna, ndarray, where
 
 Visualization
 -------------
@@ -59,52 +40,8 @@ Every plotting function returns a matplotlib ``Figure``, draws on ``ax`` when it
 given, and never calls ``plt.show()``. ``explain()`` assembles them, one panel per
 class.
 
-Feature plots
-~~~~~~~~~~~~~
-
-.. automodule:: mlexplainer.visualization.feature_plots
+.. automodule:: mlexplainer.visualization
    :members:
-   :show-inheritance:
-
-Style
-~~~~~
 
 .. automodule:: mlexplainer.visualization.style
-   :members:
-   :show-inheritance:
-
-SHAP plots
-~~~~~~~~~~
-
-.. automodule:: mlexplainer.visualization.shap_plots
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Target plots
-~~~~~~~~~~~~
-
-.. automodule:: mlexplainer.visualization.target_plots
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Utilities
----------
-
-Data processing
-~~~~~~~~~~~~~~~
-
-.. automodule:: mlexplainer.utils.data_processing
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Quantiles
-~~~~~~~~~
-
-.. automodule:: mlexplainer.utils.quantiles
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :exclude-members: arange, inf, isclose, isna, linspace, nan, notna, quantile
+   :members: Color, TargetFormat

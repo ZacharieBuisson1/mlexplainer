@@ -139,7 +139,8 @@ dans son propre environnement : ses versions de pandas et de shap, sans nos outi
 dev, souvent dans un script ou un serveur et pas dans un notebook.
 
 - Audit 2026 et feuille de route : `docs/technique/` (synthèse `README.md`, puis
-  `01-modernisation.md` et `02-audit-code.md`). Epic #64, décisions d'architecture #63.
+  `01-modernisation.md`, `02-audit-code.md` et `03-evolutions.md`). Epic #64, décisions
+  d'architecture #63.
 - Doc utilisateur : `README.md` et `docs/source/` (Sphinx, publiée sur Read the Docs).
 
 ## Gestionnaire de paquets
@@ -210,7 +211,7 @@ uv sync --group docs       # + Sphinx
     (`test_b2_shap_suit_lordre_de_features`).
 - **Tests de bout en bout non mockés** : de vrais petits modèles entraînés sur des données
   seedées (`np.random.default_rng(42)`), backend matplotlib `Agg`, sans mocker
-  `ShapWrapper` ni les plots. Le jeu de données doit contenir les pièges réels : NaN,
+  `compute_shap` ni les plots. Le jeu de données doit contenir les pièges réels : NaN,
   `category`, `float32`, colonnes dans le désordre, cible non nommée.
 - La suite passe **sans extras** : `pytest.importorskip("catboost")`, marqueur `llm` et
   `pytest.importorskip("transformers")` pour la pile LLM. CatBoost avec
@@ -279,102 +280,92 @@ d'intégration `dev`), commits conventionnels (`feat:`, `fix:`, `docs:`, `test:`
 
 ```
 mlexplainer/
-├── __init__.py                 API publique : les 4 classes ci-dessous, ShapWrapper, les bases,
+├── __init__.py                 API publique (__all__) : BaseMLExplainer, BaseMLPredictor,
+│                               Binary/MulticlassMLExplainer, Binary/MulticlassMLPredictor,
 │                               compute_shap, ShapResult, shap_drift, plot_shap_drift,
-│                               __version__ (importlib.metadata) ; alias Multilabel* dépréciés
-│                               servis par un __getattr__ de module (PEP 562)
-├── _deprecation.py             warn_deprecated (avertissement attribué à l'appelant),
-│                               deprecate_positional_args, deprecated_aliases (#89)
-├── core/
+│                               __version__ (importlib.metadata)
+├── _deprecation.py             warn_deprecated : avertissement attribué au code de l'appelant
+│                               (skip_file_prefixes) ; sert aussi aux UserWarning
+├── core/                       socle sans dépendance vers explainers/ ni predictors/
+│   ├── model.py                ClassifierModel : Protocol qui n'exige que predict_proba ;
+│   │                           OutputSpace (log_odds, probability ; identity, log pour #16)
+│   ├── shap.py                 compute_shap() → ShapResult, explained_output_space() :
+│   │                           point unique de normalisation SHAP
 │   ├── _features.py            noms des features (feature_names_in_, feature_names_ de
-│   │                           CatBoost, puis x_train.columns), types, cast catégoriel et
-│   │                           catégories inconnues (on_unknown), communs aux deux bases
-│   ├── base_explainer.py       BaseMLExplainer : validation, copie, features lues sur le
-│   │                           modèle (resolve_feature_names), SHAP, global_importance,
-│   │                           correctness_features, explain() ; Target
-│   ├── base_predictor.py       BaseMLPredictor : tout le calcul, écrit une fois (préparation,
-│   │                           pipeline, SHAP via compute_shap, texte) ; les sous-classes
-│   │                           ne choisissent que les sorties expliquées et la mise en forme
-│   ├── base_text_explainer.py  ré-export déprécié de BaseTextExplainer (__getattr__ de
-│   │                           module, DeprecationWarning), à supprimer en 2.0.0
-│   └── model.py                ClassifierModel : Protocol qui n'exige que predict_proba ;
-│                               OutputSpace (log_odds, probability ; identity, log pour #16)
-├── explainers/shap/
-│   ├── result.py               compute_shap() → ShapResult : point unique de normalisation SHAP
-│   ├── wrapper.py              ShapWrapper : façade de compatibilité (calculate, compute)
+│   │                           CatBoost, puis x_train.columns), types, cast catégoriel,
+│   │                           catégories inconnues (on_unknown), refus des modèles
+│   │                           multi-sorties (check_single_output, check_probabilities)
+│   └── _feature_types.py       split_feature_types → FeatureTypes
+├── explainers/
+│   ├── _base.py                BaseMLExplainer : validation, copie, features lues sur le
+│   │                           modèle, SHAP, global_importance, correctness_features,
+│   │                           explain() ; Target
 │   ├── binary.py               BinaryMLExplainer : _targets() (classe positive), 1 panneau
-│   └── multilabel.py           MulticlassMLExplainer : _targets() par classe, grille ;
-│                               alias déprécié MultilabelMLExplainer
+│   └── multiclass.py           MulticlassMLExplainer : _targets() par classe, grille
 ├── predictors/
-│   ├── binary_predictor.py     BinaryMLPredictor
-│   └── multilabel_predictor.py MulticlassMLPredictor ; alias déprécié
-│                               MultilabelMLPredictor (même sortie)
+│   ├── _base.py                BaseMLPredictor : tout le calcul, écrit une fois (préparation,
+│   │                           pipeline, SHAP via compute_shap, texte)
+│   ├── binary.py               BinaryMLPredictor
+│   └── multiclass.py           MulticlassMLPredictor
+├── interpretation/             explications en langage naturel
+│   ├── base.py                 BaseTextExplainer : tri des contributions, top N, format
+│   ├── template.py             TextExplainerTemplate : phrase fixe, fr/en, sans extra
+│   ├── llm.py                  TextExplainerLLM : expérimental, LLM Hugging Face local, extra [llm]
+│   └── _model_cache.py         LLMModelCache : cache borné, import paresseux de transformers/torch
+├── validation/
+│   ├── consistency.py          cœur de correctness_features() : feature_consistency_frame,
+│   │                           concat_consistency_frames
+│   └── grouping.py             auto_quantiles, assign_groups, group_bounds (q="auto", #17)
 ├── monitoring/drift.py         shap_drift() : drift des SHAP entre deux ShapResult (Wasserstein-1,
 │                               PSI, importance), plot_shap_drift() → Figure hors pyplot
-├── interpretation/             explications en langage naturel
-│   ├── base.py                     BaseTextExplainer : tri des contributions, top N, format
-│   │                               des valeurs (déplacé depuis core/ en 1.2.0, #90)
-│   ├── text_explainer_template.py  TextExplainerTemplate : phrase fixe, fr/en, sans extra
-│   ├── text_explainer_llm.py       TextExplainerLLM : LLM Hugging Face local, extra [llm]
-│   └── model_cache.py              LLMModelCache : cache borné, import paresseux de transformers/torch
-├── validation/feature_interpretation.py   cœur de correctness_features() :
-│                               feature_consistency_frame (assign_groups puis groupby)
-├── visualization/              feature_plots.py : plot_numerical_feature,
-│                               plot_categorical_feature, plot_global_importance → Figure ;
-│                               style.py : PlotStyle ; target_plots.py, shap_plots.py : tracé
-│                               sur un Axes ; _figures.py (Figure hors pyplot, root_figure) ;
-│                               _classes.py (alignement des classes)
-└── utils/                      feature_types.py (split_feature_types), data_processing.py,
-                                quantiles.py (auto_quantiles, assign_groups, group_bounds,
-                                group_values)
+└── visualization/              feature_plots.py : plot_numerical_feature,
+                                plot_categorical_feature, plot_global_importance → Figure ;
+                                style.py : PlotStyle ; internes : _shap_plots.py,
+                                _target_plots.py (tracé sur un Axes), _figures.py (Figure
+                                hors pyplot), _classes.py (alignement des classes)
 ```
 
 Ce qu'il faut savoir avant de modifier le code :
 
-- **SHAP** : tout passe par `compute_shap()` (`explainers/shap/result.py`), qui renvoie
+- **SHAP** : tout passe par `compute_shap()` (`core/shap.py`), qui renvoie
   un `ShapResult` de forme `(n, features, sorties)` et ne garde par défaut que la classe
   positive `model.classes_[1]` en binaire. Ne jamais réinterpréter la sortie brute de
   `TreeExplainer` ailleurs.
 - **Explainers** (analyse globale) : `Classe(model, *, x_train, y_train, features=None,
-  ...)` ; un argument positionnel après `model` lève une `TypeError` (#62).
+  ...)` ; un argument positionnel après `model` lève une `TypeError`.
   `BaseMLExplainer` porte tout : validation en premier (`x_train=None` lève
   `ValueError`), copie défensive, `features` lues sur le modèle par défaut
   (`resolve_feature_names` de `core/_features.py`, la règle des predictors :
   `feature_names_in_`, puis `feature_names_` de CatBoost, sinon colonnes de
-  `x_train`) ; un ordre différent de celui du modèle lève `ValueError`. SHAP calculée à l'init sur `x_train[features]`
-  (`_compute_shap`, dans la sous-classe : `core/` n'importe pas `explainers/` à
-  l'exécution, l'import serait circulaire). Les sous-classes ne font que
+  `x_train`) ; un ordre différent de celui du modèle lève `ValueError`. SHAP calculée
+  à l'init sur `x_train[features]`. Les sous-classes ne font que `_compute_shap`,
   `_targets(y, shap)` (une `Target` par classe expliquée, sur n'importe quel jeu de
   données) et `_layout(style)` (la grille de panneaux). `explain()` renvoie toujours
   `dict[str, Figure]` (`"global"` puis une clé par feature), figures créées hors
-  pyplot (`visualization/_figures.py`), jamais affichées ni fermées (#60) ;
-  paramètres nommés explicites, `show`, `demo_mode`, `figsize`, `dpi`, `color`
-  lèvent une `TypeError` qui renvoie au guide de migration ; l'apparence passe par
-  `style=PlotStyle(...)`, dont le format de l'axe cible (pourcentage ou unités, pour
-  #16). Les fonctions de plot reçoivent des groupes déjà calculés (`assign_groups`),
-  pas `q` (pour #33).
-  `correctness_features(q="auto")` renvoie toujours un `DataFrame` (#59), indexé
+  pyplot (`visualization/_figures.py`), jamais affichées ni fermées ;
+  `show`, `demo_mode`, `figsize`, `dpi`, `color` lèvent une `TypeError` qui renvoie
+  au guide de migration ; l'apparence passe par `style=PlotStyle(...)`, dont le
+  format de l'axe cible (pourcentage ou unités, pour #16). Les fonctions de plot
+  reçoivent des groupes déjà calculés (`assign_groups`), pas `q` (pour #33).
+  `correctness_features(q="auto")` renvoie toujours un `DataFrame`, indexé
   par `(feature, group)` (`class` en tête en multiclasse), colonnes `lower`,
   `upper`, `target_rate`, `shap_mean`, `n`, `consistent` ; `group` est une
-  étiquette texte, le groupe manquant vaut `NaN` et vient en premier. Les tuples de
-  1.x n'existent plus ; passer `as_frame` lève une `TypeError` qui renvoie au guide
-  de migration. `q=None` vaut `"auto"` partout (`utils/quantiles.py`) ; une feature
-  numérique d'au plus `threshold_nb_values` (15) valeurs distinctes est groupée
-  valeur par valeur, quel que soit q. `q="auto"` (#17, D16) : plus grand q ≤ 20 qui
-  laisse 50 observations par groupe, calculé sur les valeurs présentes
-  (`auto_quantiles`) ; c'est aussi le défaut d'`explain()`. `assign_groups(x,
-  bins=group_bounds(x_ref, q))` applique des bornes calculées sur une référence
-  (prérequis de #33). En multiclasse, chaque classe de `y_train`
-  est alignée sur la classe du modèle (`visualization/_classes.py`).
+  étiquette texte, le groupe manquant vaut `NaN` et vient en premier. `q=None` vaut
+  `"auto"` partout (`validation/grouping.py`) ; une feature numérique d'au plus
+  `threshold_nb_values` (15) valeurs distinctes est groupée valeur par valeur, quel
+  que soit q. `q="auto"` (#17, D16) : plus grand q ≤ 20 qui laisse 50 observations
+  par groupe, calculé sur les valeurs présentes (`auto_quantiles`) ; c'est aussi le
+  défaut d'`explain()`. `assign_groups(x, bins=group_bounds(x_ref, q=...))` applique
+  des bornes calculées sur une référence (prérequis de #33). En multiclasse, chaque
+  classe de `y_train` est alignée sur la classe du modèle (`visualization/_classes.py`).
 - **Predictors** (une observation) : `model` en premier, tout le reste keyword-only.
   Renvoient `prediction`, `base_value`, `output_space`, `contributions`,
   `values_before_processing`, `values_after_processing`. Contributions : valeurs SHAP
   brutes de `model.classes_[1]`, en log-odds pour le boosting (XGBoost, LightGBM,
   CatBoost, gradient boosting scikit-learn), en probabilité pour les forêts
-  scikit-learn (`output_space`, lu par `explained_output_space()` dans `result.py`) ;
+  scikit-learn (`output_space`, lu par `explained_output_space()` dans `core/shap.py`) ;
   `base_value + sum(contributions)` égale la sortie brute. En multiclasse :
-  `{"labels": {label: {...}}, "values_*": ...}`, seule structure (l'alias
-  `MultilabelMLPredictor` renvoie la même). Les features viennent du modèle
+  `{"labels": {label: {...}}, "values_*": ...}`. Les features viennent du modèle
   (`core/_features.py`, jamais de cascade `except Exception`) ; les colonnes
   `category` de `x_train` sont recodées avec ses catégories, une valeur inconnue
   devient NaN et suit `on_unknown` (`"warn"` par défaut). La sortie d'un pipeline est
@@ -384,26 +375,31 @@ Ce qu'il faut savoir avant de modifier le code :
   générateur de texte est publique.
 - **Texte** : les contributions sont citées en valeurs SHAP brutes signées
   (`+0.53`), jamais en pourcentage ; `show_unit=True` (predictor) ou `output_space`
-  (générateur) ajoute l'unité.
-  `TextExplainerLLM` a `trust_remote_code=False` par défaut.
+  (générateur) ajoute l'unité. `TextExplainerLLM` est **expérimental** (docstring,
+  `interpretation.rst`, README ; pas d'avertissement à l'exécution) et a
+  `trust_remote_code=False` par défaut.
 - **Monitoring** (`monitoring/drift.py`) : fonctions pures sur deux `ShapResult` de même
   modèle, sans cible. Wasserstein-1 et PSI codés en numpy (pas de scipy à l'exécution ;
   scipy ne sert qu'à un test, via `importorskip`). Mêmes features dans le même ordre et
   mêmes sorties, sinon `ValueError` ; aucun seuil d'alerte codé en dur.
-- **Types de features** (`utils/feature_types.py`, `pandas.api.types`) : numérique pour
+  `plot_shap_drift(..., style=PlotStyle(...))` comme les autres plots.
+- **Types de features** (`core/_feature_types.py`, `pandas.api.types`) : numérique pour
   tout dtype numérique non booléen (nullable compris, converti en `float64`) ;
   catégorielle pour `category`, booléen et texte (`object`, `string`, `str` de pandas 3) ;
   tout autre dtype est ignoré avec un `UserWarning`. Explainers et predictors partagent
   cette détection.
-- **Binaire et multiclasse ne sont plus dupliqués** (#60) : ne pas réintroduire de
+- **Binaire et multiclasse ne sont pas dupliqués** : ne pas réintroduire de
   bloc commun dans les sous-classes. Vérifier avec
   `uvx pylint --disable=all --enable=duplicate-code mlexplainer/explainers mlexplainer/visualization`.
-- « Multilabel » signifie multiclasse : le vrai multilabel n'est pas supporté.
-  `Multiclass*` porte l'implémentation ; les fichiers `multilabel*.py` gardent leur
-  nom jusqu'à la 2.0 (#62).
-- **Dépréciations 1.x** : passer par `mlexplainer._deprecation`, jamais par
-  `warnings.warn(..., stacklevel=n)` à la main. Chaque avertissement a un test qui
-  vérifie la catégorie et `record[0].filename == __file__` (`tests/test_api_2_0.py`),
+- **Multiclasse, pas multilabel** : `Multiclass*` explique un classifieur à une
+  étiquette parmi plusieurs. Un modèle multi-sorties (`n_outputs_ > 1`, `classes_`
+  en liste, `predict_proba` qui renvoie une liste) lève un `ValueError` explicite
+  dans les explainers et les predictors (`check_single_output`, `check_probabilities`).
+  CatBoost `MultiLogloss` et XGBoost multi-cibles renvoient une matrice 2D : ils ne
+  sont pas détectables.
+- **Avertissements** : passer par `mlexplainer._deprecation.warn_deprecated`, jamais
+  par `warnings.warn(..., stacklevel=n)` à la main. Un futur avertissement de
+  dépréciation a un test qui vérifie la catégorie et `record[0].filename == __file__`,
   et la page `docs/source/migration.rst` le liste avec son remplacement.
 - Il n'y a ni Strategy ni Factory pattern ; le Template Method se limite à trois
   méthodes abstraites (`_compute_shap`, `_targets`, `_layout`). Ne pas documenter de
@@ -411,14 +407,14 @@ Ce qu'il faut savoir avant de modifier le code :
 
 ## Règles de conception
 
-Tirées de l'audit (`docs/technique/02-audit-code.md`). Le code existant viole encore
-certaines d'entre elles : ne pas étendre ces violations, les corriger dans l'issue prévue.
+Tirées de l'audit (`docs/technique/02-audit-code.md`). Une violation se corrige dans le
+code ; ne pas en introduire de nouvelle.
 
 1. **Une lib n'appelle pas `plt.show()`** et ne pilote pas l'affichage : elle renvoie des
    `Figure`, sans toucher à l'état global de matplotlib (`rcParams`, `plt.style`).
    Pourquoi : sinon elle est inutilisable dans un script, un serveur ou un notebook
-   contrôlé. Vrai depuis la 2.0.0 (#60) : les figures sont créées hors pyplot
-   (`Figure(...)`), un test AST interdit pyplot, streamlit et `show()` dans `mlexplainer/`.
+   contrôlé. Les figures sont créées hors pyplot (`Figure(...)`) ; un test AST interdit
+   pyplot, streamlit et `show()` dans `mlexplainer/`.
 2. **Ne jamais muter les entrées de l'utilisateur** : `.copy()` avant toute transformation.
    Pourquoi : `explain()` convertissait les colonnes `category` en `object` dans le
    DataFrame de l'utilisateur, et son `model.predict` échouait ensuite (#48).
@@ -441,6 +437,17 @@ certaines d'entre elles : ne pas étendre ces violations, les corriger dans l'is
    `FutureWarning` pour un appel qui reste valide mais change de comportement. Chaque
    avertissement vient avec un opt-in vers le comportement 2.0 qui le fait taire.
 
+9. **L'API publique est figée et testée.** Chaque paquet public déclare `__all__` ;
+   un module interne est préfixé par `_` ; tout paramètre public après le premier est
+   keyword-only (`*`), dataclasses publiques en `kw_only=True`.
+   `tests/test_public_api.py` compare l'API à l'instantané `tests/public_api.txt` (une
+   ligne par nom : chemin, nature, signature) et vérifie ces trois règles. Un ajout
+   volontaire se fige avec `uv run pytest tests/test_public_api.py
+   --update-api-snapshot`, et le diff de `public_api.txt` se relit dans la PR. Une
+   suppression ou un changement de signature est une rupture : règle 8 d'abord.
+   Pourquoi : la 1.x exposait par accident ses modules internes (`utils`, `get_index`,
+   `string_features`), ce qui a coûté un cycle de dépréciation complet (D9).
+
 ## Documentation
 
 - `README.md` : présentation, installation, un exemple explainer et un exemple predictor
@@ -456,10 +463,11 @@ certaines d'entre elles : ne pas étendre ces violations, les corriger dans l'is
 - La version n'existe qu'à un endroit, `pyproject.toml` : `uv version --bump minor`
   (ou `patch`). `mlexplainer.__version__` la lit via `importlib.metadata`.
 - Une release est un **tag `X.Y.Z` sans `v`** (D11) poussé après le merge sur `main` :
-  `git tag 1.1.0 && git push origin 1.1.0`. `release.yml` rejoue toute la CI, vérifie que
+  `git tag 2.0.0 && git push origin 2.0.0`. `release.yml` rejoue toute la CI, vérifie que
   le tag égale la version du pyproject, construit, publie sur PyPI par **Trusted
   Publishing** (OIDC, environnement `pypi` protégé, aucun token) et crée la release GitHub
   avec des notes générées. Valider d'abord la chaîne avec un tag `X.Y.Zrc1`.
-- Cette chaîne arrive avec #57. Tant qu'elle n'est pas mergée, l'ancien `publish.yaml`
-  publie **à chaque push sur `main`** : ne rien y merger sans version incrémentée.
 - Notes de la 1.1.0 : Python ≥ 3.12, et xgboost n'est plus installé avec le paquet.
+- Notes de la 2.0.0 : ruptures listées dans `docs/source/migration.rst` (renommages
+  `Multiclass*`, modules déplacés, retraits, arguments keyword-only, `explain()` qui
+  renvoie des figures, `correctness_features()` en `DataFrame`).

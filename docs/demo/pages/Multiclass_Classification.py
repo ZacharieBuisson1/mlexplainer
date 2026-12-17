@@ -28,7 +28,7 @@ def show_figures(figures: dict[str, Figure]) -> None:
 
 
 def load_dataset(dataset_name: str):
-    """Load selected dataset for multilabel classification."""
+    """Load selected dataset for multiclass classification."""
     if dataset_name == "iris":
         if "iris_dataset" not in st.session_state:
             dataset = read_csv(
@@ -36,7 +36,7 @@ def load_dataset(dataset_name: str):
                     os.path.dirname(__file__),
                     "..",
                     "datasets",
-                    "multilabel_datasets",
+                    "multiclass_datasets",
                     "iris.csv",
                 ),
                 sep=",",
@@ -67,7 +67,7 @@ def main():
     )
     st.markdown(
         """
-        This demo showcases the MLExplainer library for multilabel classification tasks.
+        This demo showcases the MLExplainer library for multiclass classification tasks.
         Select a dataset, train a model, and explore SHAP-based explanations.
         """
     )
@@ -76,7 +76,7 @@ def main():
     st.header("1. Dataset Selection")
     dataset_options = ["iris"]
     selected_dataset = st.selectbox(
-        "Choose a dataset for multilabel classification:",
+        "Choose a dataset for multiclass classification:",
         dataset_options,
         help="Each dataset has different characteristics to demonstrate various explanation scenarios",
     )

@@ -19,10 +19,11 @@ This document explains the architecture and design decisions for the **Predictor
 
 ```
 core/_features.py      names, types and categorical cast, shared by both bases
-core/base_predictor.py BaseMLPredictor: the whole computation, written once
-predictors/            BinaryMLPredictor, MulticlassMLPredictor: outputs and layout
-explainers/shap/result.py  compute_shap() -> ShapResult, the only SHAP entry point
-interpretation/        TextExplainerTemplate, TextExplainerLLM: the sentences
+core/shap.py           compute_shap() -> ShapResult, the only SHAP entry point
+predictors/_base.py    BaseMLPredictor: the whole computation, written once
+predictors/binary.py, predictors/multiclass.py
+                       BinaryMLPredictor, MulticlassMLPredictor: outputs and layout
+interpretation/        TextExplainerTemplate, TextExplainerLLM (experimental): the sentences
 ```
 
 ### `core/_features.py`
@@ -78,8 +79,9 @@ Preparing an observation:
 }
 ```
 
-`MulticlassMLPredictor` (`MultilabelMLPredictor` is a deprecated alias with the same
-output):
+`MulticlassMLPredictor` (one label among several per row; a multi-output, i.e.
+multilabel, model raises a `ValueError` at construction, and so does a
+`predict_proba` that returns one array per output):
 
 ```json
 {

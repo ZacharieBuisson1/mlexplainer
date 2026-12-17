@@ -46,32 +46,26 @@ keyword-only options (``mode``, ``top_n``, ``language``, ``target_name``,
 ``temperature`` for ``mode="llm"``); an unknown keyword raises a ``TypeError``. See
 :doc:`interpretation`.
 
-Base class
-----------
+**Multilabel models** (several labels per row, such as a ``MultiOutputClassifier``)
+are not supported: the constructor raises a ``ValueError``, and so does a prediction
+whose ``predict_proba`` returns one array per output. ``MulticlassMLPredictor``
+handles multiclass models (one label among several per row): the classes sit under
+``result["labels"]``, apart from ``values_before_processing`` and
+``values_after_processing``.
 
-.. automodule:: mlexplainer.core.base_predictor
+``BaseMLPredictor`` is exported for subclassing: a subclass implements
+``_positive_class_only``, ``_explained_outputs`` and ``_layout``.
+
+.. automodule:: mlexplainer.predictors
    :members:
-   :undoc-members:
    :show-inheritance:
+   :inherited-members:
 
-Binary classification
+Model and SHAP values
 ---------------------
 
-.. automodule:: mlexplainer.predictors.binary_predictor
+``mlexplainer.core`` holds what the explainers, the predictors and the monitoring
+share: what a model must provide, and the SHAP values in a fixed layout.
+
+.. automodule:: mlexplainer.core
    :members:
-   :undoc-members:
-   :show-inheritance:
-
-Multiclass classification
--------------------------
-
-``MulticlassMLPredictor`` handles multiclass models (one label among several per
-row), not true multilabel models. The classes sit under ``result["labels"]``, apart
-from ``values_before_processing`` and ``values_after_processing``.
-``MultilabelMLPredictor`` is its deprecated former name, with the same output (see
-:doc:`migration`).
-
-.. automodule:: mlexplainer.predictors.multilabel_predictor
-   :members:
-   :undoc-members:
-   :show-inheritance:

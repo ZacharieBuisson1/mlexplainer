@@ -9,7 +9,7 @@ from pandas import read_csv
 from pandas.api.types import is_string_dtype
 from xgboost import XGBClassifier
 
-from mlexplainer.explainers.shap.binary import BinaryMLExplainer
+from mlexplainer import BinaryMLExplainer
 
 st.set_page_config(
     page_title="Binary Classification - MLExplainer Demo", page_icon="📊"
