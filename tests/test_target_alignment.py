@@ -82,10 +82,12 @@ def test_binary_explainer_with_unnamed_or_homonym_target(name):
     y = pd.Series(((x["c"] == "a") | (x["v"] > 1)).astype(int).to_numpy(), name=name)
     model = xgboost.XGBClassifier(n_estimators=10, enable_categorical=True).fit(x, y)
 
-    explainer = BinaryMLExplainer(x.copy(), y, ["c", "v"], model)
+    explainer = BinaryMLExplainer(
+        x_train=x.copy(), y_train=y, features=["c", "v"], model=model
+    )
     results = explainer.correctness_features(q=5)
     with patch("matplotlib.pyplot.show"):
-        explainer.explain()
+        explainer.explain(show=True)
 
     # modality "a" always has the positive class: above the mean, and the model
     # learnt it

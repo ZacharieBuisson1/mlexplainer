@@ -39,9 +39,10 @@ Explain the model on a dataset
        features=list(x_train.columns),
        model=model,
    )
-   explainer.explain(q=10)
+   figures = explainer.explain(q=10, show=False)
 
-``explain()`` returns ``None``. It draws, with matplotlib:
+With ``show=False``, ``explain()`` returns a dict of matplotlib figures, without
+displaying them: ``"global"``, then one key per explained feature. It draws:
 
 * a global importance chart: the share of the mean absolute SHAP value of each
   feature;
@@ -49,10 +50,11 @@ Explain the model on a dataset
   values of that feature;
 * for each categorical feature, the same per category.
 
-It calls ``plt.show()``, so run it in a notebook or with an interactive backend.
+Save them (``figures["age"].savefig("age.png")``) or show them in a notebook. Without
+``show``, ``explain()`` calls ``plt.show()`` and returns ``None``, as in 1.1, with a
+``FutureWarning``: ``show=False`` becomes the default in 2.0.0 (see :doc:`migration`).
 Useful keyword arguments: ``features_to_explain`` (a subset of ``features``), ``q``
-(number of quantiles, default 20), ``figsize``, ``dpi``, ``threshold_nb_values``
-and ``demo_mode`` (render in Streamlit, requires the ``streamlit`` extra).
+(number of quantiles, default 20), ``figsize``, ``dpi`` and ``threshold_nb_values``.
 
 Check that the SHAP values agree with the data:
 
@@ -87,19 +89,20 @@ xgboost and shap:
 
    {
        "prediction": 0.277,  # probability of the positive class
+       "base_value": -0.0204,
+       "output_space": "log_odds",
        "contributions": {"age": 1.3002, "income": 0.3143, "tenure": -0.583, "balance": -1.9692},
        "values_before_processing": {"age": 0.5, "income": -1.2, "tenure": 0.3, "balance": 2.0},
        "values_after_processing": {"age": 0.5, "income": -1.2, "tenure": 0.3, "balance": 2.0},
    }
 
 The feature names come from the model. ``contributions`` are raw SHAP values for the
-positive class (``model.classes_[1]``), in the space the model's trees work in:
-log-odds for XGBoost, LightGBM, CatBoost and scikit-learn gradient boosting, so their
-sum plus the SHAP base value equals ``logit(prediction)``; probability for
-scikit-learn random forests, so it equals ``prediction``. They are not percentages,
-and the base value is not part of the result yet
-(`#61 <https://github.com/ZacharieBuisson1/mlexplainer/issues/61>`_). See :doc:`explainers_examples` for preprocessing pipelines and text
-explanations.
+positive class (``model.classes_[1]``), in the space the model's trees work in, given
+by ``output_space``: ``"log_odds"`` for XGBoost, LightGBM, CatBoost and scikit-learn
+gradient boosting, so ``base_value`` plus their sum equals ``logit(prediction)``;
+``"probability"`` for scikit-learn random forests, so it equals ``prediction``. They
+are not percentages. See :doc:`explainers_examples` for preprocessing pipelines and
+text explanations.
 
 Key concepts
 ------------
@@ -108,9 +111,9 @@ Key concepts
 
 * Binary target: :class:`~mlexplainer.BinaryMLExplainer` and
   :class:`~mlexplainer.BinaryMLPredictor`.
-* Multiclass target (one label among several): :class:`~mlexplainer.MultilabelMLExplainer`
-  and :class:`~mlexplainer.MultilabelMLPredictor`. Despite their name, these classes
-  do not support true multilabel targets (several labels per row).
+* Multiclass target (one label among several): :class:`~mlexplainer.MulticlassMLExplainer`
+  and :class:`~mlexplainer.MulticlassMLPredictor`. True multilabel targets (several
+  labels per row) are not supported.
 
 **Feature types**
 
@@ -126,8 +129,6 @@ other columns. The explainers work on a copy and never modify ``x_train``.
 
 **Current limitations**, tracked for 2.0.0:
 
-* ``explain()`` calls ``plt.show()`` and returns ``None`` instead of the figures
-  (`#60 <https://github.com/ZacharieBuisson1/mlexplainer/issues/60>`_).
 * ``features`` must contain every input of the model: a subset makes the model raise
   an error (`#62 <https://github.com/ZacharieBuisson1/mlexplainer/issues/62>`_).
 * Always pass ``q`` to ``correctness_features()``: with ``q=None`` every distinct

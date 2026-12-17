@@ -55,6 +55,7 @@ Optional extras
    * - ``streamlit``
      - streamlit
      - ``explain(demo_mode=True)``, which renders the figures in a Streamlit app
+       (deprecated: see :doc:`migration`)
    * - ``llm``
      - transformers, torch, accelerate, and bitsandbytes on Linux
      - ``predict_with_text_explanation(mode="llm")`` and

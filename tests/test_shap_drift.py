@@ -332,7 +332,9 @@ def test_e2e_exemple_de_la_doc(tmp_path):
     x_prod = x_train.copy()
     x_prod["a"] = x_prod["a"] + 2
 
-    explainer = BinaryMLExplainer(x_train, y_train, features, model)
+    explainer = BinaryMLExplainer(
+        x_train=x_train, y_train=y_train, features=features, model=model
+    )
     current = compute_shap(model, x_prod[features])
     drift = shap_drift(explainer.shap_result, current)
     fig = plot_shap_drift(drift, top_n=10)

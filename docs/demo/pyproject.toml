@@ -3,11 +3,12 @@ name = "mlexplainer-demo"
 version = "0"
 description = "Streamlit demo of mlexplainer (not published)."
 requires-python = ">=3.12"
-# Direct imports of the demo pages, declared explicitly (pandas, numpy and
-# scikit-learn also come with mlexplainer, but the pages import them).
+# Direct imports of the demo pages, declared explicitly (matplotlib, pandas, numpy
+# and scikit-learn also come with mlexplainer, but the pages import them).
 # No [llm] extra: torch + a 3 GB model do not fit on Streamlit Community Cloud.
 # The pages' "llm" mode then shows an error and points to the template mode.
 dependencies = [
+    "matplotlib>=3.8",
     "mlexplainer[streamlit]",
     "numpy>=1.26",
     "pandas>=2.2",

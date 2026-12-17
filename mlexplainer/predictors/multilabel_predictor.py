@@ -1,8 +1,11 @@
-"""MultilabelMLPredictor for multilabel classification with SHAP contributions.
+"""MulticlassMLPredictor for multiclass classification with SHAP contributions.
 
-This module provides an implementation of BaseMLPredictor for multilabel classification,
-calculating predictions and SHAP-based feature contributions for individual observations
-across multiple labels.
+This module provides an implementation of BaseMLPredictor for multiclass
+classification, calculating predictions and SHAP-based feature contributions for
+individual observations, class by class.
+
+``MultilabelMLPredictor`` is its deprecated former name: true multilabel (several
+labels per observation) is not supported.
 """
 
 from typing import Any
@@ -11,39 +14,41 @@ import numpy as np
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
+from mlexplainer._deprecation import deprecate_positional_args, warn_deprecated
 from mlexplainer.core import BaseMLPredictor, ClassifierModel
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
 from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
 
 
-class MultilabelMLPredictor(BaseMLPredictor):
-    """MultilabelMLPredictor for multilabel classification with SHAP contributions.
+class MulticlassMLPredictor(BaseMLPredictor):
+    """MulticlassMLPredictor for multiclass classification with SHAP contributions.
 
     This class extends BaseMLPredictor to provide prediction and contribution
-    calculation for multilabel classification tasks. It calculates SHAP values
-    per label to explain how each feature contributes to each label's prediction.
+    calculation for multiclass classification tasks. It calculates SHAP values
+    per class to explain how each feature contributes to each class probability.
 
     Usage:
-        >>> predictor = MultilabelMLPredictor(
+        >>> predictor = MulticlassMLPredictor(
         ...     model, x_train, label_names=['A', 'B', 'C']
         ... )
         >>> observation = {'age': 35, 'income': 50000}
         >>> result = predictor.predict_with_contributions(observation)
-        >>> print(result['label_A']['prediction'])  # 0.78
-        >>> print(result['label_B']['contributions'])  # {'age': 0.15, ...}
+        >>> print(result['labels']['A']['prediction'])  # 0.78
+        >>> print(result['labels']['B']['contributions'])  # {'age': 0.15, ...}
     """
 
+    @deprecate_positional_args(1)
     def __init__(
         self,
         model: ClassifierModel,
         x_train: DataFrame,
         label_names: list[str] | None = None,
         pipeline: Pipeline | None = None,
-    ):
-        """Initialize the MultilabelMLPredictor.
+    ) -> None:
+        """Initialize the MulticlassMLPredictor.
 
         Args:
-            model (ClassifierModel): The multilabel classification model.
+            model (ClassifierModel): The multiclass classification model.
             x_train (DataFrame): Training feature values (processed data).
             label_names (Optional[List[str]]): Names of the output labels/classes.
                 If None, will use numeric indices (label_0, label_1, ...).
@@ -54,7 +59,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
         Raises:
             ValueError: If x_train is None or features cannot be extracted.
         """
-        super().__init__(model, x_train, pipeline)
+        super().__init__(model, x_train=x_train, pipeline=pipeline)
 
         # Initialize SHAP wrapper
         self.shap_wrapper = ShapWrapper(self.model, model_output="raw")
@@ -64,44 +69,82 @@ class MultilabelMLPredictor(BaseMLPredictor):
 
     def predict_with_contributions(
         self, observation: DataFrame | dict[str, Any], **kwargs: Any
-    ) -> dict[str, dict[str, Any]]:
+    ) -> dict[str, Any]:
         """Make predictions and calculate SHAP contributions for all labels.
 
         Args:
             observation (Union[DataFrame, Dict[str, Any]]): A single observation.
                 Can be a dict (e.g., from JSON) or a single-row DataFrame.
             **kwargs (Any): Additional keyword arguments:
-                - decimals (int): Number of decimal places to round SHAP contributions
-                    (default: 4)
+
+                - decimals (int): Number of decimal places to round SHAP
+                  contributions and base values (default: 4)
 
         Returns:
-            Dict[str, Dict[str, Any]]: Dictionary with label names as keys, each
-                containing:
-                - 'prediction': Predicted probability for the label (float)
-                - 'contributions': Dict mapping feature names to SHAP contributions
-                    (rounded)
+            Dict[str, Any]: The 2.0 layout, labels apart from the shared values:
+
+                - 'labels': Dict with one entry per label, each containing
+                  'prediction' (predicted probability of the label),
+                  'base_value' (SHAP base value of the label), 'output_space'
+                  ("log_odds" for boosting, "probability" for scikit-learn
+                  forests) and 'contributions' (feature name to SHAP value).
+                  base_value + sum(contributions) is the model output of the
+                  label in output_space.
                 - 'values_before_processing': Dict with raw input values
                 - 'values_after_processing': Dict with processed values
+
+            The deprecated ``MultilabelMLPredictor`` returns the 1.x layout
+            instead: the label entries at the root, next to the two values.
 
         Example:
             >>> observation = {'age': 35, 'income': 50000}
             >>> result = predictor.predict_with_contributions(observation)
             >>> {
-            ...     'label_A': {
-            ...         'prediction': 0.78,
-            ...         'contributions': {'age': 0.1500, 'income': 0.2100}
-            ...     },
-            ...     'label_B': {
-            ...         'prediction': 0.42,
-            ...         'contributions': {'age': -0.0500, 'income': 0.1000}
+            ...     'labels': {
+            ...         'label_A': {
+            ...             'prediction': 0.78,
+            ...             'base_value': -1.0986,
+            ...             'output_space': 'log_odds',
+            ...             'contributions': {'age': 0.1500, 'income': 0.2100},
+            ...         },
+            ...         'label_B': {...},
             ...     },
             ...     'values_before_processing': {'age': 35, 'income': 50000},
             ...     'values_after_processing': {'age': 35, 'income': 50000}
             ... }
         """
-        # Get rounding precision from kwargs (default: 4 decimals)
-        decimals = kwargs.get("decimals", 4)
+        labels, values_before, values_after = self._predict_labels(
+            observation, decimals=kwargs.get("decimals", 4)
+        )
+        return self._build_result(labels, values_before, values_after)
 
+    def _build_result(
+        self,
+        labels: dict[str, dict[str, Any]],
+        values_before: dict[str, Any],
+        values_after: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Assemble the output: per-label entries apart from the shared values."""
+        return {
+            "labels": labels,
+            "values_before_processing": values_before,
+            "values_after_processing": values_after,
+        }
+
+    def _predict_labels(
+        self, observation: DataFrame | dict[str, Any], decimals: int
+    ) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
+        """Predict an observation and explain each label.
+
+        Args:
+            observation: A single observation (dict or single-row DataFrame).
+            decimals: Number of decimal places of the SHAP values.
+
+        Returns:
+            tuple: The entry of each label ('prediction', 'base_value',
+            'output_space', 'contributions'), the values before processing and
+            the values after processing.
+        """
         # Prepare observation (handle dict/DataFrame, apply pipeline, convert types)
         observation_processed, values_before, values_after = self._prepare_observation(
             observation
@@ -148,36 +191,25 @@ class MultilabelMLPredictor(BaseMLPredictor):
                 f"The model has {n_labels} outputs but SHAP explains "
                 f"{shap_result.n_outputs}: unsupported model."
             )
-        shap_values_per_label = [shap_result.output(k)[0] for k in range(n_labels)]
+        output_space = self.shap_wrapper.output_space
 
-        # Build result dictionary for each label
-        results = {}
-
-        for i, label_name in enumerate(label_names):
-            shap_values_label = shap_values_per_label[i]
-            prediction_label = predictions_array[i]
-
-            # Build contributions dictionary
-            # Ensure feature names are Python strings (not np.str_) and values are
-            # rounded
-            contributions = {}
-            for j, feature in enumerate(self.features):
-                # Convert feature name to Python string
-                feature_name = str(feature)
-                # Extract and round SHAP value
-                value = float(shap_values_label[j])
-                contributions[feature_name] = round(value, decimals)
-
-            results[label_name] = {
-                "prediction": float(prediction_label),
+        labels: dict[str, dict[str, Any]] = {}
+        for k, label_name in enumerate(label_names):
+            # Feature names as Python strings (not np.str_), values rounded
+            contributions = {
+                str(feature): round(float(value), decimals)
+                for feature, value in zip(
+                    self.features, shap_result.output(k)[0], strict=True
+                )
+            }
+            labels[label_name] = {
+                "prediction": float(predictions_array[k]),
+                "base_value": round(float(shap_result.base_values[k]), decimals),
+                "output_space": output_space,
                 "contributions": contributions,
             }
 
-        # Add processing values at the root level (not per label)
-        results["values_before_processing"] = values_before
-        results["values_after_processing"] = values_after
-
-        return results
+        return labels, values_before, values_after
 
     def predict_with_text_explanation(
         self,
@@ -187,7 +219,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
         language: str = "fr",
         feature_name_mapping: dict[str, str] | None = None,
         **kwargs: Any,
-    ) -> dict[str, dict[str, Any]]:
+    ) -> dict[str, Any]:
         """Make predictions with SHAP contributions and natural language explanations.
 
         This method extends predict_with_contributions() by adding natural language
@@ -204,22 +236,17 @@ class MultilabelMLPredictor(BaseMLPredictor):
                 feature names to human-readable names (template mode only). Example:
                 {'NumOfProducts': 'nombre de produits', 'Age': 'âge'}
             **kwargs (Any): Additional keyword arguments:
+
                 - decimals (int): Number of decimal places for SHAP contributions
-                    (default: 4)
+                  (default: 4)
                 - max_new_tokens (int): LLM max tokens (default: 300, LLM mode only)
-                - temperature (float): LLM sampling temperature (default: 0.5, LLM mode
-                    only)
+                - temperature (float): LLM sampling temperature (default: 0.5, LLM
+                  mode only)
 
         Returns:
-            Dict[str, Dict[str, Any]]: Dictionary with label names as keys, each
-                containing:
-                - 'prediction': Predicted probability for the label (float)
-                - 'contributions': Dict mapping feature names to SHAP contributions
-                - 'explanation_text': Natural language explanation (str)
-                - 'top_features': List of top N features (list of dicts)
-                Plus shared keys at root level:
-                - 'values_before_processing': Dict with raw input values
-                - 'values_after_processing': Dict with processed values
+            Dict[str, Any]: The output of predict_with_contributions(), each label
+            entry completed with 'explanation_text' (str) and 'top_features'
+            (list of dicts).
 
         Example:
             >>> result = predictor.predict_with_text_explanation(
@@ -228,7 +255,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
             ...     top_n=3,
             ...     language='fr'
             ... )
-            >>> print(result['label_A']['explanation_text'])
+            >>> print(result['labels']['label_A']['explanation_text'])
             La probabilité de label_A est de 75%. Cette prédiction s'explique
             principalement par...
 
@@ -241,7 +268,9 @@ class MultilabelMLPredictor(BaseMLPredictor):
             raise ValueError(f"mode must be 'llm' or 'template', got: {mode}")
 
         # Get base predictions with contributions
-        result = self.predict_with_contributions(observation, **kwargs)
+        labels, values_before, values_after = self._predict_labels(
+            observation, decimals=kwargs.get("decimals", 4)
+        )
 
         # Initialize text explainer based on mode
         if mode == "llm":
@@ -251,12 +280,8 @@ class MultilabelMLPredictor(BaseMLPredictor):
                 language=language, feature_name_mapping=feature_name_mapping
             )
 
-        # Extract values (shared across all labels)
-        values_before = result.pop("values_before_processing")
-        values_after = result.pop("values_after_processing")
-
         # Generate explanation for each label
-        for label_name, label_data in result.items():
+        for label_name, label_data in labels.items():
             # Extract top features for this label
             top_features = text_explainer._extract_top_features(
                 label_data["contributions"], values_after, top_n
@@ -276,8 +301,55 @@ class MultilabelMLPredictor(BaseMLPredictor):
             label_data["explanation_text"] = explanation_text
             label_data["top_features"] = top_features
 
-        # Add values back at root level
-        result["values_before_processing"] = values_before
-        result["values_after_processing"] = values_after
+        return self._build_result(labels, values_before, values_after)
 
-        return result
+
+class MultilabelMLPredictor(MulticlassMLPredictor):
+    """Deprecated alias of :class:`MulticlassMLPredictor`, removed in 2.0.0.
+
+    The class explains multiclass models (one label per observation): true
+    multilabel is not supported. It takes the same arguments as
+    :class:`MulticlassMLPredictor`, with a ``DeprecationWarning``, and keeps the
+    1.x output: the label entries at the root of the result, next to
+    'values_before_processing' and 'values_after_processing'.
+    """
+
+    @deprecate_positional_args(1)
+    def __init__(
+        self,
+        model: ClassifierModel,
+        x_train: DataFrame,
+        label_names: list[str] | None = None,
+        pipeline: Pipeline | None = None,
+    ) -> None:
+        """Warn, then initialize a :class:`MulticlassMLPredictor`.
+
+        Args:
+            model (ClassifierModel): The multiclass classification model.
+            x_train (DataFrame): Training feature values (processed data).
+            label_names (list[str] | None): Names of the output classes.
+            pipeline (Pipeline | None): Optional scikit-learn Pipeline for
+                preprocessing.
+        """
+        warn_deprecated(
+            "MultilabelMLPredictor is deprecated and will be removed in "
+            "mlexplainer 2.0.0: use MulticlassMLPredictor, which takes the same "
+            "arguments (the class explains multiclass models; multilabel is not "
+            "supported)."
+        )
+        super().__init__(
+            model, x_train=x_train, label_names=label_names, pipeline=pipeline
+        )
+
+    def _build_result(
+        self,
+        labels: dict[str, dict[str, Any]],
+        values_before: dict[str, Any],
+        values_after: dict[str, Any],
+    ) -> dict[str, Any]:
+        """1.x layout: label entries at the root, next to the shared values."""
+        return {
+            **labels,
+            "values_before_processing": values_before,
+            "values_after_processing": values_after,
+        }

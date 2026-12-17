@@ -24,11 +24,11 @@ class TestPackageImports(unittest.TestCase):
 
         self.assertTrue(BaseMLExplainer)
 
-    def test_import_multilabel_explainer(self):
-        """Test that multilabel explainer can be imported."""
-        from mlexplainer.explainers.shap import MultilabelMLExplainer
+    def test_import_multiclass_explainer(self):
+        """Test that the multiclass explainer can be imported."""
+        from mlexplainer.explainers.shap import MulticlassMLExplainer
 
-        self.assertTrue(MultilabelMLExplainer)
+        self.assertTrue(MulticlassMLExplainer)
 
     def test_import_visualization_functions(self):
         """Test that visualization functions can be imported."""

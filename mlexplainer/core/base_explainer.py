@@ -6,12 +6,22 @@ import warnings
 from abc import ABC, abstractmethod
 from typing import Any
 
+import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 from pandas import DataFrame, Series
 
+from mlexplainer._deprecation import warn_deprecated
 from mlexplainer.core.model import ClassifierModel
 from mlexplainer.utils.feature_types import (
     nullable_numerics_to_float,
     split_feature_types,
+)
+from mlexplainer.visualization.streamlit_display import show_in_streamlit
+
+_STRING_FEATURES_MESSAGE = (
+    "string_features is deprecated and will be removed in mlexplainer 2.0.0: text "
+    "features are explained as categorical ones, use categorical_features (text, "
+    "boolean and category features)."
 )
 
 
@@ -90,11 +100,11 @@ class BaseMLExplainer(ABC):
 
         # Split every column by type (pandas.api.types, see split_feature_types).
         # Text and boolean features are explained as categorical ones;
-        # string_features is their text subset, kept for backward compatibility.
+        # string_features (deprecated) is their text subset.
         feature_types = split_feature_types(x_train)
         self.numerical_features: list[str] = feature_types.numerical
         self.categorical_features: list[str] = feature_types.categorical
-        self.string_features: list[str] = feature_types.string
+        self._string_features: list[str] = feature_types.string
 
         ignored = [f for f in self.features if f in feature_types.unsupported]
         if ignored:
@@ -106,6 +116,21 @@ class BaseMLExplainer(ABC):
                 UserWarning,
                 stacklevel=3,
             )
+
+    @property
+    def string_features(self) -> list[str]:
+        """Deprecated: text features, a subset of ``categorical_features``.
+
+        Text features are explained as categorical ones: use
+        ``categorical_features``. Removed in 2.0.0.
+        """
+        warn_deprecated(_STRING_FEATURES_MESSAGE)
+        return self._string_features
+
+    @string_features.setter
+    def string_features(self, value: list[str]) -> None:
+        warn_deprecated(_STRING_FEATURES_MESSAGE)
+        self._string_features = value
 
     @abstractmethod
     def explain(self, **kwargs: Any) -> None:
@@ -120,6 +145,52 @@ class BaseMLExplainer(ABC):
             None: This method does not return anything, it modifies the state of the
                 explainer.
         """
+
+    @staticmethod
+    def _resolve_show(show: bool | None, kwargs: dict[str, Any]) -> bool:
+        """Warn about the 1.x display paths of ``explain()``, resolve ``show``.
+
+        Args:
+            show: The ``show`` argument of ``explain()``.
+            kwargs: The other keyword arguments of ``explain()``.
+
+        Returns:
+            bool: Whether ``explain()`` displays the figures (1.x behaviour).
+        """
+        if show is None:
+            warn_deprecated(
+                "explain() displays the figures with plt.show() and returns None; "
+                "from mlexplainer 2.0.0 on, it will return them without displaying "
+                "them. Pass show=False to get the figures now (a dict of matplotlib "
+                "Figure), or show=True to keep displaying them.",
+                FutureWarning,
+            )
+            show = True
+        if "demo_mode" in kwargs:
+            warn_deprecated(
+                "demo_mode is deprecated and will be removed in mlexplainer 2.0.0: "
+                "call explain(show=False) and render each returned figure with "
+                "st.pyplot(fig)."
+            )
+        return show
+
+    @staticmethod
+    def _display_figure(fig: Figure, *, show: bool, close: bool, **kwargs: Any) -> None:
+        """Legacy display of an explanation figure (Streamlit, ``plt.show()``).
+
+        Args:
+            fig: The figure just drawn.
+            show: Whether to call ``plt.show()`` (1.x behaviour).
+            close: Whether to close the current figure after ``plt.show()``.
+            **kwargs: The keyword arguments of ``explain()``: ``demo_mode=True``
+                also sends the figure to Streamlit.
+        """
+        if kwargs.get("demo_mode", False):
+            show_in_streamlit(fig)
+        if show:
+            plt.show()
+            if close:
+                plt.close()
 
     @abstractmethod
     def correctness_features(

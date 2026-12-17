@@ -1,4 +1,4 @@
-"""Multilabel Classification Text Explanation Demo page for MLExplainer application."""
+"""Multiclass Classification Text Explanation Demo page for MLExplainer application."""
 
 import json
 import os
@@ -10,10 +10,10 @@ from pandas.api.types import is_string_dtype
 from sklearn.preprocessing import LabelEncoder
 from xgboost import XGBClassifier
 
-from mlexplainer.predictors import MultilabelMLPredictor
+from mlexplainer.predictors import MulticlassMLPredictor
 
 st.set_page_config(
-    page_title="Multilabel Text Explanation - MLExplainer Demo", page_icon="💬"
+    page_title="Multiclass Text Explanation - MLExplainer Demo", page_icon="💬"
 )
 
 
@@ -46,7 +46,7 @@ def load_dataset(dataset_name: str):
 
 
 def main():
-    st.title("💬 Multilabel Classification - Text Explanation Demo")
+    st.title("💬 Multiclass Classification - Text Explanation Demo")
     st.info(
         (
             "This demo showcases the new text explanation feature of MLExplainer for multilabel tasks. "
@@ -57,7 +57,7 @@ def main():
     )
     st.markdown(
         """
-    This demo demonstrates the **MultilabelMLPredictor** with the `predict_with_text_explanation()` method.
+    This demo demonstrates the **MulticlassMLPredictor** with the `predict_with_text_explanation()` method.
 
     **Key Features:**
     - 📊 Make predictions on single observations across multiple labels
@@ -164,7 +164,7 @@ def main():
             **for each label**.
 
             **How it works:**
-            1. Initialize the MultilabelMLPredictor with your trained model
+            1. Initialize the MulticlassMLPredictor with your trained model
             2. Provide a single observation (as dict or DataFrame row)
             3. Choose explanation mode: **template** (fast) or **llm** (intelligent)
             4. Get structured JSON output + natural language explanation **per label**
@@ -174,8 +174,8 @@ def main():
             st.code(
                 (
                     "# Initialize predictor\n"
-                    "from mlexplainer.predictors import MultilabelMLPredictor\n"
-                    "predictor = MultilabelMLPredictor(\n"
+                    "from mlexplainer.predictors import MulticlassMLPredictor\n"
+                    "predictor = MulticlassMLPredictor(\n"
                     "    model=model,\n"
                     "    x_train=x_train,\n"
                     "    label_names=['Setosa', 'Versicolor', 'Virginica']\n"
@@ -321,7 +321,7 @@ def main():
             if st.button(
                 "🚀 Generate Prediction & Explanation", type="primary", key="ml_predict"
             ):
-                predictor = MultilabelMLPredictor(
+                predictor = MulticlassMLPredictor(
                     model=st.session_state["text_ml_model"],
                     x_train=st.session_state["text_ml_train"][
                         st.session_state["text_ml_selected_features"]
@@ -350,7 +350,7 @@ def main():
 
                         # Find predicted label (highest probability)
                         label_probs = {
-                            label: result[label]["prediction"]
+                            label: result["labels"][label]["prediction"]
                             for label in st.session_state["label_names"]
                         }
                         predicted_label = max(label_probs, key=label_probs.__getitem__)
@@ -361,7 +361,7 @@ def main():
                                 is_predicted = label == predicted_label
                                 st.metric(
                                     label,
-                                    f"{result[label]['prediction']:.2%}",
+                                    f"{result["labels"][label]['prediction']:.2%}",
                                     help=f"Probability of {label}",
                                     delta="Predicted" if is_predicted else None,
                                 )
@@ -374,14 +374,14 @@ def main():
 
                         for label in st.session_state["label_names"]:
                             with st.expander(
-                                f"📝 {label} - {result[label]['prediction']:.2%}",
+                                f"📝 {label} - {result["labels"][label]['prediction']:.2%}",
                                 expanded=(label == predicted_label),
                             ):
-                                st.info(result[label]["explanation_text"], icon="💡")
+                                st.info(result["labels"][label]["explanation_text"], icon="💡")
 
                                 st.markdown("**Top Contributing Features:**")
                                 for idx, feature_info in enumerate(
-                                    result[label]["top_features"], 1
+                                    result["labels"][label]["top_features"], 1
                                 ):
                                     impact_emoji = (
                                         "📈"
@@ -404,7 +404,7 @@ def main():
 
                             comparison_data = []
                             for label in st.session_state["label_names"]:
-                                for feature, contrib in result[label][
+                                for feature, contrib in result["labels"][label][
                                     "contributions"
                                 ].items():
                                     comparison_data.append(

@@ -6,7 +6,11 @@ import numpy as np
 from pandas import DataFrame
 from shap import TreeExplainer
 
-from mlexplainer.explainers.shap.result import ShapResult, compute_shap
+from mlexplainer.explainers.shap.result import (
+    ShapResult,
+    compute_shap,
+    explained_output_space,
+)
 
 
 class ShapWrapper:
@@ -40,6 +44,14 @@ class ShapWrapper:
         self.shap_margin_explainer = TreeExplainer(
             model=self.model, model_output=self.model_output
         )
+
+    @property
+    def output_space(self) -> str:
+        """``"probability"`` or ``"log_odds"``: space of the explained outputs.
+
+        See :func:`~mlexplainer.explainers.shap.result.explained_output_space`.
+        """
+        return explained_output_space(self.shap_margin_explainer)
 
     def calculate(
         self, dataframe: DataFrame, features: list[str]
