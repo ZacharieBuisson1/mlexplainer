@@ -172,8 +172,17 @@ uv sync --group docs       # + Sphinx
 - **Annotations obligatoires** sur toutes les signatures (paramètres et retour), en
   syntaxe moderne : `list[str]`, `X | None`. Le paquet livre `py.typed` : les
   annotations font partie de l'API publique.
-- **ty** sera bloquant en CI avec #55. D'ici là, `uv run ty check` reste indicatif, mais
-  un nouveau code ne doit pas ajouter de diagnostic.
+- **ty** est bloquant en CI (job `quality`). **`uv run ty check` sans chemin** (donc
+  `tests/` et `docs/` inclus) est obligatoire avant de pousser, et doit finir sur
+  « All checks passed! ». Jamais `ty check mlexplainer/`.
+  - Configuration dans `[tool.ty]` de `pyproject.toml`. Les extras non installés par les
+    groupes de dev (`streamlit`, `torch`, `transformers`) sont déclarés dans
+    `allowed-unresolved-imports`.
+  - Exclusions temporaires (#55, phase 1) : des blocs `[[tool.ty.overrides]]` ignorent,
+    fichier par fichier, seulement les règles qui y échouent encore ; toutes les autres
+    règles restent bloquantes. Ne pas en ajouter : corriger le code. Retirer un bloc
+    dès que la PR qui réécrit le fichier a corrigé ses diagnostics.
+  - Pas de `# ty: ignore` ni de `# type: ignore` sans la raison écrite à côté.
 - Docstrings au format Google : Sphinx les publie. Elles doivent passer docutils
   (ligne vide avant une liste, pas d'indentation orpheline).
 
