@@ -209,7 +209,9 @@ def group_values(
         results = DataFrame({"group": [nan], "target": [y.mean()], "volume": [len(x)]})
         return results, 1
 
-    df = DataFrame({"value": x, "target": y})
+    # fixed column names and positional target: whatever the name or the index
+    # of y (#49)
+    df = DataFrame({"value": x, "target": y.to_numpy()})
     df["group"], q = assign_groups(df["value"], q, threshold_nb_values)
 
     # handle missing value
