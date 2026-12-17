@@ -63,8 +63,9 @@ class BinaryMLPredictor(BaseMLPredictor):
             observation (Union[DataFrame, Dict[str, Any]]): A single observation.
                 Can be a dict (e.g., from JSON) or a single-row DataFrame.
             **kwargs (Any): Additional keyword arguments:
-                - decimals (int): Number of decimal places to round SHAP contributions
-                    (default: 4)
+
+                - decimals (int): Number of decimal places to round SHAP
+                  contributions (default: 4)
 
         Returns:
             Dict[str, Any]: Dictionary containing:
@@ -155,11 +156,12 @@ class BinaryMLPredictor(BaseMLPredictor):
                 feature names to human-readable names (template mode only). Example:
                 {'NumOfProducts': 'nombre de produits', 'Age': 'âge'}
             **kwargs (Any): Additional keyword arguments:
+
                 - decimals (int): Number of decimal places for SHAP contributions
-                    (default: 4)
+                  (default: 4)
                 - max_new_tokens (int): LLM max tokens (default: 300, LLM mode only)
-                - temperature (float): LLM sampling temperature (default: 0.5, LLM mode
-                    only)
+                - temperature (float): LLM sampling temperature (default: 0.5, LLM
+                  mode only)
 
         Returns:
             Dict[str, Any]: The output of predict_with_contributions() ('prediction',

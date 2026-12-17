@@ -12,6 +12,7 @@ class TextExplainerTemplate(BaseTextExplainer):
     Ideal for production environments where speed is critical (<50ms).
 
     Features:
+
     - Very fast generation (<50ms)
     - No external dependencies
     - Deterministic output
@@ -86,9 +87,12 @@ class TextExplainerTemplate(BaseTextExplainer):
             top_n (int): Number of top contributing features to include. Default: 3.
             target_name (Optional[str]): Human-readable name for the target variable.
             **kwargs (Any): Additional parameters:
+
                 - output_space (str): 'log_odds', 'probability' or None (default).
-                    Unit shown next to each contribution; None shows the raw
-                    signed value without a unit. Other keys are ignored.
+                  Unit shown next to each contribution; None shows the raw
+                  signed value without a unit.
+
+                Other keys are ignored.
 
         Returns:
             str: Natural language explanation of the prediction.
