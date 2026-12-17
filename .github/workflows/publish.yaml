@@ -8,9 +8,11 @@
 
 name: Upload Python Package
 
+# Manual trigger only: this workflow used to publish to PyPI on every push to
+# main, without running any test. It stays available as a manual fallback until
+# the tag-based Trusted Publishing release chain lands (#57), which replaces it.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,7 +31,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v3
       with:
-        python-version: '3.11'
+        python-version: '3.12'
 
     - name: Install dependencies
       run: |
