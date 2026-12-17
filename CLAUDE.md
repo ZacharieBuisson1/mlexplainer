@@ -215,8 +215,12 @@ uv sync --group docs       # + Sphinx
   `pytest.importorskip("transformers")` pour la pile LLM. CatBoost avec
   `allow_writing_files=False`.
 - Seuil de couverture dans `ci.yml` (`--cov-fail-under`) : à relever, jamais à baisser.
-- Les exemples du README et de `docs/source/` doivent s'exécuter tels quels : les rejouer
-  quand l'API change.
+- Les exemples du README et de `docs/source/` doivent s'exécuter tels quels.
+  `tests/test_docs_examples.py` les exécute à chaque run (README, `quick_start.rst`,
+  `explainers_examples.rst`, sous `Agg`, sans extras) : les blocs Python d'un fichier
+  tournent dans l'ordre, dans un espace de noms partagé. Un nouveau guide `.rst` avec
+  du code s'ajoute à `DOCUMENTED_FILES` ; un bloc qui ne doit pas tourner porte
+  `# doc: skip`.
 
 ## La CI fait autorité
 
@@ -271,6 +275,7 @@ d'intégration `dev`), commits conventionnels (`feat:`, `fix:`, `docs:`, `test:`
 ```
 mlexplainer/
 ├── __init__.py                 API publique : les 4 classes ci-dessous, ShapWrapper, les bases,
+│                               compute_shap, ShapResult, shap_drift, plot_shap_drift,
 │                               __version__ (importlib.metadata) ; alias Multilabel* dépréciés
 │                               servis par un __getattr__ de module (PEP 562)
 ├── _deprecation.py             warn_deprecated (avertissement attribué à l'appelant),
@@ -279,8 +284,8 @@ mlexplainer/
 │   ├── base_explainer.py       BaseMLExplainer : validation des entrées, types de features
 │   ├── base_predictor.py       BaseMLPredictor : features lues sur le modèle, pipeline,
 │   │                           préparation d'une observation (dict ou DataFrame d'une ligne)
-│   ├── base_text_explainer.py  BaseTextExplainer : tri des contributions, top N, format
-│   │                           des valeurs (à déplacer dans interpretation/ : #58)
+│   ├── base_text_explainer.py  ré-export déprécié de BaseTextExplainer (__getattr__ de
+│   │                           module, DeprecationWarning), à supprimer en 2.0.0
 │   └── model.py                ClassifierModel : Protocol qui n'exige que predict_proba
 ├── explainers/shap/
 │   ├── result.py               compute_shap() → ShapResult : point unique de normalisation SHAP
@@ -291,7 +296,11 @@ mlexplainer/
 │   ├── binary_predictor.py     BinaryMLPredictor
 │   └── multilabel_predictor.py MulticlassMLPredictor (sortie 2.0) ; alias déprécié
 │                               MultilabelMLPredictor (sortie 1.x)
+├── monitoring/drift.py         shap_drift() : drift des SHAP entre deux ShapResult (Wasserstein-1,
+│                               PSI, importance), plot_shap_drift() → Figure hors pyplot
 ├── interpretation/             explications en langage naturel
+│   ├── base.py                     BaseTextExplainer : tri des contributions, top N, format
+│   │                               des valeurs (déplacé depuis core/ en 1.2.0, #90)
 │   ├── text_explainer_template.py  TextExplainerTemplate : phrase fixe, fr/en, sans extra
 │   ├── text_explainer_llm.py       TextExplainerLLM : LLM Hugging Face local, extra [llm]
 │   └── model_cache.py              LLMModelCache : cache borné, import paresseux de transformers/torch
@@ -333,6 +342,10 @@ Ce qu'il faut savoir avant de modifier le code :
 - **Texte** : les contributions sont citées en valeurs SHAP brutes signées
   (`+0.53`), jamais en pourcentage ; `output_space` ajoute l'unité.
   `TextExplainerLLM` a `trust_remote_code=False` par défaut.
+- **Monitoring** (`monitoring/drift.py`) : fonctions pures sur deux `ShapResult` de même
+  modèle, sans cible. Wasserstein-1 et PSI codés en numpy (pas de scipy à l'exécution ;
+  scipy ne sert qu'à un test, via `importorskip`). Mêmes features dans le même ordre et
+  mêmes sorties, sinon `ValueError` ; aucun seuil d'alerte codé en dur.
 - **Types de features** (`utils/feature_types.py`, `pandas.api.types`) : numérique pour
   tout dtype numérique non booléen (nullable compris, converti en `float64`) ;
   catégorielle pour `category`, booléen et texte (`object`, `string`, `str` de pandas 3) ;

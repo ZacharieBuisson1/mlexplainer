@@ -188,6 +188,7 @@ Render the figures of ``explain(show=False)`` with ``st.pyplot``; the
 
 .. code-block:: python
 
+   # doc: skip (needs the streamlit extra)
    import matplotlib.pyplot as plt
    import streamlit as st
 

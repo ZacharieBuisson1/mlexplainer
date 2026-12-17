@@ -154,6 +154,38 @@ root. True multilabel models (several labels per row) are not supported. Categor
 unseen during training are not reported yet
 ([#61](https://github.com/ZacharieBuisson1/mlexplainer/issues/61)).
 
+## Monitor a model over time
+
+Does the model still rely on the same features, in the same way, on new data (an
+out-of-time sample, production)? `shap_drift()` compares the SHAP values of the
+model on a reference set and on a current set, feature by feature. It needs no
+target, so it works on production data.
+
+```python
+from mlexplainer import compute_shap, plot_shap_drift, shap_drift
+
+# Stand-in for production data: tenure has shifted.
+x_prod = x_train.copy()
+x_prod["tenure"] = x_prod["tenure"] + 1.5
+
+current = compute_shap(model, x_prod[explainer.features])
+drift = shap_drift(explainer.shap_result, current)
+print(drift[["wasserstein", "delta_share", "rank_ref", "rank_cur", "psi"]])
+
+fig = plot_shap_drift(drift, top_n=10)
+fig.savefig("drift.png")
+```
+
+The result has one row per `(output, feature)`, sorted by decreasing `wasserstein`:
+the Wasserstein-1 distance between the two distributions of SHAP values, in SHAP
+units (log-odds here). It also gives the change in mean |SHAP|, in share of
+importance and in rank, and the PSI of the SHAP values. No alert threshold is
+applied; two samples of the same population still give a small positive distance,
+and through the interactions learnt by the trees, a shift of one feature also moves
+the SHAP values of the features it interacts with.
+`plot_shap_drift()` returns a `Figure` and never calls `plt.show()`. Computing SHAP
+values on a large production set is costly: sample it first.
+
 ## Upgrading to 2.0
 
 Version 1.2 announces every change of 2.0.0 with a warning, and offers the new

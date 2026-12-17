@@ -12,9 +12,14 @@ from .core import BaseMLExplainer, BaseMLPredictor
 from .explainers.shap import (
     BinaryMLExplainer,
     MulticlassMLExplainer,
+    ShapResult,
     ShapWrapper,
+    compute_shap,
 )
 from .explainers.shap import multilabel as _multilabel
+
+# Monitoring: drift of the SHAP values between two datasets
+from .monitoring import plot_shap_drift, shap_drift
 
 # Predictors for inference with SHAP contributions
 from .predictors import (
@@ -58,6 +63,10 @@ __all__ = [
     "MulticlassMLPredictor",
     "MultilabelMLExplainer",
     "MultilabelMLPredictor",
+    "ShapResult",
     "ShapWrapper",
     "__version__",
+    "compute_shap",
+    "plot_shap_drift",
+    "shap_drift",
 ]

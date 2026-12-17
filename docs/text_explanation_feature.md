@@ -93,9 +93,8 @@ The model's own Python code is never run unless you pass `trust_remote_code=True
 
 ```
 mlexplainer/
-├── core/
-│   └── base_text_explainer.py       # Abstract base class
-├── interpretation/                   # New module
+├── interpretation/
+│   ├── base.py                      # BaseTextExplainer, abstract base class
 │   ├── text_explainer_template.py   # Template-based generation
 │   ├── text_explainer_llm.py        # LLM-based generation
 │   └── model_cache.py               # Singleton cache for LLM models
