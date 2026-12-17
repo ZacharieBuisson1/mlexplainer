@@ -164,6 +164,25 @@ jobs:
         working-directory: docs/demo
         run: uv run --locked --group test pytest
 
+  docs:
+    name: Docs (Sphinx -W, py3.14)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          # Python of Read the Docs (.readthedocs.yaml); Sphinx 9.2 needs >= 3.13.
+          python-version: "3.14"
+          enable-cache: true
+          # Own cache: the docs group is installed by no other job.
+          cache-suffix: docs
+      - run: uv sync --locked --no-default-groups --group docs
+      - name: Build the docs, warnings are errors (same as Read the Docs)
+        # The docs examples are run by tests/test_docs_examples.py (test job).
+        run: uv run --no-sync sphinx-build -W --keep-going -b html docs/source docs/_build/html
+
   audit:
     name: Dependency audit (uv audit)
     runs-on: ubuntu-latest
