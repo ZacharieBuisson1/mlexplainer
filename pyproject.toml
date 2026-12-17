@@ -155,31 +155,6 @@ allowed-unresolved-imports = ["streamlit", "streamlit.**", "torch", "transformer
 # and fixed them. To see them all (this config without the overrides, bash/zsh):
 #   uv run ty check --config-file <(printf '[src]\nexclude = [".claude"]\n[analysis]\nallowed-unresolved-imports = ["streamlit", "streamlit.**", "torch", "transformers"]\n')
 #
-# SHAP core: PRs #72, #75, #77, #78.
-[[tool.ty.overrides]]
-include = ["mlexplainer/explainers/shap/binary.py", "mlexplainer/explainers/shap/multilabel.py"]
-rules = { invalid-argument-type = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["mlexplainer/explainers/shap/wrapper.py"]
-rules = { invalid-explicit-return = "ignore" }
-
-[[tool.ty.overrides]]  # `model: Callable` has no predict_proba (#55: model Protocol)
-include = ["mlexplainer/predictors/binary_predictor.py", "mlexplainer/predictors/multilabel_predictor.py"]
-rules = { missing-attribute = "ignore" }
-
-[[tool.ty.overrides]]  # same `model: Callable` annotation, seen from the tests
-include = ["tests/test_binary_predictor.py", "tests/test_multilabel_predictor.py"]
-rules = { invalid-argument-type = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["tests/test_multilabel_explainer.py"]
-rules = { invalid-assignment = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["tests/test_streamlit_display.py"]
-rules = { missing-attribute = "ignore" }
-
 # Types and pandas 3: PRs #76, #79.
 [[tool.ty.overrides]]
 include = ["mlexplainer/core/base_predictor.py"]

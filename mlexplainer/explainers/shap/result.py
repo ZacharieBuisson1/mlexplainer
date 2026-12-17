@@ -143,11 +143,12 @@ def normalize_shap_output(
         )
 
     classes = list(classes) if classes is not None else None
+    output_names: list[Hashable]
     if classes is not None and len(classes) == 2:
         if positive_class_only:
             if n_outputs == 2:  # e.g. scikit-learn random forest
                 values, base_values = values[:, :, 1:], base_values[1:]
-            output_names: list[Hashable] = [classes[1]]
+            output_names = [classes[1]]
         else:
             if n_outputs == 1:  # boosting: the model only explains classes[1]
                 complement = 1.0 - base_values if probability_space else -base_values

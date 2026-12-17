@@ -5,11 +5,11 @@ features using SHAP values.
 """
 
 import warnings
-from collections.abc import Callable
+from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
-from pandas import DataFrame, Series
+from pandas import DataFrame, Index, Series
 
 from mlexplainer.core import BaseMLExplainer
 from mlexplainer.explainers.shap.result import compute_shap, model_classes
@@ -35,7 +35,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         x_train: DataFrame,
         y_train: Series,
         features: list[str],
-        model: Callable,
+        model: Any,
         global_explainer: bool = True,
         local_explainer: bool = True,
     ):
@@ -46,7 +46,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
             x_train (DataFrame): Training feature values.
             y_train (Series): Training target values (multilabel).
             features (List[str]): List of feature names to interpret.
-            model (Callable): The machine learning model to explain.
+            model (Any): The machine learning model to explain.
             global_explainer (bool): Whether to use a global explainer.
                 Defaults to True.
             local_explainer (bool): Whether to use a local explainer.
@@ -181,7 +181,9 @@ class MultilabelMLExplainer(BaseMLExplainer):
                     x_train=self.x_train,
                     y_binary=y_binary,
                     feature=feature,
-                    feature_shap_values=shap_2d[:, feature_index],
+                    # validation/ annotates feature_shap_values as Series, but it
+                    # takes this ndarray column: fixed with #79 (#55 phase 2).
+                    feature_shap_values=shap_2d[:, feature_index],  # ty: ignore[invalid-argument-type]
                     numerical_features=self.numerical_features,
                     ymean_binary=y_binary.mean(),
                     q=q,
@@ -202,7 +204,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         # Mean of the absolute SHAP values over samples and classes (abs first:
         # signed SHAP of different classes must not cancel out)
         absolute_shap_values = DataFrame(
-            np.abs(self.shap_values_train).mean(axis=2), columns=self.features
+            np.abs(self.shap_values_train).mean(axis=2), columns=Index(self.features)
         )
 
         # Calculate relative importance

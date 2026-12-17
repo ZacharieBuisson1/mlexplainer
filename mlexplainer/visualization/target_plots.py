@@ -4,7 +4,7 @@ target variables, including numerical and categorical features, as well as handl
 missing values.
 """
 
-from collections.abc import Hashable, Sequence
+from collections.abc import Hashable
 
 import matplotlib.pyplot as plt
 from matplotlib import ticker
@@ -13,7 +13,7 @@ from numpy import nan
 from pandas import DataFrame, Series, concat
 
 from mlexplainer.utils import group_values, target_groupby_category
-from mlexplainer.visualization._classes import sorted_labels
+from mlexplainer.visualization._classes import Labels, sorted_labels
 
 
 def creneau(x: DataFrame, xmin: float, xmax: float) -> DataFrame:
@@ -195,7 +195,7 @@ def plot_feature_target_numerical_binary(
     ax: Axes,
     delta: float,
     threshold_nb_values: float = 15,
-    target_modality: str | None = None,
+    target_modality: Hashable | None = None,
 ) -> Axes:
     """Plot the relationship between a feature and the target variable for binary
     classification.
@@ -246,7 +246,7 @@ def plot_feature_target_categorical_binary(
     feature: str,
     ax: Axes,
     color: tuple[float, float, float] = (0.28, 0.18, 0.71),
-    target_modality: str | None = None,
+    target_modality: Hashable | None = None,
 ):
     """
     Plot the relationship between a categorical feature and the
@@ -312,7 +312,7 @@ def plot_feature_target_numerical_multilabel(
     figsize: tuple = (15, 8),
     dpi: int = 100,
     threshold_nb_values: float = 15,
-    modalities: Sequence[Hashable] | None = None,
+    modalities: Labels | None = None,
 ):
     """Plot the relationship between a numerical feature and all target modalities with
     SHAP values.
@@ -370,7 +370,7 @@ def plot_feature_target_categorical_multilabel(
     dataframe: DataFrame,
     target_serie: Series,
     feature: str,
-    modalities: list,
+    modalities: Labels,
     figsize: tuple = (15, 8),
     dpi: int = 200,
     color: tuple[float, float, float] = (0.28, 0.18, 0.71),
