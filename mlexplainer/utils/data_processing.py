@@ -1,6 +1,6 @@
 """Utility functions for data processing in ML Explainer."""
 
-from pandas import DataFrame, Series, concat, merge
+from pandas import DataFrame, Series, merge
 
 from mlexplainer.utils.feature_types import is_categorical_dtype
 
@@ -59,6 +59,9 @@ def target_groupby_category(
 ) -> DataFrame:
     """Group by a categorical feature and calculate mean and volume of the target.
 
+    The target is matched with the rows of ``dataframe`` by position, whatever its
+    name (none, or the name of a feature) and its index.
+
     Args:
         dataframe (DataFrame): Input DataFrame containing the feature and target.
         feature (str): The feature name to group by.
@@ -67,24 +70,26 @@ def target_groupby_category(
     Returns:
         DataFrame: DataFrame with mean and volume of the target for each group.
     """
-    target = target_serie.name
-    df_feat_target = concat([dataframe[[feature]], target_serie], axis=1).copy()
-    df_feat_target["group"] = dataframe[feature]
+    # fixed column names: the target may be unnamed or named like a feature (#49)
+    df_feat_target = DataFrame(
+        {
+            "group": dataframe[feature].reset_index(drop=True),
+            "target": target_serie.to_numpy(),
+        }
+    )
+    grouped = df_feat_target.groupby("group", dropna=False, observed=False)["target"]
 
     df_feat_target_group_mean = (
-        df_feat_target.groupby("group", dropna=False, observed=False)[target]
-        .mean()
+        grouped.mean()
         .sort_index()
         .reset_index()
-        .rename(columns={target: "mean_target"})
+        .rename(columns={"target": "mean_target"})
     )
-
     df_feat_target_group_volume = (
-        df_feat_target.groupby("group", dropna=False, observed=False)[target]
-        .count()
+        grouped.count()
         .sort_index()
         .reset_index()
-        .rename(columns={target: "volume_target"})
+        .rename(columns={"target": "volume_target"})
     )
 
     results = merge(
