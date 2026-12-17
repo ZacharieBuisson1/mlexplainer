@@ -92,12 +92,18 @@ def is_described_once(obj: object) -> bool:
 def public_aliases() -> dict[int, str]:
     """Type aliases written by name in the signatures, by identity."""
     names = {id(ArrayLike): "ArrayLike"}
+    _ALIAS_OBJECTS[id(ArrayLike)] = ArrayLike
     for module in public_modules():
         for name in exported(module):
             obj = getattr(module, name)
             if typing.get_origin(obj) is not None:
                 names[id(obj)] = name
+                _ALIAS_OBJECTS[id(obj)] = obj
     return names
+
+
+_ALIAS_OBJECTS: dict[int, Any] = {}
+"""The aliases of :func:`public_aliases`, by identity, kept alive."""
 
 
 # --- Formatting --------------------------------------------------------------
@@ -116,7 +122,7 @@ def format_annotation(annotation: Any, aliases: dict[int, str]) -> str:
     origin = typing.get_origin(annotation)
     args = typing.get_args(annotation)
     if origin in (typing.Union, types.UnionType):
-        return " | ".join(format_annotation(a, aliases) for a in args)
+        return " | ".join(format_union(args, aliases))
     if origin is typing.Literal:
         return "Literal[" + ", ".join(repr(a) for a in args) + "]"
     if origin is not None:
@@ -129,6 +135,26 @@ def format_annotation(annotation: Any, aliases: dict[int, str]) -> str:
     if inspect.isclass(annotation):
         return annotation.__qualname__
     return repr(annotation).replace("typing.", "")
+
+
+def format_union(args: tuple[Any, ...], aliases: dict[int, str]) -> list[str]:
+    """The members of a union, with the union aliases written by name.
+
+    A union alias such as ``ArrayLike`` is a ``Union`` on old NumPy versions:
+    ``ArrayLike | None`` is then flattened into its members, and only the
+    members tell that the alias was there.
+    """
+    members = list(args)
+    names: list[str] = []
+    for alias_id, name in aliases.items():
+        alias = _ALIAS_OBJECTS.get(alias_id)
+        if typing.get_origin(alias) not in (typing.Union, types.UnionType):
+            continue
+        alias_args = typing.get_args(alias)
+        if all(arg in members for arg in alias_args):
+            members = [arg for arg in members if arg not in alias_args]
+            names.append(name)
+    return names + [format_annotation(arg, aliases) for arg in members]
 
 
 def format_default(value: Any) -> str:
