@@ -8,6 +8,7 @@ import pandas as pd
 from pandas import DataFrame, Series
 
 from mlexplainer.explainers.shap.multilabel import MultilabelMLExplainer
+from mlexplainer.explainers.shap.result import ShapResult
 
 
 class TestMultilabelMLExplainer(unittest.TestCase):
@@ -32,13 +33,17 @@ class TestMultilabelMLExplainer(unittest.TestCase):
 
         # Mock SHAP values for multilabel (3D array for multi-output)
         self.mock_shap_values = np.random.randn(100, len(self.features), 3)
+        self.mock_shap_result = ShapResult(
+            shap_values=self.mock_shap_values,
+            base_values=np.zeros(3),
+            feature_names=self.features,
+            output_names=[0, 1, 2],
+        )
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
-    def test_initialization_valid_multilabel(self, mock_shap_wrapper):
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    def test_initialization_valid_multilabel(self, mock_compute_shap):
         """Test valid initialization with multilabel target."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = self.mock_shap_values
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MultilabelMLExplainer(
             self.x_train, self.y_train, self.features, self.model
@@ -63,13 +68,11 @@ class TestMultilabelMLExplainer(unittest.TestCase):
 
         self.assertIn("at least two unique values", str(context.exception))
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
     @patch("mlexplainer.explainers.shap.multilabel.plt")
-    def test_explain_global_only(self, mock_plt, mock_shap_wrapper):
+    def test_explain_global_only(self, mock_plt, mock_compute_shap):
         """Test explain method with global explainer only."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = self.mock_shap_values
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         # Mock subplots to return proper fig, ax tuple
         mock_fig = Mock()
@@ -91,7 +94,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         self.assertTrue(mock_plt.show.called)
         self.assertTrue(mock_plt.subplots.called)
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
     @patch("mlexplainer.explainers.shap.multilabel.plt")
     @patch(
         "mlexplainer.explainers.shap.multilabel.plot_feature_target_numerical_multilabel"
@@ -112,12 +115,10 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         mock_shap_plot,
         mock_target_plot,
         mock_plt,
-        mock_shap_wrapper,
+        mock_compute_shap,
     ):
         """Test explain method with numerical features."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = self.mock_shap_values
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         # Mock matplotlib components
         mock_fig = Mock()
@@ -143,7 +144,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         self.assertTrue(mock_target_plot.called)
         self.assertTrue(mock_shap_plot.called)
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
     @patch("mlexplainer.explainers.shap.multilabel.plt")
     @patch(
         "mlexplainer.explainers.shap.multilabel.plot_feature_target_categorical_multilabel"
@@ -164,12 +165,10 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         mock_shap_plot,
         mock_target_plot,
         mock_plt,
-        mock_shap_wrapper,
+        mock_compute_shap,
     ):
         """Test explain method with categorical features."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = self.mock_shap_values
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         # Mock matplotlib components
         mock_fig = Mock()
@@ -195,12 +194,10 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         self.assertTrue(mock_target_plot.called)
         self.assertTrue(mock_shap_plot.called)
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
-    def test_correctness_features(self, mock_shap_wrapper):
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    def test_correctness_features(self, mock_compute_shap):
         """Test correctness_features method."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = self.mock_shap_values
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MultilabelMLExplainer(
             self.x_train, self.y_train, self.features, self.model
@@ -218,12 +215,10 @@ class TestMultilabelMLExplainer(unittest.TestCase):
             for modality in explainer.modalities:
                 self.assertIn(modality, validation_result)
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
-    def test_correctness_features_valid(self, mock_shap_wrapper):
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    def test_correctness_features_valid(self, mock_compute_shap):
         """Test correctness_features with valid features."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = self.mock_shap_values
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MultilabelMLExplainer(
             self.x_train, self.y_train, self.features, self.model
@@ -235,12 +230,10 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         for feature in self.features:
             self.assertIn(feature, result)
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
-    def test_correctness_features_numerical(self, mock_shap_wrapper):
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    def test_correctness_features_numerical(self, mock_compute_shap):
         """Test correctness_features with numerical feature."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = self.mock_shap_values
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MultilabelMLExplainer(
             self.x_train, self.y_train, ["numerical_feature"], self.model
@@ -255,12 +248,10 @@ class TestMultilabelMLExplainer(unittest.TestCase):
             self.assertIn(modality, result["numerical_feature"])
             self.assertIsInstance(result["numerical_feature"][modality], list)
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
-    def test_correctness_features_categorical(self, mock_shap_wrapper):
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    def test_correctness_features_categorical(self, mock_compute_shap):
         """Test correctness_features with categorical feature."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = self.mock_shap_values
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MultilabelMLExplainer(
             self.x_train, self.y_train, ["categorical_feature"], self.model
@@ -275,12 +266,10 @@ class TestMultilabelMLExplainer(unittest.TestCase):
             self.assertIn(modality, result["categorical_feature"])
             self.assertIsInstance(result["categorical_feature"][modality], list)
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
-    def test_correctness_features_no_shap_values(self, mock_shap_wrapper):
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    def test_correctness_features_no_shap_values(self, mock_compute_shap):
         """Test correctness_features when SHAP values are None."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = None
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MultilabelMLExplainer(
             self.x_train, self.y_train, self.features, self.model
@@ -297,12 +286,10 @@ class TestMultilabelMLExplainer(unittest.TestCase):
             for modality in explainer.modalities:
                 self.assertFalse(result[feature][modality])
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
-    def test_modalities_extraction(self, mock_shap_wrapper):
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    def test_modalities_extraction(self, mock_compute_shap):
         """Test that modalities are correctly extracted from y_train."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = self.mock_shap_values
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MultilabelMLExplainer(
             self.x_train, self.y_train, self.features, self.model
@@ -313,12 +300,10 @@ class TestMultilabelMLExplainer(unittest.TestCase):
             sorted(explainer.modalities), sorted(expected_modalities)
         )
 
-    @patch("mlexplainer.explainers.shap.multilabel.ShapWrapper")
-    def test_feature_categorization(self, mock_shap_wrapper):
+    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    def test_feature_categorization(self, mock_compute_shap):
         """Test that features are correctly categorized."""
-        mock_wrapper_instance = Mock()
-        mock_wrapper_instance.calculate.return_value = self.mock_shap_values
-        mock_shap_wrapper.return_value = mock_wrapper_instance
+        mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MultilabelMLExplainer(
             self.x_train, self.y_train, self.features, self.model

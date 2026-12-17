@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 from pandas import DataFrame, Series
 
 from mlexplainer.core import BaseMLExplainer
-from mlexplainer.explainers.shap.wrapper import ShapWrapper
+from mlexplainer.explainers.shap.result import compute_shap
 from mlexplainer.utils.data_processing import (
     calculate_min_max_value,
     get_index_of_features,
@@ -73,9 +73,11 @@ class MultilabelMLExplainer(BaseMLExplainer):
             local_explainer,
         )
 
-        self.shap_values_train = ShapWrapper(self.model).calculate(
-            dataframe=self.x_train, features=self.features
+        # One SHAP output per class, (n, features, classes)
+        self.shap_result = compute_shap(
+            self.model, self.x_train[self.features], positive_class_only=False
         )
+        self.shap_values_train = self.shap_result.shap_values
         self.modalities = self.y_train.unique()
         self.ymean_train = self.y_train.mean()
 
@@ -142,10 +144,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
                 ymean_binary = y_binary.mean()
 
                 # Get SHAP values for this modality
-                if shap_values.ndim == 3:  # Multi-output SHAP values
-                    feature_shap_values = shap_values[:, feature_index, i]
-                else:  # Single output - use as is
-                    feature_shap_values = shap_values[:, feature_index]
+                feature_shap_values = shap_values[:, feature_index, i]
 
                 feature_results[modality] = validate_single_feature_interpretation(
                     x_train=self.x_train,
@@ -170,15 +169,9 @@ class MultilabelMLExplainer(BaseMLExplainer):
                 - figsize: Tuple for figure size (default: (15, 8))
         """
         # Calculate absolute SHAP values across all modalities
-        if self.shap_values_train.ndim == 3:
-            # For multi-output, sum across modalities
-            absolute_shap_values = DataFrame(
-                self.shap_values_train.mean(axis=2), columns=self.features
-            ).apply(abs)
-        else:
-            absolute_shap_values = DataFrame(
-                self.shap_values_train, columns=self.features
-            ).apply(abs)
+        absolute_shap_values = DataFrame(
+            self.shap_values_train.mean(axis=2), columns=self.features
+        ).apply(abs)
 
         # Calculate relative importance
         mean_absolute_shap_values = absolute_shap_values.mean().sum()

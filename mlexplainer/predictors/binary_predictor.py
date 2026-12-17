@@ -8,7 +8,6 @@ observations.
 from collections.abc import Callable
 from typing import Any
 
-import numpy as np
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
@@ -92,39 +91,20 @@ class BinaryMLPredictor(BaseMLPredictor):
             observation
         )
 
-        # Calculate SHAP values using standard calculate method
-        shap_values = self.shap_wrapper.calculate(observation_processed, self.features)
+        # SHAP values of the positive class (model.classes_[1]), first observation
+        shap_result = self.shap_wrapper.compute(observation_processed, self.features)
+        shap_values_single = shap_result.shap_values[0, :, 0]
 
-        # Get model prediction
+        # Get model prediction (probability of model.classes_[1])
         prediction = self.model.predict_proba(observation_processed[self.features])[
             0, 1
         ]
 
-        # Handle SHAP values format
-        # Binary case: matrix (n_features, 1) -> take [0] (first observation)
-        # List format (multiclass): list of matrices -> take [-1][0] (positive class,
-        # first obs)
-        if isinstance(shap_values, list):
-            shap_values_single = shap_values[-1][0]  # Positive class, first observation
-        else:
-            shap_values_single = shap_values[0]  # First observation
-
-        # Build contributions dictionary
-        # Ensure feature names are Python strings (not np.str_) and values are rounded
-        contributions = {}
-        for i, feature in enumerate(self.features):
-            # Convert feature name to Python string
-            feature_name = str(feature)
-
-            # Extract scalar value from SHAP values
-            value = shap_values_single[i]
-            if isinstance(value, np.ndarray):
-                value = float(value.item()) if value.size == 1 else float(value.flat[0])
-            else:
-                value = float(value)
-
-            # Round to specified decimals
-            contributions[feature_name] = round(value, decimals)
+        # Feature names as Python strings (not np.str_), values rounded
+        contributions = {
+            str(feature): round(float(value), decimals)
+            for feature, value in zip(self.features, shap_values_single, strict=True)
+        }
 
         return {
             "prediction": float(prediction),
