@@ -109,15 +109,61 @@ jobs:
       - run: uv build --no-sources
       - name: Wheel and sdist import on their own (no dev groups, no extras)
         # This check would have caught the streamlit regression of 1.0.x.
+        # Run outside the checkout: with the flat layout, Python started from the
+        # repo root imports ./mlexplainer instead of the installed package (#82).
+        # Every module of the source tree must import from site-packages, so a
+        # module missing from the wheel or the sdist fails the job; the extras
+        # are imported lazily, the modules themselves need none.
         run: |
-          uv run --isolated --no-project --with dist/*.whl \
-            python -c "import mlexplainer; print(mlexplainer.__version__)"
-          uv run --isolated --no-project --with dist/*.tar.gz \
-            python -c "import mlexplainer"
+          dist="$PWD/dist"
+          EXPECTED_VERSION="$(uv version --short)"
+          EXPECTED_MODULES="$(find mlexplainer -name '*.py' \
+            | sed -e 's|/__init__\.py$||' -e 's|\.py$||' -e 's|/|.|g' | sort)"
+          export EXPECTED_VERSION EXPECTED_MODULES
+          cd "$RUNNER_TEMP"
+          cat > smoke_test.py <<'EOF'
+          import importlib
+          import os
+
+          import mlexplainer
+
+          version = mlexplainer.__version__
+          expected = os.environ["EXPECTED_VERSION"]
+          assert version == expected, (version, expected)
+          for name in os.environ["EXPECTED_MODULES"].split():
+              module = importlib.import_module(name)
+              assert "site-packages" in module.__file__, (name, module.__file__)
+          print(version, mlexplainer.__file__)
+          EOF
+          uv run --isolated --no-project --with "$dist"/*.whl python smoke_test.py
+          uv run --isolated --no-project --with "$dist"/*.tar.gz python smoke_test.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: dist
           path: dist/
+
+  demo:
+    name: Demo (lockfile + smoke tests, py3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          # Python of Streamlit Community Cloud, where the demo is deployed.
+          python-version: "3.12"
+          enable-cache: true
+          # Own cache: the other ubuntu/py3.12 jobs would otherwise share the key
+          # and restore a cache without the demo dependencies (streamlit).
+          cache-suffix: demo
+      - name: Demo lockfile up to date
+        # The demo installs the repo in editable mode: a change to the root
+        # pyproject.toml must come with `uv lock --project docs/demo`.
+        run: uv lock --locked --project docs/demo
+      - name: Smoke tests of the pages (streamlit.testing)
+        working-directory: docs/demo
+        run: uv run --locked --group test pytest
 
   audit:
     name: Dependency audit (uv audit)

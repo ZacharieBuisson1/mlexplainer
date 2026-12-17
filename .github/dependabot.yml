@@ -18,8 +18,23 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: build
-  # docs/demo is not covered yet: it is still a Poetry project without uv.lock.
-  # Add a "uv" entry with `directory: /docs/demo` once it moves to uv (#58).
+
+  # Streamlit demo (docs/demo/uv.lock, own uv project since #73). Separate entry:
+  # its own PR, so a demo-only breakage does not hold back the library update.
+  # The "demo" CI job runs `uv lock --locked` and the page smoke tests on it.
+  - package-ecosystem: uv
+    directory: /docs/demo
+    schedule:
+      interval: weekly
+    # Same as the root: the bounds in docs/demo/pyproject.toml are raised by hand.
+    versioning-strategy: lockfile-only
+    cooldown:
+      default-days: 7
+    groups:
+      demo-deps:
+        patterns: ["*"]
+    commit-message:
+      prefix: build
 
   # GitHub Actions, pinned by SHA: Dependabot bumps the SHA and its "# vX.Y.Z"
   # comment together.
