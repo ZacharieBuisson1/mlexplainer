@@ -1,0 +1,53 @@
+name: macOS
+
+# macOS is kept out of ci.yml on purpose: GitHub's macOS runners often stay queued
+# for over an hour, then the job is cancelled before it starts. In ci.yml that held
+# back every PR, and the release too (release.yml calls ci.yml). Here macOS blocks
+# neither PRs nor the release: it runs after each merge on main, weekly and on
+# demand. A failure here is fixed in a regular PR.
+on:
+  push:
+    branches: [main]
+    tags-ignore: ["**"]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+# One group per commit, never cancelled: every merge on main gets its own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (macos-latest, py${{ matrix.python }})
+    runs-on: macos-latest
+    # Queue time does not count, only the run itself.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # catboost has no cp315 wheel: its tests skip there (pytest.importorskip).
+        python: ["3.12", "3.15"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: OpenMP (xgboost/lightgbm)
+        run: brew install libomp
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - name: Lockfile up to date
+        run: uv lock --locked
+      - run: uv sync --locked --no-default-groups --group test
+      - name: Tests + coverage
+        # Same options as the test job of ci.yml.
+        run: uv run --no-sync pytest --cov --cov-report=term-missing --cov-fail-under=63

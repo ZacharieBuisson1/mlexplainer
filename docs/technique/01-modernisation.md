@@ -447,7 +447,7 @@ jobs:
 Notes :
 - Les SHA ont été résolus le 2026-12-17 depuis les tags avec `gh api repos/<action>/commits/<tag>`. Épingler par SHA (comme feedwren pour les actions tierces) protège contre un tag déplacé ; dependabot les tient à jour (§3.5).
 - La matrice compte 8 jobs de test plus 4 autres. Le repo est public, les minutes sont donc gratuites.
-- Après la 1.1.0, macOS 3.15 a été retiré de la matrice : les runners macOS restaient souvent plus d'une heure en file (macOS ne teste plus que 3.12).
+- Après la 1.1.0, macOS est sorti de `ci.yml` : les runners macOS restaient souvent plus d'une heure en file et bloquaient chaque PR, puis la release (qui rejoue `ci.yml`). Il tourne désormais dans `.github/workflows/macos.yml` (3.12 et 3.15), non bloquant, après chaque merge sur `main`, chaque semaine et à la demande, jamais sur une PR. Un échec y est corrigé dans une PR normale ; consulter `gh run list --workflow macos.yml` avant de tagger une release.
 - `--preview-features audit-command` : vérifier, au moment de la migration, si `uv audit` est toujours en preview dans la version d'uv utilisée.
 
 ### 3.3 `.github/workflows/release.yml` (Trusted Publishing, déclenché par tag)

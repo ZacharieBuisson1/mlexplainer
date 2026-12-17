@@ -262,6 +262,9 @@ gh run list --branch <branche> --limit 5
 gh run view <run-id> --log-failed
 ```
 
+macOS n'est pas testé sur les PR : `macos.yml` (non bloquant) tourne après chaque merge sur
+`main` et chaque semaine. Consulter `gh run list --workflow macos.yml` avant de tagger une release.
+
 Flux git : une branche par issue, PR directement vers `main` (il n'y a plus de branche
 d'intégration `dev`), commits conventionnels (`feat:`, `fix:`, `docs:`, `test:`, `ci:`,
 `refactor:`), car les notes de version en sont générées.
