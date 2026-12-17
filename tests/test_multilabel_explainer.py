@@ -53,7 +53,8 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         self.assertEqual(explainer.features, self.features)
         self.assertEqual(explainer.model, self.model)
         self.assertIsNotNone(explainer.shap_values_train)
-        self.assertIsNotNone(explainer.ymean_train)
+        with self.assertWarns(DeprecationWarning):
+            self.assertIsNotNone(explainer.ymean_train)
         self.assertIsNotNone(explainer.modalities)
         self.assertEqual(len(explainer.modalities), 3)
 

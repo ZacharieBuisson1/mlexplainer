@@ -4,6 +4,7 @@ classification tasks, including methods to explain numerical and categorical
 features using SHAP values.
 """
 
+import warnings
 from collections.abc import Callable
 
 import matplotlib.pyplot as plt
@@ -63,6 +64,10 @@ class MultilabelMLExplainer(BaseMLExplainer):
                 "classification."
             )
 
+        # Defensive copy: the explainer never modifies the user's DataFrame
+        if x_train is not None:
+            x_train = x_train.copy()
+
         super().__init__(
             x_train,
             y_train,
@@ -83,7 +88,22 @@ class MultilabelMLExplainer(BaseMLExplainer):
         # Labels of the SHAP outputs, in the order of their last axis
         # (model.classes_, sorted), not in the order of appearance in y_train.
         self.modalities = self._resolve_modalities()
-        self.ymean_train = self.y_train.mean()
+
+    @property
+    def ymean_train(self) -> float:
+        """Deprecated: mean of the raw labels, meaningless for classes.
+
+        Never used by the explainer. Computed on access only (it raised
+        TypeError in ``__init__`` for text labels); use
+        ``(y_train == label).mean()`` per class instead.
+        """
+        warnings.warn(
+            "MultilabelMLExplainer.ymean_train is deprecated and will be removed: "
+            "the mean of class labels is meaningless.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.y_train.mean()
 
     def _resolve_modalities(self) -> np.ndarray:
         """Class labels aligned on the last axis of the SHAP values."""
@@ -308,12 +328,16 @@ class MultilabelMLExplainer(BaseMLExplainer):
             dpi = kwargs.get("dpi", 200)
             color = kwargs.get("color", (0.28, 0.18, 0.71))
 
-            # little refactorization for missing values and interpretability
-            self.x_train[feature] = self.x_train[feature].astype(str)
-            self.x_train[feature] = self.x_train[feature].fillna("missing_value")
+            # Local copy, never the user's DataFrame: labels as strings, missing
+            # values as an explicit category (fillna before the cast, else NaN
+            # would become the string "nan").
+            x_plot = self.x_train[self.features].copy()
+            x_plot[feature] = (
+                x_plot[feature].astype("string").fillna("missing_value").astype(str)
+            )
 
             fig, axes = plot_feature_target_categorical_multilabel(
-                self.x_train,
+                x_plot,
                 self.y_train,
                 feature,
                 self.modalities,
@@ -322,9 +346,9 @@ class MultilabelMLExplainer(BaseMLExplainer):
                 color,
             )
 
-            # x_train restricted to `features`: its columns match the SHAP columns
+            # x_plot is restricted to `features`: its columns match the SHAP ones
             axes = plot_shap_values_categorical_multilabel(
-                x_train=self.x_train[self.features],
+                x_train=x_plot,
                 y_train=self.y_train,
                 feature=feature,
                 axes=axes,

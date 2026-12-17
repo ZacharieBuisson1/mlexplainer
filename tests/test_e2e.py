@@ -308,3 +308,90 @@ def test_binary_global_importance(shown_figures):
 
     _, bars = global_bars(shown_figures[0])
     assert bars == pytest.approx(expected, rel=1e-5)
+
+
+# --- #48 (B6): the user's DataFrame is never modified ---------------------------
+
+
+def data_with_category(seed: int = 0) -> tuple[pd.DataFrame, pd.Series]:
+    """`a` numeric, `color` categorical with missing values; red raises the target."""
+    x = make_data(seed)
+    rng = np.random.default_rng(seed + 2)
+    color = pd.Series(rng.choice(["red", "blue", "green"], size=N))
+    color[rng.random(N) < 0.1] = None
+    x["color"] = pd.Categorical(color, categories=["blue", "green", "red"])
+    noise = rng.normal(scale=0.3, size=N)
+    score = 2 * x["a"] + 1.5 * (x["color"] == "red") - 0.5 + noise
+    return x, pd.Series((score > 0).astype(int), name="target")
+
+
+def xgb_categorical():
+    return XGBClassifier(
+        n_estimators=30, max_depth=3, random_state=0, enable_categorical=True
+    )
+
+
+def categorical_labels(figure) -> set[str]:
+    figure.canvas.draw()
+    return {t.get_text() for ax in figure.axes for t in ax.get_xticklabels()}
+
+
+@pytest.mark.parametrize("explainer_class", [BinaryMLExplainer, MultilabelMLExplainer])
+def test_explain_does_not_modify_user_dataframe(shown_figures, explainer_class):
+    x, y = data_with_category()
+    features = ["a", "color"]
+    model = fit(xgb_categorical(), x[features], y)
+    snapshot = x.copy()
+
+    explainer = explainer_class(x, y, features, model)
+    explainer.explain()
+    explainer.correctness_features(q=5)
+
+    pd.testing.assert_frame_equal(x, snapshot)  # values and dtypes
+    assert x["color"].dtype == "category"
+    model.predict(x[features])  # raised ValueError once color became object
+    # Missing colors form an explicit category, not the string "nan"
+    labels = categorical_labels(figure_of(shown_figures, "color"))
+    assert "missing_value" in labels
+    assert "nan" not in labels
+
+
+def test_categorical_plot_shap_values(shown_figures):
+    x, y = data_with_category()
+    features = ["a", "color"]
+    model = fit(xgb_categorical(), x[features], y)
+    expected = raw_shap(model, x[features])
+
+    BinaryMLExplainer(x, y, features, model, global_explainer=False).explain()
+
+    (points,) = scatter_points(figure_of(shown_figures, "color"))
+    np.testing.assert_allclose(points[:, 1], expected[:, 1], rtol=1e-6)
+
+
+# --- #49 (multiclass part): text labels -----------------------------------------
+
+
+def test_multiclass_text_labels(shown_figures):
+    """Labels "low"/"mid"/"high": ymean_train no longer raises in __init__."""
+    x = make_data()
+    y = multiclass_target(x).map({0: "low", 1: "mid", 2: "high"})
+    features = ["a", "b"]
+    model = fit(
+        RandomForestClassifier(n_estimators=30, max_depth=5, random_state=0),
+        x[features],
+        y,
+    )
+
+    explainer = MultilabelMLExplainer(x, y, features, model, global_explainer=False)
+    correctness = explainer.correctness_features(q=5)
+    explainer.explain(["a"])
+
+    assert list(explainer.modalities) == ["high", "low", "mid"]  # model.classes_
+    assert consistent(correctness["a"]["high"])
+    assert consistent(correctness["a"]["low"])
+    # Each subplot draws the target rate of its own class (dashed mean line)
+    figure = figure_of(shown_figures, "a")
+    for ax, label in zip(figure.axes[:3], explainer.modalities, strict=True):
+        assert f"binary target={label} VS all." in ax.get_xlabel()
+        (mean_line,) = [c for c in ax.collections if c.get_linestyle()[0][1]]
+        assert mean_line.get_segments()[0][0][1] == pytest.approx((y == label).mean())
