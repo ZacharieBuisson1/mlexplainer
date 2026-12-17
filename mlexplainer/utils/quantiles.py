@@ -4,7 +4,6 @@ from numpy import (
     arange,
     bincount,
     inf,
-    isclose,
     isnan,
     linspace,
     nan,
@@ -30,6 +29,8 @@ from pandas import DataFrame, Series, isna, merge
 # an empty bin behind, which shrank the adaptive number of quantiles (10 instead
 # of 18 on the reference series of the tests). Computing the edges here with
 # np.quantile reproduces the pandas 3 behaviour under every pandas version.
+# The levels themselves are built without arange(1 / q, 1, 1 / q), whose last
+# bit also changed between numpy 1 and numpy 2 (see _group_levels).
 
 
 def _non_missing_values(x: Series) -> ndarray:
@@ -41,6 +42,15 @@ def _non_missing_values(x: Series) -> ndarray:
 def _quantile_values(x: Series, levels: ndarray) -> ndarray:
     """Quantiles of the non-missing values of x, as Series.quantile in pandas 3."""
     return quantile(_non_missing_values(x), levels)
+
+
+def _group_levels(q: int) -> ndarray:
+    """Inner levels 1/q, ..., (q-1)/q used by group_values.
+
+    Same values as ``arange(1 / q, 1, 1 / q)`` under numpy 2 (``i * (1 / q)``),
+    whereas numpy 1 accumulated them (``1 / q + i * (1 / q)``) one ulp apart.
+    """
+    return arange(1, q) * (1 / q)
 
 
 def _qcut_levels(q: int) -> ndarray:
@@ -149,9 +159,7 @@ def group_values(
         df["group"] = df["value"]
     else:
         q = nb_min_quantiles(x, q)
-        quantiles = arange(1 / q, 1, 1 / q)
-        quantiles = quantiles[~isclose(quantiles, 1)].flatten()
-        quantiles_values = [*_quantile_values(df["value"], quantiles), inf]
+        quantiles_values = [*_quantile_values(df["value"], _group_levels(q)), inf]
 
         df["group"] = df["value"].apply(lambda u: is_in_quantile(u, quantiles_values))
 
