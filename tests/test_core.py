@@ -70,14 +70,18 @@ class TestBaseMLExplainer(unittest.TestCase):
         )
 
         self.assertEqual(explainer.numerical_features, ["numerical_feature"])
-        self.assertEqual(explainer.categorical_features, ["categorical_feature"])
+        # text features are explained as categorical ones (#45)
+        self.assertEqual(
+            explainer.categorical_features, ["categorical_feature", "string_feature"]
+        )
         self.assertEqual(explainer.string_features, ["string_feature"])
 
     def test_invalid_x_train_none(self):
         """Test error when x_train is None."""
-        with self.assertRaises(AttributeError):
-            # This will fail because we try to access None.columns
+        with self.assertRaises(ValueError) as context:
             ConcreteMLExplainer(None, self.y_train, self.features, self.model)
+
+        self.assertIn("X_train and y_train must be provided", str(context.exception))
 
     def test_invalid_y_train_none(self):
         """Test error when y_train is None."""

@@ -2,11 +2,17 @@
 This class is designed to be subclassed for specific machine learning models.
 """
 
+import warnings
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import Any
 
 from pandas import DataFrame, Series
+
+from mlexplainer.utils.feature_types import (
+    nullable_numerics_to_float,
+    split_feature_types,
+)
 
 
 class BaseMLExplainer(ABC):
@@ -66,17 +72,6 @@ class BaseMLExplainer(ABC):
         self.global_explainer = global_explainer
         self.local_explainer = local_explainer
 
-        # split features into categorical, numerical and string
-        self.categorical_features: list[str] = [
-            col for col in x_train.columns if x_train[col].dtype == "category"
-        ]
-        self.numerical_features: list[str] = [
-            col for col in x_train.columns if x_train[col].dtype in [int, float]
-        ]
-        self.string_features: list[str] = [
-            col for col in x_train.columns if x_train[col].dtype == "object"
-        ]
-
         if self.x_train is None or self.y_train is None:
             raise ValueError("X_train and y_train must be provided.")
 
@@ -87,6 +82,29 @@ class BaseMLExplainer(ABC):
             raise ValueError(
                 "All features must be present in x_train. Missing features: "
                 f"{set(self.features) - set(self.x_train.columns)}"
+            )
+
+        # Nullable numeric columns (Int64, Float64...) are explained as float64:
+        # pd.NA becomes NaN. A copy is made only when a column is cast.
+        self.x_train = x_train = nullable_numerics_to_float(x_train)
+
+        # Split every column by type (pandas.api.types, see split_feature_types).
+        # Text and boolean features are explained as categorical ones;
+        # string_features is their text subset, kept for backward compatibility.
+        feature_types = split_feature_types(x_train)
+        self.numerical_features: list[str] = feature_types.numerical
+        self.categorical_features: list[str] = feature_types.categorical
+        self.string_features: list[str] = feature_types.string
+
+        ignored = [f for f in self.features if f in feature_types.unsupported]
+        if ignored:
+            details = ", ".join(f"{f!r} ({x_train[f].dtype})" for f in ignored)
+            warnings.warn(
+                f"Features with an unsupported dtype are ignored by explain(): "
+                f"{details}. Convert them to a numeric, boolean, text or "
+                "category dtype to explain them.",
+                UserWarning,
+                stacklevel=3,
             )
 
     @abstractmethod

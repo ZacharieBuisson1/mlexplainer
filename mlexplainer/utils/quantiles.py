@@ -1,7 +1,83 @@
 """Utility functions for quantile calculations in ML Explainer."""
 
-from numpy import arange, inf, isclose, nan
-from pandas import DataFrame, Series, isna, merge, notna, qcut
+from numpy import (
+    arange,
+    array,
+    bincount,
+    inf,
+    isnan,
+    linspace,
+    nan,
+    ndarray,
+    nextafter,
+    putmask,
+    quantile,
+    searchsorted,
+    unique,
+)
+from pandas import DataFrame, Series, isna, merge
+
+# Why this module does not call Series.quantile nor qcut (#45)
+# -------------------------------------------------------------
+# Quantile edges computed by pandas 2 and pandas 3 differ in the last bit, and a
+# data value then falls into a different bin:
+# - pandas 2 computes Series.quantile(qs) as np.percentile(qs * 100): the
+#   round trip through * 100 is not exact, pandas 3 calls np.quantile(qs);
+# - pandas 3 qcut(x, q) rounds the levels that are not representable in binary
+#   (such as 13 / 19) up to the next float, pandas 2 does not.
+# Under pandas 2 an edge could land a hair below a data value
+# (13.999999999999998 instead of 14): the value moved to the next bin and left
+# an empty bin behind, which shrank the adaptive number of quantiles (10 instead
+# of 18 on the reference series of the tests). Computing the edges here with
+# np.quantile reproduces the pandas 3 behaviour under every pandas version.
+# The levels themselves are built without arange(1 / q, 1, 1 / q), whose last
+# bit also changed between numpy 1 and numpy 2 (see _group_levels).
+
+
+def _non_missing_values(x: Series) -> ndarray:
+    """Non-missing values of a numeric Series, as floats (NaN and pd.NA dropped)."""
+    values = x.to_numpy(dtype=float, na_value=nan)
+    return values[~isnan(values)]
+
+
+def _quantile_values(x: Series, levels: ndarray) -> ndarray:
+    """Quantiles of the non-missing values of x, as Series.quantile in pandas 3."""
+    return quantile(_non_missing_values(x), levels)
+
+
+def _group_levels(q: int) -> ndarray:
+    """Inner levels 1/q, ..., (q-1)/q used by group_values.
+
+    Same values as ``arange(1 / q, 1, 1 / q)`` under numpy 2 (``i * (1 / q)``),
+    whereas numpy 1 accumulated them (``1 / q + i * (1 / q)``) one ulp apart.
+    """
+    return arange(1, q) * (1 / q)
+
+
+def _qcut_levels(q: int) -> ndarray:
+    """Levels used by qcut(x, q) under pandas 3: non-representable ones rounded up."""
+    levels = linspace(0, 1, q + 1)
+    putmask(levels, q * levels != arange(q + 1), nextafter(levels, 1))
+    return levels
+
+
+def _smallest_bin_share(x: Series, q: int) -> float:
+    """Share of rows in the smallest bin of qcut(x, q, duplicates="drop").
+
+    The share is relative to every row of x, missing ones included. Returns NaN
+    when x has fewer than two distinct non-missing values (no bin at all).
+    """
+    values = _non_missing_values(x)
+    if values.size == 0:
+        return nan
+    edges = unique(quantile(values, _qcut_levels(q)))
+    if edges.size < 2:
+        return nan
+    # bins are closed on the right, the first one also on the left (qcut)
+    bins = searchsorted(edges, values, side="left")
+    bins[values == edges[0]] = 1
+    counts = bincount(bins, minlength=edges.size)[1:]
+    return counts.min() / len(x)
 
 
 def is_in_quantile(value: int, quantile_values: list[int | float]) -> int | float:
@@ -17,9 +93,9 @@ def is_in_quantile(value: int, quantile_values: list[int | float]) -> int | floa
     if isna(value):
         return -1
 
-    for quantile in quantile_values:
-        if value <= quantile:
-            return quantile
+    for upper_bound in quantile_values:
+        if value <= upper_bound:
+            return upper_bound
 
     # return the last quantile if value exceeds all
     return inf
@@ -38,16 +114,11 @@ def nb_min_quantiles(x: DataFrame, q: int | None = None) -> int:
     """
     if q is None:
         nb_quantile = 20  # min 5% of observations in each quantile
-        min_size = 0  # min size after cutting
+        min_size = 0.0  # min size after cutting
 
         while min_size < 0.01:
-            cutting = qcut(x, nb_quantile, duplicates="drop").value_counts(
-                dropna=False, normalize=True
-            )
-
-            # using only not NaN cut: cannot cut according to these type of observations
-            not_nan = [u for u in cutting.index if notna(u)]
-            min_size = cutting[not_nan].min()
+            # share of the smallest non-missing bin (NaN cannot be cut)
+            min_size = _smallest_bin_share(x, nb_quantile)
 
             # using a smaller value of quantile to respect constraint
             nb_quantile -= 1
@@ -61,18 +132,72 @@ def nb_min_quantiles(x: DataFrame, q: int | None = None) -> int:
     return nb_quantile
 
 
+def uses_quantile_groups(
+    x: Series, q: int | None, threshold_nb_values: float = 15
+) -> bool:
+    """Whether x is grouped by quantiles (True) or value by value (False).
+
+    Args:
+        x (Series): Feature values.
+        q (int | None): Number of quantiles. None groups value by value.
+        threshold_nb_values (float): Up to this number of distinct values, the
+            feature is grouped value by value. Defaults to 15.
+
+    Returns:
+        bool: True if x is cut into quantiles.
+    """
+    return q is not None and x.nunique() > threshold_nb_values
+
+
+def assign_groups(
+    x: Series, q: int | None, threshold_nb_values: float = 15
+) -> tuple[Series, int | None]:
+    """Group of every observation of x: the grouping used by group_values.
+
+    Args:
+        x (Series): Feature values.
+        q (int | None): Number of quantiles. None groups value by value.
+        threshold_nb_values (float): Up to this number of distinct values, the
+            feature is grouped value by value. Defaults to 15.
+
+    Returns:
+        Series: Group of each observation, aligned on x. Grouped value by value,
+            the group is the value itself. Cut into quantiles, it is the upper
+            bound of the quantile of the value (``inf`` for the last one). NaN
+            for missing values.
+        int | None: Number of quantiles used (q corrected by nb_min_quantiles),
+            or q unchanged when x is grouped value by value.
+    """
+    if not uses_quantile_groups(x, q, threshold_nb_values):
+        return x.copy(), q
+
+    q = nb_min_quantiles(x, q)
+    upper_bounds = array([*_quantile_values(x, _group_levels(q)), inf])
+
+    # first upper bound >= value, as is_in_quantile (the bounds are sorted)
+    values = x.to_numpy(dtype=float, na_value=nan)
+    groups = upper_bounds[
+        searchsorted(upper_bounds, values, side="left").clip(max=upper_bounds.size - 1)
+    ]
+    groups[isnan(values)] = nan
+    return Series(groups, index=x.index, name=x.name), q
+
+
 def group_values(
     x: Series, y: Series, q: int | None, threshold_nb_values: float = 15
 ) -> tuple[DataFrame, int]:
     """Create a new DataFrame of cut values.
     This function groups the values of a feature into quantiles and computes
     the mean of the target variable for each group. It also counts the number
-    of observations in each group.
+    of observations in each group. The group of each observation is given by
+    assign_groups.
 
     Args:
         x (Series): Feature values.
         y (Series): Target values.
         q (int): Number of quantiles.
+        threshold_nb_values (float): Up to this number of distinct values, the
+            feature is grouped value by value. Defaults to 15.
 
     Returns:
         DataFrame: Grouped values with statistics.
@@ -84,16 +209,7 @@ def group_values(
         return results, 1
 
     df = DataFrame({"value": x, "target": y})
-
-    if q is None or x.nunique() <= threshold_nb_values:
-        df["group"] = df["value"]
-    else:
-        q = nb_min_quantiles(x, q)
-        quantiles = arange(1 / q, 1, 1 / q)
-        quantiles = quantiles[~isclose(quantiles, 1)].flatten()
-        quantiles_values = [*df["value"].quantile(quantiles), inf]
-
-        df["group"] = df["value"].apply(lambda u: is_in_quantile(u, quantiles_values))
+    df["group"], q = assign_groups(df["value"], q, threshold_nb_values)
 
     # handle missing value
     replaced_nan_value = df["group"].min() - 10

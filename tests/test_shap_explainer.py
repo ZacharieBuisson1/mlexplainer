@@ -91,7 +91,9 @@ class TestNbMinQuantiles(TestCase):
         result = nb_min_quantiles(self.data["feature"])
         self.assertIsInstance(result, int)
         self.assertGreater(result, 0)
-        self.assertEqual(result, 10)
+        # 18 under every pandas version. pandas 2 used to give 10: its quantile
+        # edges landed a hair below some values and left empty bins (#45).
+        self.assertEqual(result, 18)
 
     def test_nb_min_quantiles_with_q(self):
         """TEST - nb_min_quantiles with a specific number of quantiles."""
@@ -107,7 +109,8 @@ class TestNbMinQuantiles(TestCase):
         result = nb_min_quantiles(data_with_nan["feature"])
         self.assertIsInstance(result, int)
         self.assertGreater(result, 0)
-        self.assertEqual(result, 9)
+        # 10 under every pandas version (pandas 2 used to give 9, see above)
+        self.assertEqual(result, 10)
 
     def test_nb_min_quantiles_with_all_nan(self):
         """TEST - Test the nb_min_quantiles function with all nan values."""

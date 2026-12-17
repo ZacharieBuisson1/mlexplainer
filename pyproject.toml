@@ -57,9 +57,6 @@ test = [
     "xgboost>=3.0",
     "lightgbm>=4.6",
     "catboost>=1.2.8; python_version < '3.15'",  # no cp315 wheel (Dec. 2026)
-    # Temporary: pandas 3 breaks text-feature detection and nb_min_quantiles.
-    # Lifted by #45. Users are not constrained (dependency group only).
-    "pandas<3",
 ]
 docs = [
     "sphinx>=8.1",
