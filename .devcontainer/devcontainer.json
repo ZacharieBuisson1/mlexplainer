@@ -1,7 +1,12 @@
 {
-  "name": "Python 3",
-  // Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
+  "name": "mlexplainer (Python 3.12, uv)",
   "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "containerEnv": {
+    // The uv cache and the workspace are on different filesystems: no hardlinks.
+    "UV_LINK_MODE": "copy"
+  },
+  // Same uv as the CI and the build backend (uv_build<0.14).
+  "onCreateCommand": "pipx install uv==0.13.17",
   "customizations": {
     "codespaces": {
       "openFiles": [
@@ -10,16 +15,19 @@
       ]
     },
     "vscode": {
-      "settings": {},
+      "settings": {
+        "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python"
+      },
       "extensions": [
         "ms-python.python",
-        "ms-python.vscode-pylance"
+        "charliermarsh.ruff"
       ]
     }
   },
-  "updateContentCommand": "[ -f packages.txt ] && sudo apt update && sudo apt upgrade -y && sudo xargs apt install -y <packages.txt; [ -f requirements.txt ] && pip3 install --user -r requirements.txt; pip3 install --user streamlit; echo '✅ Packages installed and Requirements met'",
+  // Library (all extras and the dev group) then the demo project.
+  "updateContentCommand": "uv sync --all-extras && uv sync --project docs/demo",
   "postAttachCommand": {
-    "server": "streamlit run docs/demo/Welcome.py --server.enableCORS false --server.enableXsrfProtection false"
+    "server": "uv run --project docs/demo streamlit run docs/demo/Welcome.py --server.enableCORS false --server.enableXsrfProtection false"
   },
   "portsAttributes": {
     "8501": {
