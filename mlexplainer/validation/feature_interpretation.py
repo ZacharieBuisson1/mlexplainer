@@ -367,8 +367,9 @@ def validate_single_feature_interpretation(
     values for a single feature.
 
     This function compares feature impact by analyzing:
+
     - For continuous features: divides values into quantiles and compares target
-        rates vs SHAP values
+      rates vs SHAP values
     - For discrete features: compares target rates by category vs SHAP values
     - Handles missing values as a separate category
 
