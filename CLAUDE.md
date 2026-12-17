@@ -248,9 +248,9 @@ gh run list --branch <branche> --limit 5
 gh run view <run-id> --log-failed
 ```
 
-Flux git : une branche par issue, PR vers `dev`, commits conventionnels (`feat:`, `fix:`,
-`docs:`, `test:`, `ci:`, `refactor:`), car les notes de version en sont générées.
-`dev` part vers `main` au moment d'une release.
+Flux git : une branche par issue, PR directement vers `main` (il n'y a plus de branche
+d'intégration `dev`), commits conventionnels (`feat:`, `fix:`, `docs:`, `test:`, `ci:`,
+`refactor:`), car les notes de version en sont générées.
 
 ## Architecture réelle
 
@@ -266,8 +266,7 @@ mlexplainer/
 ├── explainers/
 │   ├── shap/wrapper.py         ShapWrapper : TreeExplainer(model_output="raw").calculate()
 │   ├── shap/binary.py          BinaryMLExplainer
-│   ├── shap/multilabel.py      MultilabelMLExplainer (multiclasse en réalité)
-│   └── lime/                   placeholder vide, à supprimer (D10, #58)
+│   └── shap/multilabel.py      MultilabelMLExplainer (multiclasse en réalité)
 ├── predictors/
 │   ├── binary_predictor.py     BinaryMLPredictor
 │   └── multilabel_predictor.py MultilabelMLPredictor (multiclasse en réalité)
@@ -340,8 +339,8 @@ certaines d'entre elles : ne pas étendre ces violations, les corriger dans l'is
   exécutables tels quels.
 - `docs/source/` : Sphinx avec autodoc. Tout module public a son `automodule`. Build local
   ci-dessus ; Read the Docs construit à partir de `.readthedocs.yaml`.
-- Démo Streamlit : `uv sync --all-extras && uv run streamlit run docs/demo/Welcome.py`
-  (projet uv dédié dans `docs/demo/` à venir : #58).
+- Démo Streamlit, projet uv dédié dans `docs/demo/` :
+  `uv run --project docs/demo streamlit run docs/demo/Welcome.py`.
 - Une modification d'architecture ou de commande met à jour ce fichier dans la même PR.
 
 ## Release

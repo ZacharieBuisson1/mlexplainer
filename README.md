@@ -144,8 +144,9 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
-`uv sync --all-extras` also installs streamlit and the LLM stack, needed to run the
-demo locally with `uv run streamlit run docs/demo/Welcome.py`.
+`uv sync --all-extras` also installs streamlit and the LLM stack. The demo is a
+separate uv project: run it with
+`uv run --project docs/demo streamlit run docs/demo/Welcome.py`.
 
 Bugs and ideas go to [GitHub Issues](https://github.com/ZacharieBuisson1/mlexplainer/issues).
 Contributor conventions (tests, CI, release) are in [CLAUDE.md](CLAUDE.md).
