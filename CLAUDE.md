@@ -230,7 +230,7 @@ restreindre les chemins :
 uv lock --locked                  # le lock correspond au pyproject
 uv run ruff check .               # PAS `ruff check mlexplainer/` : tests/ et docs/ inclus
 uv run ruff format --check .
-uv run ty check                   # sans chemin, donc tests/ inclus (bloquant après #55)
+uv run ty check                   # sans chemin, donc tests/ inclus (bloquant)
 uv audit --locked --preview-features audit-command
 uv run pytest --cov --cov-report=term-missing --cov-fail-under=60
 # Le wheel s'importe seul, sans groupes de dev ni extras.
