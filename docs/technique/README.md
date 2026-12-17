@@ -93,7 +93,7 @@ Les PR 2 à 7 forment le chemin critique. Les PR 9 et 11 peuvent avancer en para
 | 14 | Predictors | Hiérarchie unifiée (02-C6, C7), `base_value` et `output_space` (02-B9), catégories inconnues (02-B11), sortie multiclasse restructurée | 02 PR 7 | M |
 | — | Renommages et signatures | Multilabel → Multiclass avec alias dépréciés, ordre des arguments harmonisé, auto-détection des features (D6, D9) | 02 §5 | S |
 
-Les avertissements posés en 1.2.0 (ticket des dépréciations, [03-evolutions.md](03-evolutions.md) §3) annoncent chacune de ces ruptures.
+Les avertissements posés en 1.2.0 (#89, [03-evolutions.md](03-evolutions.md) §3) annoncent chacune de ces ruptures.
 
 ---
 

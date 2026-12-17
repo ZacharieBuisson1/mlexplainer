@@ -1,7 +1,7 @@
 # 03 — Évolutions après la 1.1.0 : audit des anciens tickets et feuille de route
 
 > Date : 2026-12-17 · Base : `main` au commit `0fccaf6`, après la publication de la 1.0.3 et de la 1.1.0.
-> Les tickets à créer sont notés `DEPR` (dépréciations 1.2.0) et `HYG` (reliquat d'hygiène) en attendant leur numéro.
+> Nouveaux tickets issus de cet audit : #89 (dépréciations 1.2.0) et #90 (hygiène 1.2.0, reliquat de #58).
 
 Ce document fait suite à la [synthèse](README.md) et aux audits [01](01-modernisation.md) et [02](02-audit-code.md). Il examine les tickets ouverts en 2025, avant l'audit, et les intègre à la suite de l'évolution du package.
 
@@ -11,8 +11,8 @@ Ce document fait suite à la [synthèse](README.md) et aux audits [01](01-modern
 
 - **Deux tickets se ferment** : #14 (sortie lisible de `correctness_features`) fait doublon avec #59, et #18 (mypy) est soldé par #55 (ty bloquant en CI).
 - **Quatre tickets restent, réécrits** : #17 (`q="auto"`) et #34 (drift des SHAP) en **1.2.0**, car ils s'ajoutent sans rupture ; #33 (comparaison train / test) en **2.1.0** et #16 (régression) en **2.2.0**, après la refonte, pour ne pas étendre la duplication binaire / multiclasse.
-- **Les avertissements de dépréciation manquent.** La 1.1.0 est sortie sans les `DeprecationWarning` prévus par #59 à #62 : un seul a été livré, `MultilabelMLExplainer.ymean_train`. La règle 8 du CLAUDE.md (semver strict) impose donc une **1.2.0 de transition** avant la 2.0.0, avec un avertissement **et** un opt-in vers la nouvelle API pour chaque rupture (ticket `DEPR`).
-- **Les reliquats de la 1.1.0 passent en 1.2.0.** Il reste des cases à #58, réparties entre #86, `DEPR`, #60, #61 et `HYG`, et #86 (19 avertissements Sphinx) n'a pas de jalon valide. Ce sont des tickets sans release : la doc RTD se reconstruit depuis `main`.
+- **Les avertissements de dépréciation manquent.** La 1.1.0 est sortie sans les `DeprecationWarning` prévus par #59 à #62 : un seul a été livré, `MultilabelMLExplainer.ymean_train`. La règle 8 du CLAUDE.md (semver strict) impose donc une **1.2.0 de transition** avant la 2.0.0, avec un avertissement **et** un opt-in vers la nouvelle API pour chaque rupture (ticket #89).
+- **Les reliquats de la 1.1.0 passent en 1.2.0.** Il reste des cases à #58, réparties entre #86, #89, #60, #61 et #90, et #86 (19 avertissements Sphinx) n'a pas de jalon valide. Ce sont des tickets sans release : la doc RTD se reconstruit depuis `main`.
 
 ---
 
@@ -31,7 +31,7 @@ Ce document fait suite à la [synthèse](README.md) et aux audits [01](01-modern
 
 #### #14 : sortie de `correctness_features`
 
-Le besoin, rendre le résultat lisible, est réel. La bonne réponse est un format exploitable plutôt qu'un affichage. Un `DataFrame` indexé par `(feature, groupe)`, avec les colonnes `lower`, `upper`, `target_rate`, `shap_mean`, `n` et `consistent`, se lit, se filtre (`.query("not consistent")`) et s'exporte. C'est la décision D8, portée par #59. Une fonction de *pretty print* en plus ajouterait de l'API pour rien. Le format est arrêté dans `DEPR`, disponible dès la 1.2.0 via `as_frame=True`, et devient le défaut en 2.0.0.
+Le besoin, rendre le résultat lisible, est réel. La bonne réponse est un format exploitable plutôt qu'un affichage. Un `DataFrame` indexé par `(feature, groupe)`, avec les colonnes `lower`, `upper`, `target_rate`, `shap_mean`, `n` et `consistent`, se lit, se filtre (`.query("not consistent")`) et s'exporte. C'est la décision D8, portée par #59. Une fonction de *pretty print* en plus ajouterait de l'API pour rien. Le format est arrêté dans #89, disponible dès la 1.2.0 via `as_frame=True`, et devient le défaut en 2.0.0.
 
 #### #16 : régression
 
@@ -86,7 +86,7 @@ L'API proposée est `shap_drift(reference: ShapResult, current: ShapResult, *, n
 | #13 Déploiement Sphinx | `.readthedocs.yaml` en uv ; `https://mlexplainer.readthedocs.io/en/latest/` répond 200 | Soldé |
 | #15 Refactoring de l'analyse multilabel | Bugs corrigés en 1.1.0 (#47 classes alignées, #51 titre et importance) ; la duplication et le nom restent | Soldé pour 2025 ; la suite est dans #60 et #62 |
 | #21 Docstrings | Complètes, mais 19 avertissements docutils en local (18 relevés dans #85) | Repris par #86 |
-| #23 README | Réécrit pour la 1.1.0 (#85) : installation, extras, exemples explainer et predictor | Soldé, mais les exemples ne sont pas exécutés en CI (`HYG`) |
+| #23 README | Réécrit pour la 1.1.0 (#85) : installation, extras, exemples explainer et predictor | Soldé, mais les exemples ne sont pas exécutés en CI (#90) |
 | #24 Description PyPI | PyPI affiche le README (markdown, environ 7,5 ko) et les cinq `project_urls` | Soldé |
 
 ### 2.3 Tickets du jalon 1.1.0 encore ouverts
@@ -96,10 +96,10 @@ L'API proposée est `shap_drift(reference: ShapResult, current: ShapResult, *, n
 - **Livré** : README, `installation.rst` en uv, `automodule` des predictors et de `interpretation`, `_static`, démo en projet uv avec le job CI `demo`, devcontainer 3.12 et uv, LIME et `ROOT_DIR_MODULE` supprimés, CLAUDE.md réécrit, `docs/text_explanation_feature.md` corrigé.
 - **Reste** :
   - docstrings et `-W` → #86 ;
-  - `string_features` et `utils.get_index`, qui sont publics → dépréciation dans `DEPR` ;
+  - `string_features` et `utils.get_index`, qui sont publics → dépréciation dans #89 ;
   - branche `category` de `calculate_min_max_value`, branches `len(modalities) == 1`, test `shap_values_train is None` → #60 ;
   - cascade `except Exception` → #61 ;
-  - déplacement de `BaseTextExplainer`, exemples du README exécutés en CI, vérification du déploiement Streamlit Cloud, préambule « PACT Orchestrator » du CLAUDE.md (contraire au critère de #58) → `HYG`.
+  - déplacement de `BaseTextExplainer`, exemples du README exécutés en CI et vérification du déploiement Streamlit Cloud → #90.
 
 Recommandation : fermer #58 avec cet inventaire.
 
@@ -111,7 +111,7 @@ Recommandation : fermer #58 avec cet inventaire.
 
 #59, #60, #61 et #62 prévoyaient chacun un avertissement « en 1.1.x ». La 1.1.0 n'en contient qu'un (`explainers/shap/multilabel.py:102`). Passer directement à la 2.0.0 casserait sans préavis les noms `Multilabel*`, l'affichage implicite d'`explain()`, le type de retour de `correctness_features()`, la sortie multiclasse du predictor et les arguments positionnels.
 
-Le ticket `DEPR` comble ce manque en 1.2.0. Le principe : **un avertissement ne sert que s'il existe un chemin pour le faire taire en migrant.**
+Le ticket #89 comble ce manque en 1.2.0. Le principe : **un avertissement ne sert que s'il existe un chemin pour le faire taire en migrant.**
 
 | Rupture 2.0 | Opt-in dès la 1.2.0 |
 |---|---|
@@ -135,16 +135,16 @@ La 2.0.0 ne fait plus que basculer les défauts et retirer les anciens chemins :
 | # | Ticket | Contenu | Effort |
 |---|---|---|---|
 | 1 | #86 | Docstrings propres, job CI `docs` en `-W`, `fail_on_warning` sur RTD | 2 h |
-| 2 | `HYG` | `BaseTextExplainer` dans `interpretation/` (avec ré-export), exemples du README exécutés en CI, démo Streamlit Cloud, préambule du CLAUDE.md | ½ j |
+| 2 | #90 | `BaseTextExplainer` dans `interpretation/` (avec ré-export), exemples du README exécutés en CI et démo Streamlit Cloud | ½ j |
 | 3 | #17 | `q="auto"` dans `utils/quantiles.py`, accepté par `correctness_features` et `explain` | ½ j |
-| 4 | `DEPR` | Avertissements et opt-in des ruptures 2.0, en 4 PR : #62, #60, #59, #61 | 1,5–2 j |
+| 4 | #89 | Avertissements et opt-in des ruptures 2.0, en 4 PR : #62, #60, #59, #61 | 1,5–2 j |
 | 5 | #34 | `shap_drift()` et `plot_shap_drift()` dans `mlexplainer/monitoring/` ; ré-export de `compute_shap` et `ShapResult` | 1 j |
 
-#86 passe en premier, pour que les nouveaux modules arrivent sous `-W`. #17 précède `DEPR`, car l'opt-in de #59 utilise `q="auto"`.
+#86 passe en premier, pour que les nouveaux modules arrivent sous `-W`. #17 précède #89, car l'opt-in de #59 utilise `q="auto"`.
 
 ### Jalon 4 : 2.0.0, ruptures d'API (environ 3 à 5 jours)
 
-Inchangé dans son contenu (#59, #60, #61, #62 et la décision D5 sur le module LLM), mais allégé de ce que `DEPR` a livré. L'ordre suit les dépendances déjà inscrites dans les tickets : #59 → #60 → #61 → #62. Prérequis à intégrer pour la suite :
+Inchangé dans son contenu (#59, #60, #61, #62 et la décision D5 sur le module LLM), mais allégé de ce que #89 a livré. L'ordre suit les dépendances déjà inscrites dans les tickets : #59 → #60 → #61 → #62. Prérequis à intégrer pour la suite :
 
 - #59 : `assign_groups` accepte des bornes fixées (pour #33) ; la branche `q is None` de `nb_min_quantiles` disparaît ;
 - #60 : les plots reçoivent des groupes déjà calculés, et la base sait tracer un autre jeu (pour #33) ; l'axe cible est formatable, en pourcentage ou en unités (pour #16) ; le code mort hérité de #58 y est supprimé ;
@@ -165,9 +165,9 @@ graph LR
   subgraph "1.2.0"
     T86["#86 docstrings -W"]
     T17["#17 q=auto"]
-    DEPR["DEPR dépréciations"]
+    T89["#89 dépréciations"]
     T34["#34 shap_drift"]
-    HYG["HYG reliquat #58"]
+    T90["#90 reliquat #58"]
   end
   subgraph "2.0.0"
     T59["#59 validation"]
@@ -175,8 +175,8 @@ graph LR
     T61["#61 predictors"]
     T62["#62 renommage"]
   end
-  T17 --> DEPR
-  DEPR --> T59 & T60 & T61 & T62
+  T17 --> T89
+  T89 --> T59 & T60 & T61 & T62
   T17 --> T59
   T59 --> T60 --> T62
   T61 --> T62
