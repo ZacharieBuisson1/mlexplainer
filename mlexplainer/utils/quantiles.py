@@ -270,9 +270,11 @@ def group_values(
             feature is grouped value by value. Defaults to 15.
 
     Returns:
-        DataFrame: Grouped values with statistics.
-        int | None: Used quantiles, q unchanged (None included) when x is
-            grouped value by value.
+        tuple[DataFrame, int | None]: A pair ``(stats, q)``:
+
+        - ``stats``: grouped values with statistics.
+        - ``q``: used quantiles, q unchanged (None included) when x is grouped
+          value by value.
     """
     # Check if the series is full of missing values
     if x.isna().all():

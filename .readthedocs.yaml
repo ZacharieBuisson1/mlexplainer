@@ -22,4 +22,6 @@ python:
 
 sphinx:
   configuration: docs/source/conf.py
-  # fail_on_warning: true  # once the docstring and _static warnings are fixed (#58)
+  # Same as the CI job `docs` (sphinx-build -W): a docstring that breaks docutils
+  # fails the build instead of publishing a broken page.
+  fail_on_warning: true

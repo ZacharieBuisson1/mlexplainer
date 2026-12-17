@@ -251,11 +251,12 @@ uv run --no-sync pytest -q
 uv sync                           # revenir au lock
 ```
 
-La doc se construit sans erreur (objectif : `-W`). La CI la construit sous Python 3.14,
-car Sphinx 9.2 exige ≥ 3.13 ; en cas d'écart avec le local, ajouter `--isolated --python 3.14` :
+La doc se construit sans aucun warning (`-W`). Le job CI `docs` la construit sous
+Python 3.14, comme Read the Docs (`fail_on_warning: true`), car Sphinx 9.2 exige ≥ 3.13 ;
+en cas d'écart avec le local, ajouter `--isolated --python 3.14` :
 
 ```bash
-uv run --group docs sphinx-build -b html --keep-going docs/source docs/_build/html
+uv run --group docs sphinx-build -W --keep-going -b html docs/source docs/_build/html
 ```
 
 `ci.yml` fait foi : si une commande y change, mettre à jour ce bloc dans la même PR.

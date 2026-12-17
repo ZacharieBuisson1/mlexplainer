@@ -50,8 +50,9 @@ class BaseMLPredictor(ABC):
         pipeline.
 
         This class automatically detects:
-        - Feature names from the model (feature_names_in_, get_booster().feature_names,
-            etc.)
+
+        - Feature names from the model (``feature_names_in_``,
+          ``get_booster().feature_names``, etc.)
         - Feature types (categorical vs numerical) from model metadata
         - Required data transformations based on pipeline
 
@@ -239,8 +240,8 @@ class BaseMLPredictor(ABC):
 
         Args:
             observation (Union[DataFrame, Dict[str, Any]]): A single observation to
-                predict on.
-                Can be:
+                predict on. Can be:
+
                 - DataFrame with 1 row (raw or processed depending on pipeline)
                 - Dict with feature names as keys (will be converted to DataFrame)
                 - JSON-like dict from API request

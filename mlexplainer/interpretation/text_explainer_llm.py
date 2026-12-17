@@ -21,6 +21,7 @@ class TextExplainerLLM(BaseTextExplainer):
     needs no extra dependency.
 
     Features:
+
     - Intelligent variable name reformulation (NumOfProducts → "nombre de produits")
     - Concise explanations (one sentence per factor)
     - Context-aware interpretation of feature impacts
@@ -198,10 +199,12 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
                 The prompt asks for exactly that many factors.
             target_name (Optional[str]): Human-readable name for the target variable.
             **kwargs (Any): Additional parameters:
+
                 - max_new_tokens (int): Override default max tokens.
                 - temperature (float): Override default temperature (0: greedy).
                 - output_space (str): 'log_odds', 'probability' or None (default).
-                    Unit given to the LLM next to each contribution.
+                  Unit given to the LLM next to each contribution.
+
                 Other keys are ignored.
 
         Returns:
