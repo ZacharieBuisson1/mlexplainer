@@ -2,8 +2,8 @@ Examples
 ========
 
 All the examples below run as they are with ``mlexplainer`` and ``xgboost``
-installed. ``explain(show=False)`` returns the figures: display them in a notebook or
-save them with ``fig.savefig()``.
+installed. ``explain()`` returns the figures without displaying them: display them in
+a notebook or save them with ``fig.savefig()``.
 
 Mixed feature types and a preprocessing pipeline
 ------------------------------------------------
@@ -66,19 +66,18 @@ Global analysis
 .. code-block:: python
 
    from mlexplainer import BinaryMLExplainer
+   from mlexplainer.visualization import PlotStyle
 
-   explainer = BinaryMLExplainer(
-       x_train=x_train,
-       y_train=y_train,
-       features=list(x_train.columns),
-       model=model,
-   )
+   explainer = BinaryMLExplainer(model, x_train=x_train, y_train=y_train)
+   explainer.features              # ['age', 'income', 'plan'], read from the model
    explainer.numerical_features    # ['age', 'income']
    explainer.categorical_features  # ['plan']
 
-   figures = explainer.explain(q=10, figsize=(12, 6), show=False)
+   figures = explainer.explain(q=10, style=PlotStyle(figsize=(12, 6)))
    list(figures)                   # ['global', 'age', 'income', 'plan']
-   plan = explainer.explain(features_to_explain=["plan"], color="tab:green", show=False)
+   plan = explainer.explain(
+       features_to_explain=["plan"], style=PlotStyle(target_color="tab:green")
+   )
 
 Single prediction from raw input
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -160,10 +159,9 @@ such as a ``MultiOutputClassifier``) are not supported.
    y_train = pd.Series(y, name="segment")
    model = XGBClassifier(n_estimators=100, max_depth=3).fit(x_train, y_train)
 
-   explainer = MulticlassMLExplainer(
-       x_train=x_train, y_train=y_train, features=list(x_train.columns), model=model,
-   )
-   figures = explainer.explain(q="auto", show=False)
+   explainer = MulticlassMLExplainer(model, x_train=x_train, y_train=y_train)
+   # one panel per class, in the order of model.classes_
+   figures = explainer.explain(q="auto")
    # one row per (class, feature, group)
    checks = explainer.correctness_features()
 
@@ -184,18 +182,17 @@ the model, whatever the order in which the classes appear in the data.
 Streamlit
 ---------
 
-Render the figures of ``explain(show=False)`` with ``st.pyplot``; the
-``demo_mode=True`` argument that did it in 1.x is deprecated (see :doc:`migration`).
+Render the figures of ``explain()`` with ``st.pyplot``; the ``demo_mode=True``
+argument that did it in 1.x was removed in 2.0.0, with the ``streamlit`` extra (see
+:doc:`migration`).
 
 .. code-block:: python
 
-   # doc: skip (needs the streamlit extra)
-   import matplotlib.pyplot as plt
+   # doc: skip (needs streamlit)
    import streamlit as st
 
-   for fig in explainer.explain(show=False).values():
+   for fig in explainer.explain().values():
        st.pyplot(fig)
-       plt.close(fig)
 
 The `online demo <https://mlexplainer.streamlit.app/>`_ is built this way; its source
 is in ``docs/demo/``.

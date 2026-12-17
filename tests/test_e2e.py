@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import shap
-from matplotlib.collections import PathCollection
+from matplotlib.collections import LineCollection, PathCollection
 from sklearn.ensemble import RandomForestClassifier
 from xgboost import XGBClassifier
 
@@ -401,5 +401,5 @@ def test_multiclass_text_labels():
     figure = figures["a"]
     for ax, label in zip(figure.axes[:3], explainer.modalities, strict=True):
         assert f"binary target={label} VS all." in ax.get_xlabel()
-        (mean_line,) = [c for c in ax.collections if c.get_linestyle()[0][1]]
+        (mean_line,) = [c for c in ax.collections if isinstance(c, LineCollection)]
         assert mean_line.get_segments()[0][0][1] == pytest.approx((y == label).mean())

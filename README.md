@@ -32,15 +32,15 @@ installed automatically.
 pip install mlexplainer
 ```
 
-Optional extras:
+Optional extra (the `streamlit` extra was removed in 2.0.0: render the figures with
+`st.pyplot(fig)`):
 
 | Extra | Installs | Needed for |
 |---|---|---|
-| `mlexplainer[streamlit]` | streamlit | `explain(demo_mode=True)`, deprecated: render the figures of `explain(show=False)` with `st.pyplot` instead |
 | `mlexplainer[llm]` | transformers, torch, accelerate (and bitsandbytes on Linux) | `predict_with_text_explanation(mode="llm")`, which writes explanations with a local LLM |
 
 ```bash
-pip install "mlexplainer[streamlit,llm]"
+pip install "mlexplainer[llm]"
 ```
 
 **Your modelling library is not a dependency.** MLExplainer never imports XGBoost,
@@ -64,16 +64,14 @@ y_train = pd.Series(y, name="churn")
 
 model = XGBClassifier(n_estimators=100, max_depth=3).fit(x_train, y_train)
 
-explainer = BinaryMLExplainer(
-    x_train=x_train,
-    y_train=y_train,
-    features=list(x_train.columns),
-    model=model,
-)
+# The model comes first, everything else by keyword. The features default to those
+# the model was trained on (model.feature_names_in_ here).
+explainer = BinaryMLExplainer(model, x_train=x_train, y_train=y_train)
 
 # One global importance chart, then one chart per feature (target rate vs SHAP values),
-# as matplotlib figures: {"global": Figure, "age": Figure, ...}.
-figures = explainer.explain(q=10, show=False)
+# as matplotlib figures: {"global": Figure, "age": Figure, ...}. Nothing is displayed.
+figures = explainer.explain(q=10)
+figures["age"]  # displayed as the last expression of a notebook cell
 
 # A DataFrame, one row per (feature, group): bounds, target rate, mean SHAP value,
 # size, and `consistent`, True when the SHAP values and the observed target rate
@@ -83,24 +81,22 @@ checks = explainer.correctness_features()
 checks.query("not consistent")
 ```
 
-With `show=False`, `explain()` returns the figures without displaying them: save
-them (`figures["age"].savefig("age.png")`), show them in a notebook, or close them
-with `plt.close(fig)`. Without `show`, it calls `plt.show()` and returns `None`, as in
-1.1, with a `FutureWarning`: `show=False` becomes the default in 2.0.0. Pass
-`show=True` to keep the old behaviour without the warning.
+`explain()` returns the figures and never displays them: it works the same in a
+script, a server or a notebook. The figures are created outside pyplot, so
+`plt.show()` ignores them and nothing has to be closed: save them with
+`fig.savefig(...)`, render them with `st.pyplot(fig)` in Streamlit, or display one as
+the last expression of a notebook cell. Their look (size, resolution, colors, format
+of the target axis) comes from `style=PlotStyle(...)`
+(`from mlexplainer.visualization import PlotStyle`).
 
-`features` lists the model's input columns, in any order; `x_train` may hold other
+`features` defaults to the inputs of the model, read from `feature_names_in_` (or what
+XGBoost, LightGBM and CatBoost expose), else to the columns of `x_train`. When given,
+it lists every input of the model, in the model's order; `x_train` may hold other
 columns. Numeric columns of any width (including nullable `Int64` and `Float64`) are
 explained by quantiles. `category`, boolean and text columns (`object`, `string`, and
 the pandas 3 `str` dtype) are explained category by category, with missing values as
 a category of their own. Features of any other dtype, such as datetimes, are skipped
 with a warning. The explainer works on a copy and never modifies your DataFrame.
-
-Known limitations in this version, tracked for 2.0.0:
-
-- `features` must contain every input of the model: a subset makes the model raise
-  an error. The explainers do not read the feature names from the model yet
-  ([#62](https://github.com/ZacharieBuisson1/mlexplainer/issues/62)).
 
 ## Explain a single prediction
 
@@ -194,10 +190,10 @@ behaviour now: code that runs without warnings on 1.2 keeps working on 2.0.0.
 | Warning | Replacement |
 |---|---|
 | `MultilabelMLExplainer`, `MultilabelMLPredictor` (`DeprecationWarning`) | `MulticlassMLExplainer`, `MulticlassMLPredictor`: same arguments. The predictor returns the 2.0 layout, labels under `result["labels"]` |
-| Arguments passed by position (`DeprecationWarning`) | Keywords: `BinaryMLExplainer(x_train=..., y_train=..., features=..., model=...)`, `BinaryMLPredictor(model, x_train=...)` |
-| `explain()` without `show` (`FutureWarning`) | `figures = explain(show=False)`, or `show=True` to keep displaying |
+| Arguments passed by position (`DeprecationWarning`) | `BinaryMLExplainer(model, x_train=..., y_train=...)`, `BinaryMLPredictor(model, x_train=...)`: in 2.0.0, a positional argument after `model` raises a `TypeError` |
+| `explain()` without `show` (`FutureWarning`) | `figures = explain()`: in 2.0.0 it always returns the figures; `show` raises a `TypeError` |
 | `correctness_features()` without `as_frame`, or with `q=None` (`FutureWarning`) | `correctness_features()`: always a DataFrame, quantiles chosen from the size of the data (`q="auto"`, the default; `q=None` means the same). In 2.0.0, passing `as_frame` raises a `TypeError` |
-| `explain(demo_mode=True)` (`DeprecationWarning`) | `for fig in explain(show=False).values(): st.pyplot(fig)` |
+| `explain(demo_mode=True)` (`DeprecationWarning`) | `for fig in explain().values(): st.pyplot(fig)`; `demo_mode`, `figsize`, `dpi` and `color` raise a `TypeError` in 2.0.0 (`style=PlotStyle(...)`) |
 | `string_features` (`DeprecationWarning`) | `categorical_features` |
 | `mlexplainer.utils.get_index(column, df)` (`DeprecationWarning`) | `get_index_of_features(df, column)` |
 
@@ -216,7 +212,7 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
-`uv sync --all-extras` also installs streamlit and the LLM stack. The demo is a
+`uv sync --all-extras` also installs the LLM stack. The demo is a
 separate uv project: run it with
 `uv run --project docs/demo streamlit run docs/demo/Welcome.py`.
 

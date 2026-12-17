@@ -2,7 +2,6 @@
 
 import os
 
-import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.figure import Figure
 from numpy import nan
@@ -18,10 +17,12 @@ st.set_page_config(
 
 
 def show_figures(figures: dict[str, Figure]) -> None:
-    """Render the figures of explain(show=False) in the page, then close them."""
+    """Render the figures of explain() in the page.
+
+    explain() creates them outside pyplot: nothing to close.
+    """
     for fig in figures.values():
         st.pyplot(fig)
-        plt.close(fig)
 
 
 def load_dataset(dataset_name: str):
@@ -195,7 +196,7 @@ def main():
                     (
                         """binary_explainer = BinaryMLExplainer(model=model, x_train=dataframe[selected_features], y_train=dataframe_target, """
                         """features=selected_features, global_explainer=True, local_explainer=True) \n"""
-                        f"""figures = binary_explainer.explain(features_to_explain=["{'Sex' if selected_dataset == "titanic" else "Age"}"], show=False) \n"""
+                        f"""figures = binary_explainer.explain(features_to_explain=["{'Sex' if selected_dataset == "titanic" else "Age"}"]) \n"""
                         """for fig in figures.values(): st.pyplot(fig)"""
                     )
                 ),
@@ -226,7 +227,6 @@ def main():
                     features_to_explain=st.session_state[
                         "selected_feature_for_example"
                     ],
-                    show=False,
                 )
             )
             if selected_dataset == "titanic":
@@ -310,7 +310,6 @@ def main():
                             features_to_explain=st.session_state[
                                 "features_to_explain"
                             ],
-                            show=False,
                         )
                     )
 

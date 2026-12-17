@@ -18,6 +18,7 @@ import pandas as pd
 import pytest
 from matplotlib.collections import LineCollection, PathCollection
 from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
 
 from mlexplainer.visualization import (
     PlotStyle,
@@ -227,7 +228,7 @@ def test_categorical_text_and_boolean():
 def test_draws_on_the_given_axes_and_returns_its_root_figure():
     x, y, shap = numerical_data()
     root = Figure()
-    subfigure = root.subfigures(1, 2)[1]
+    subfigure = root.add_subfigure(root.add_gridspec(1, 2)[0, 1])
     ax = subfigure.add_subplot()
 
     assert plot_numerical_feature(x, shap, y=y, ax=ax) is root
@@ -301,7 +302,7 @@ def test_global_importance_bars_largest_on_top():
     (ax,) = figure.axes
     figure.canvas.draw()
     names = [t.get_text() for t in ax.get_yticklabels()]
-    widths = [patch.get_width() for patch in ax.patches]
+    widths = [p.get_width() for p in ax.patches if isinstance(p, Rectangle)]
     assert names == ["b", "c", "a"]  # barh draws from the bottom
     assert widths == [12.5, 37.5, 50.0]
     assert [t.get_text() for t in ax.texts] == [" 12.5%", " 37.5%", " 50.0%"]

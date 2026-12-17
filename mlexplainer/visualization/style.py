@@ -27,7 +27,7 @@ class PlotStyle:
     example ``PlotStyle(target_format="number", target_unit=" €",
     target_label="Mean price")``.
 
-    Attributes:
+    Args:
         figsize (tuple[float, float]): Size of a figure, in inches. A
             multiclass figure grows with the number of classes. Defaults to
             ``(15, 8)``.

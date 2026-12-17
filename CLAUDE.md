@@ -149,7 +149,8 @@ dev, souvent dans un script ou un serveur et pas dans un notebook.
   pas les utilisateurs, dont les bornes vivent dans `[project.dependencies]`.
 - Ajouter une dépendance :
   - runtime : `uv add <paquet>`, seulement si `mlexplainer/` l'importe ;
-  - extra : `uv add --optional streamlit <paquet>` ou `--optional llm` ;
+  - extra : `uv add --optional llm <paquet>` (seul extra depuis la 2.0.0 ; streamlit
+    n'est plus qu'une dépendance de la démo, `docs/demo/pyproject.toml`) ;
   - outil ou modèle de test : `uv add --group test <paquet>` (xgboost, lightgbm et
     catboost y vivent : la lib ne les importe jamais).
 - **Bornes basses testées, jamais de borne haute** sur les dépendances runtime. Pourquoi :
@@ -159,7 +160,7 @@ dev, souvent dans un script ou un serveur et pas dans un notebook.
 
 ```bash
 uv sync                    # groupe dev par défaut : test + lint
-uv sync --all-extras       # + streamlit et la pile LLM (démo, tests LLM)
+uv sync --all-extras       # + la pile LLM (tests LLM)
 uv sync --group docs       # + Sphinx
 ```
 
@@ -176,7 +177,7 @@ uv sync --group docs       # + Sphinx
   `tests/` et `docs/` inclus) est obligatoire avant de pousser, et doit finir sur
   « All checks passed! ». Jamais `ty check mlexplainer/`.
   - Configuration dans `[tool.ty]` de `pyproject.toml`. Les extras non installés par les
-    groupes de dev (`streamlit`, `torch`, `transformers`) sont déclarés dans
+    groupes de dev (`torch`, `transformers`, et `streamlit` de la démo) sont déclarés dans
     `allowed-unresolved-imports`.
   - Aucune exclusion de fichier ni `[[tool.ty.overrides]]` : un diagnostic se corrige
     dans le code.
@@ -285,7 +286,9 @@ mlexplainer/
 ├── _deprecation.py             warn_deprecated (avertissement attribué à l'appelant),
 │                               deprecate_positional_args, deprecated_aliases (#89)
 ├── core/
-│   ├── base_explainer.py       BaseMLExplainer : validation des entrées, types de features
+│   ├── base_explainer.py       BaseMLExplainer : validation, copie, features lues sur le
+│   │                           modèle (model_feature_names), SHAP, global_importance,
+│   │                           correctness_features, explain() ; Target
 │   ├── base_predictor.py       BaseMLPredictor : features lues sur le modèle, pipeline,
 │   │                           préparation d'une observation (dict ou DataFrame d'une ligne)
 │   ├── base_text_explainer.py  ré-export déprécié de BaseTextExplainer (__getattr__ de
@@ -294,8 +297,9 @@ mlexplainer/
 ├── explainers/shap/
 │   ├── result.py               compute_shap() → ShapResult : point unique de normalisation SHAP
 │   ├── wrapper.py              ShapWrapper : façade de compatibilité (calculate, compute)
-│   ├── binary.py               BinaryMLExplainer
-│   └── multilabel.py           MulticlassMLExplainer ; alias déprécié MultilabelMLExplainer
+│   ├── binary.py               BinaryMLExplainer : _targets() (classe positive), 1 panneau
+│   └── multilabel.py           MulticlassMLExplainer : _targets() par classe, grille ;
+│                               alias déprécié MultilabelMLExplainer
 ├── predictors/
 │   ├── binary_predictor.py     BinaryMLPredictor
 │   └── multilabel_predictor.py MulticlassMLPredictor (sortie 2.0) ; alias déprécié
@@ -310,9 +314,11 @@ mlexplainer/
 │   └── model_cache.py              LLMModelCache : cache borné, import paresseux de transformers/torch
 ├── validation/feature_interpretation.py   cœur de correctness_features() :
 │                               feature_consistency_frame (assign_groups puis groupby)
-├── visualization/              shap_plots.py, target_plots.py : SHAP superposée au taux cible ;
-│                               _classes.py (alignement des classes) ; streamlit_display.py
-│                               (import paresseux de streamlit, demo_mode)
+├── visualization/              feature_plots.py : plot_numerical_feature,
+│                               plot_categorical_feature, plot_global_importance → Figure ;
+│                               style.py : PlotStyle ; target_plots.py, shap_plots.py : tracé
+│                               sur un Axes ; _figures.py (Figure hors pyplot, root_figure) ;
+│                               _classes.py (alignement des classes)
 └── utils/                      feature_types.py (split_feature_types), data_processing.py,
                                 quantiles.py (auto_quantiles, assign_groups, group_bounds,
                                 group_values)
@@ -324,13 +330,24 @@ Ce qu'il faut savoir avant de modifier le code :
   un `ShapResult` de forme `(n, features, sorties)` et ne garde par défaut que la classe
   positive `model.classes_[1]` en binaire. Ne jamais réinterpréter la sortie brute de
   `TreeExplainer` ailleurs.
-- **Explainers** (analyse globale) : copie défensive de `x_train`, SHAP calculée à
-  l'init sur `x_train[features]` ; les colonnes SHAP suivent `features`, pas les
-  colonnes de `x_train`. `features` doit contenir toutes les entrées du modèle.
-  `explain(show=False)` renvoie `dict[str, Figure]` (`"global"` puis une clé par
-  feature) sans `plt.show()` ; sans `show`, il trace, appelle `plt.show()` et renvoie
-  `None` avec un `FutureWarning` (#60) ; `demo_mode=True` (déprécié) envoie les
-  figures à streamlit. L'affichage hérité est dans `BaseMLExplainer._display_figure`.
+- **Explainers** (analyse globale) : `Classe(model, *, x_train, y_train, features=None,
+  ...)` ; un argument positionnel après `model` lève une `TypeError` (#62).
+  `BaseMLExplainer` porte tout : validation en premier (`x_train=None` lève
+  `ValueError`), copie défensive, `features` lues sur le modèle par défaut
+  (`model_feature_names` : `feature_names_in_`, booster xgboost, `feature_name_`,
+  `feature_names_`), sinon colonnes de `x_train` ; un ordre différent de celui du
+  modèle lève `ValueError`. SHAP calculée à l'init sur `x_train[features]`
+  (`_compute_shap`, dans la sous-classe : `core/` n'importe pas `explainers/` à
+  l'exécution, l'import serait circulaire). Les sous-classes ne font que
+  `_targets(y, shap)` (une `Target` par classe expliquée, sur n'importe quel jeu de
+  données) et `_layout(style)` (la grille de panneaux). `explain()` renvoie toujours
+  `dict[str, Figure]` (`"global"` puis une clé par feature), figures créées hors
+  pyplot (`visualization/_figures.py`), jamais affichées ni fermées (#60) ;
+  paramètres nommés explicites, `show`, `demo_mode`, `figsize`, `dpi`, `color`
+  lèvent une `TypeError` qui renvoie au guide de migration ; l'apparence passe par
+  `style=PlotStyle(...)`, dont le format de l'axe cible (pourcentage ou unités, pour
+  #16). Les fonctions de plot reçoivent des groupes déjà calculés (`assign_groups`),
+  pas `q` (pour #33).
   `correctness_features(q="auto")` renvoie toujours un `DataFrame` (#59), indexé
   par `(feature, group)` (`class` en tête en multiclasse), colonnes `lower`,
   `upper`, `target_rate`, `shap_mean`, `n`, `consistent` ; `group` est une
@@ -340,7 +357,7 @@ Ce qu'il faut savoir avant de modifier le code :
   numérique d'au plus `threshold_nb_values` (15) valeurs distinctes est groupée
   valeur par valeur, quel que soit q. `q="auto"` (#17, D16) : plus grand q ≤ 20 qui
   laisse 50 observations par groupe, calculé sur les valeurs présentes
-  (`auto_quantiles`) ; `explain(q="auto")` l'accepte aussi. `assign_groups(x,
+  (`auto_quantiles`) ; c'est aussi le défaut d'`explain()`. `assign_groups(x,
   bins=group_bounds(x_ref, q))` applique des bornes calculées sur une référence
   (prérequis de #33). En multiclasse, chaque classe de `y_train`
   est alignée sur la classe du modèle (`visualization/_classes.py`).
@@ -366,8 +383,9 @@ Ce qu'il faut savoir avant de modifier le code :
   catégorielle pour `category`, booléen et texte (`object`, `string`, `str` de pandas 3) ;
   tout autre dtype est ignoré avec un `UserWarning`. Explainers et predictors partagent
   cette détection.
-- **Binaire et multiclasse restent dupliqués** (explainers, plots) : un correctif
-  s'applique des deux côtés, en attendant la base commune de #60.
+- **Binaire et multiclasse ne sont plus dupliqués** (#60) : ne pas réintroduire de
+  bloc commun dans les sous-classes. Vérifier avec
+  `uvx pylint --disable=all --enable=duplicate-code mlexplainer/explainers mlexplainer/visualization`.
 - « Multilabel » signifie multiclasse : le vrai multilabel n'est pas supporté.
   `Multiclass*` porte l'implémentation ; les fichiers `multilabel*.py` gardent leur
   nom jusqu'à la 2.0 (#62).
@@ -375,8 +393,9 @@ Ce qu'il faut savoir avant de modifier le code :
   `warnings.warn(..., stacklevel=n)` à la main. Chaque avertissement a un test qui
   vérifie la catégorie et `record[0].filename == __file__` (`tests/test_api_2_0.py`),
   et la page `docs/source/migration.rst` le liste avec son remplacement.
-- Il n'y a ni Strategy ni Factory pattern ; le Template Method se limite à deux méthodes
-  abstraites. Ne pas documenter de motif qui n'existe pas.
+- Il n'y a ni Strategy ni Factory pattern ; le Template Method se limite à trois
+  méthodes abstraites (`_compute_shap`, `_targets`, `_layout`). Ne pas documenter de
+  motif qui n'existe pas.
 
 ## Règles de conception
 
@@ -386,14 +405,15 @@ certaines d'entre elles : ne pas étendre ces violations, les corriger dans l'is
 1. **Une lib n'appelle pas `plt.show()`** et ne pilote pas l'affichage : elle renvoie des
    `Figure`, sans toucher à l'état global de matplotlib (`rcParams`, `plt.style`).
    Pourquoi : sinon elle est inutilisable dans un script, un serveur ou un notebook
-   contrôlé. Correction de l'existant en 2.0.0 (#60).
+   contrôlé. Vrai depuis la 2.0.0 (#60) : les figures sont créées hors pyplot
+   (`Figure(...)`), un test AST interdit pyplot, streamlit et `show()` dans `mlexplainer/`.
 2. **Ne jamais muter les entrées de l'utilisateur** : `.copy()` avant toute transformation.
    Pourquoi : `explain()` convertissait les colonnes `category` en `object` dans le
    DataFrame de l'utilisateur, et son `model.predict` échouait ensuite (#48).
 3. **Déclarer toute dépendance importée, et n'importer que ce qui est déclaré.** Pourquoi :
    streamlit importé sans être déclaré a rendu toutes les 1.0.x inimportables ;
    scikit-learn était importé sans être déclaré, xgboost déclaré sans être importé.
-4. **Rien de lourd ni d'optionnel au niveau module.** streamlit, transformers et torch
+4. **Rien de lourd ni d'optionnel au niveau module.** transformers et torch
    s'importent dans la fonction qui en a besoin, avec un message d'erreur qui donne
    l'extra (`pip install "mlexplainer[llm]"`). ruff (`PLC0415`) l'impose ; les exceptions
    sont listées par fichier dans `pyproject.toml`. Le smoke test du wheel le vérifie.

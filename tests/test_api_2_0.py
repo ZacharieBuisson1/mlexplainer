@@ -145,9 +145,9 @@ def test_62_explainer_model_first_then_keyword_only(cls):
 
     # the 1.x positional order, and any positional argument after model
     with pytest.raises(TypeError, match="positional"):
-        cls(x, y, list(x.columns), model)  # ty: ignore[too-many-positional-arguments, missing-argument] - the 1.x order, removed on purpose
+        cls(x, y, list(x.columns), model)  # the 1.x order
     with pytest.raises(TypeError, match="positional"):
-        cls(model, x, y)  # ty: ignore[too-many-positional-arguments, missing-argument] - positional after model, removed on purpose
+        cls(model, x, y)  # positional after model
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")

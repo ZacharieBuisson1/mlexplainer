@@ -82,17 +82,14 @@ def _reject_removed_arguments[**P, R](method: Callable[P, R]) -> Callable[P, R]:
 
 
 class Target(NamedTuple):
-    """One explained target: a class, its 0/1 indicator and its SHAP values.
+    """One explained target: a class, its 0/1 indicator and its SHAP values."""
 
-    Attributes:
-        label (Hashable): The class, a label of ``model.classes_``.
-        y (Series): 1 where the target is ``label``, 0 elsewhere.
-        shap_values (np.ndarray): SHAP values of this class,
-            ``(n_samples, n_features)``, columns in the order of ``features``.
-    """
-
+    #: The class, a label of ``model.classes_``.
     label: Hashable
+    #: 1 where the target is ``label``, 0 elsewhere.
     y: Series
+    #: SHAP values of this class, ``(n_samples, n_features)``, columns in the
+    #: order of ``features``.
     shap_values: np.ndarray
 
 
@@ -234,8 +231,8 @@ class BaseMLExplainer(ABC):
         # Text and boolean features are explained as categorical ones;
         # string_features (deprecated) is their text subset.
         feature_types = split_feature_types(self.x_train)
-        self.numerical_features: list[str] = feature_types.numerical
-        self.categorical_features: list[str] = feature_types.categorical
+        self.numerical_features = feature_types.numerical
+        self.categorical_features = feature_types.categorical
         self._string_features: list[str] = feature_types.string
 
         ignored = [f for f in self.features if f in feature_types.unsupported]
@@ -248,7 +245,7 @@ class BaseMLExplainer(ABC):
                 UserWarning,
             )
 
-        self.shap_result: ShapResult = self._compute_shap(self.x_train[self.features])
+        self.shap_result = self._compute_shap(self.x_train[self.features])
 
     @staticmethod
     def _resolve_features(

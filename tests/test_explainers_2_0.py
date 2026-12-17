@@ -200,7 +200,8 @@ def test_60_explain_style_and_layout(no_show):
     figure = figures["a"]
     assert tuple(figure.get_size_inches()) == (4, 3)
     panels = figure.axes[:3]
-    assert [ax.get_subplotspec().get_geometry()[:2] for ax in panels] == [(2, 2)] * 3
+    specs = [ax.get_subplotspec() for ax in panels]
+    assert [spec.get_geometry()[:2] for spec in specs if spec] == [(2, 2)] * 3
     assert len(figure.axes) == 6
 
 

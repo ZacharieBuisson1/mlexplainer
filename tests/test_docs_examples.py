@@ -5,9 +5,9 @@ namespace, as a reader would paste them, so the second block can use the model
 trained by the first. A block that must not run (output shown as code, a snippet
 that needs an extra) carries a ``# doc: skip`` comment.
 
-Matplotlib uses the ``Agg`` backend: the examples call ``explain(show=False)``,
-and a ``plt.show()`` would draw nothing here. Running the examples needs xgboost, which
-is in the ``test`` group, and no extra.
+Matplotlib uses the ``Agg`` backend: ``explain()`` returns its figures without
+displaying them, and a ``plt.show()`` would draw nothing here. Running the examples
+needs xgboost, which is in the ``test`` group, and no extra.
 """
 
 import re
