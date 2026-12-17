@@ -5,9 +5,8 @@ import unittest
 import numpy as np
 import pandas as pd
 import pytest
-from xgboost import XGBClassifier
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.multiclass import OneVsRestClassifier
+from xgboost import XGBClassifier
 
 from mlexplainer.predictors import MultilabelMLPredictor
 

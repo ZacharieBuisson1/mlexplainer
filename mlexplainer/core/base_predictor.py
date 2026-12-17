@@ -5,7 +5,8 @@ providing SHAP-based feature contributions for individual observations.
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Dict, List, Optional, Union
+from collections.abc import Callable
+from typing import Any
 
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
@@ -32,7 +33,7 @@ class BaseMLPredictor(ABC):
         self,
         model: Callable,
         x_train: DataFrame,
-        pipeline: Optional[Pipeline] = None,
+        pipeline: Pipeline | None = None,
     ):
         """Initialize the BaseMLPredictor with model, training data, and optional pipeline.
 
@@ -69,14 +70,14 @@ class BaseMLPredictor(ABC):
         self.categorical_features = self._extract_categorical_features()
 
         # Split remaining features into numerical and string (based on x_train)
-        self.numerical_features: List[str] = [
+        self.numerical_features: list[str] = [
             col
             for col in self.features
             if col not in self.categorical_features
             and col in self.x_train.columns
             and self.x_train[col].dtype in [int, float]
         ]
-        self.string_features: List[str] = [
+        self.string_features: list[str] = [
             col
             for col in self.features
             if col not in self.categorical_features
@@ -84,7 +85,7 @@ class BaseMLPredictor(ABC):
             and self.x_train[col].dtype == "object"
         ]
 
-    def _extract_feature_names(self) -> List[str]:
+    def _extract_feature_names(self) -> list[str]:
         """Extract feature names from the model.
 
         Supports multiple model types:
@@ -133,7 +134,7 @@ class BaseMLPredictor(ABC):
             "feature_name(), or feature_names_"
         )
 
-    def _extract_categorical_features(self) -> List[str]:
+    def _extract_categorical_features(self) -> list[str]:
         """Extract categorical feature names from the model metadata.
 
         Detects categorical features from:
@@ -198,8 +199,8 @@ class BaseMLPredictor(ABC):
 
     @abstractmethod
     def predict_with_contributions(
-        self, observation: Union[DataFrame, Dict[str, Any]], **kwargs: Any
-    ) -> Dict[str, Any]:
+        self, observation: DataFrame | dict[str, Any], **kwargs: Any
+    ) -> dict[str, Any]:
         """Make a prediction and calculate SHAP contributions for an observation.
 
         This method should be implemented in subclasses to provide specific prediction
@@ -225,8 +226,8 @@ class BaseMLPredictor(ABC):
         """
 
     def _prepare_observation(
-        self, observation: Union[DataFrame, Dict[str, Any]]
-    ) -> tuple[DataFrame, Dict[str, Any], Dict[str, Any]]:
+        self, observation: DataFrame | dict[str, Any]
+    ) -> tuple[DataFrame, dict[str, Any], dict[str, Any]]:
         """Prepare and validate observation data for prediction.
 
         This method:
@@ -283,7 +284,7 @@ class BaseMLPredictor(ABC):
                     )
             except Exception as e:
                 raise ValueError(
-                    f"Pipeline transformation failed: {str(e)}"
+                    f"Pipeline transformation failed: {e!s}"
                 ) from e
         else:
             observation_processed = observation.copy()

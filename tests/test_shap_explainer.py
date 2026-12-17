@@ -1,6 +1,6 @@
-from unittest import main, TestCase
+from unittest import TestCase, main
 
-from numpy import array, inf, nan
+from numpy import inf, nan
 from pandas import DataFrame, Series
 
 from mlexplainer.utils.data_processing import get_index
@@ -236,7 +236,7 @@ class TestBinaryMLExplainerImports(TestCase):
 
     def test_import_shap_wrapper(self):
         """Test that ShapWrapper can be imported from the main package."""
-        from mlexplainer import ShapWrapper  
+        from mlexplainer import ShapWrapper
         self.assertTrue(ShapWrapper)
 
     def test_import_base_explainer(self):
@@ -252,8 +252,8 @@ class TestBinaryMLExplainerImports(TestCase):
     def test_import_visualization_functions(self):
         """Test that visualization functions can be imported."""
         from mlexplainer.visualization import (
-            plot_shap_values_numerical_binary,
             plot_feature_target_categorical_binary,
+            plot_shap_values_numerical_binary,
         )
         self.assertTrue(plot_shap_values_numerical_binary)
         self.assertTrue(plot_feature_target_categorical_binary)

@@ -1,6 +1,6 @@
 """LLM model loading and caching utilities."""
 
-from typing import Optional, Tuple, Any
+from typing import Any, Optional
 
 
 class LLMModelCache:
@@ -25,8 +25,8 @@ class LLMModelCache:
         return cls._instance
 
     def get_model(
-        self, model_name: str, quantization: Optional[str] = "4bit"
-    ) -> Tuple[Any, Any]:
+        self, model_name: str, quantization: str | None = "4bit"
+    ) -> tuple[Any, Any]:
         """Get or load a model and tokenizer.
 
         Args:
@@ -47,12 +47,12 @@ class LLMModelCache:
 
         # Import here to avoid hard dependency
         try:
+            import torch
             from transformers import (
                 AutoModelForCausalLM,
                 AutoTokenizer,
                 BitsAndBytesConfig,
             )
-            import torch
         except ImportError as e:
             raise ImportError(
                 "LLM text explanation requires 'transformers' and 'torch'. "
@@ -104,7 +104,7 @@ class LLMModelCache:
 
         except Exception as e:
             raise RuntimeError(
-                f"Failed to load model {model_name}: {str(e)}"
+                f"Failed to load model {model_name}: {e!s}"
             ) from e
 
     def clear_cache(self):

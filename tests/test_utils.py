@@ -1,6 +1,7 @@
 """Tests for utility modules."""
 
 import unittest
+
 import numpy as np
 import pandas as pd
 from pandas import DataFrame, Series

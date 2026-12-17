@@ -3,10 +3,10 @@ This module provides functions to visualize SHAP values for both numerical and c
 as well as for binary and multilabel classification tasks.
 """
 
+import matplotlib.colors as mcolors
+from matplotlib.axes import Axes
 from numpy import ndarray
 from pandas import DataFrame, Series
-from matplotlib.axes import Axes
-import matplotlib.colors as mcolors
 
 from mlexplainer.utils.data_processing import (
     get_index_of_features,

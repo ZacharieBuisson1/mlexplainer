@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from mlexplainer.core import BaseTextExplainer
-from mlexplainer.interpretation import TextExplainerTemplate, TextExplainerLLM
+from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
 from mlexplainer.interpretation.model_cache import LLMModelCache
 
 
@@ -94,7 +94,7 @@ class TestBaseTextExplainer(unittest.TestCase):
             "d": -0.05,
             "e": 0.15,
         }
-        values = {k: f"val_{k}" for k in contributions.keys()}
+        values = {k: f"val_{k}" for k in contributions}
 
         top_features = explainer._extract_top_features(contributions, values)
 

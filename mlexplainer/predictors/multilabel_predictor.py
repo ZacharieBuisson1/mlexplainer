@@ -5,7 +5,8 @@ calculating predictions and SHAP-based feature contributions for individual obse
 across multiple labels.
 """
 
-from typing import Any, Callable, Dict, List, Optional, Union
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 from pandas import DataFrame
@@ -34,8 +35,8 @@ class MultilabelMLPredictor(BaseMLPredictor):
         self,
         model: Callable,
         x_train: DataFrame,
-        label_names: Optional[List[str]] = None,
-        pipeline: Optional[Pipeline] = None,
+        label_names: list[str] | None = None,
+        pipeline: Pipeline | None = None,
     ):
         """Initialize the MultilabelMLPredictor.
 
@@ -59,8 +60,8 @@ class MultilabelMLPredictor(BaseMLPredictor):
         self.label_names = label_names
 
     def predict_with_contributions(
-        self, observation: Union[DataFrame, Dict[str, Any]], **kwargs: Any
-    ) -> Dict[str, Dict[str, Any]]:
+        self, observation: DataFrame | dict[str, Any], **kwargs: Any
+    ) -> dict[str, dict[str, Any]]:
         """Make predictions and calculate SHAP contributions for all labels.
 
         Args:
@@ -193,13 +194,13 @@ class MultilabelMLPredictor(BaseMLPredictor):
 
     def predict_with_text_explanation(
         self,
-        observation: Union[DataFrame, Dict[str, Any]],
+        observation: DataFrame | dict[str, Any],
         mode: str = "llm",
         top_n: int = 3,
         language: str = "fr",
-        feature_name_mapping: Optional[Dict[str, str]] = None,
+        feature_name_mapping: dict[str, str] | None = None,
         **kwargs: Any
-    ) -> Dict[str, Dict[str, Any]]:
+    ) -> dict[str, dict[str, Any]]:
         """Make predictions with SHAP contributions and natural language explanations.
 
         This method extends predict_with_contributions() by adding natural language

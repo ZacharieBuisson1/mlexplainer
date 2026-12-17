@@ -3,7 +3,8 @@ This class is designed to be subclassed for specific machine learning models.
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Callable, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 from pandas import DataFrame, Series
 
@@ -26,7 +27,7 @@ class BaseMLExplainer(ABC):
         self,
         x_train: DataFrame,
         y_train: Series,
-        features: List[str],
+        features: list[str],
         model: Callable,
         global_explainer: bool = True,
         local_explainer: bool = True,
@@ -65,15 +66,15 @@ class BaseMLExplainer(ABC):
         self.local_explainer = local_explainer
 
         # split features into categorical, numerical and string
-        self.categorical_features: List[str] = [
+        self.categorical_features: list[str] = [
             col for col in x_train.columns if x_train[col].dtype == "category"
         ]
-        self.numerical_features: List[str] = [
+        self.numerical_features: list[str] = [
             col
             for col in x_train.columns
             if x_train[col].dtype in [int, float]
         ]
-        self.string_features: List[str] = [
+        self.string_features: list[str] = [
             col for col in x_train.columns if x_train[col].dtype == "object"
         ]
 
@@ -106,7 +107,7 @@ class BaseMLExplainer(ABC):
     @abstractmethod
     def correctness_features(
         self,
-        q: Optional[int] = None,
+        q: int | None = None,
     ) -> dict:
         """Analyze the correctness of the analysis for every feature.
         This method validates interpretation consistency between actual target rates

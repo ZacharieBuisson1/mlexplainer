@@ -1,15 +1,13 @@
 """Utility functions for quantile calculations in ML Explainer."""
 
-from typing import Optional, Union
 
-
-from pandas import DataFrame, Series, isna, notna, qcut, merge
 from numpy import arange, inf, isclose, nan
+from pandas import DataFrame, Series, isna, merge, notna, qcut
 
 
 def is_in_quantile(
-    value: int, quantile_values: list[Union[int, float]]
-) -> Union[int, float]:
+    value: int, quantile_values: list[int | float]
+) -> int | float:
     """Return the quantile of a value, given a list of quantiles.
 
     Args:
@@ -30,7 +28,7 @@ def is_in_quantile(
     return inf
 
 
-def nb_min_quantiles(x: DataFrame, q: Optional[int] = None) -> int:
+def nb_min_quantiles(x: DataFrame, q: int | None = None) -> int:
     """Calculate the number of quantiles to use for a feature.
 
     Args:
@@ -67,7 +65,7 @@ def nb_min_quantiles(x: DataFrame, q: Optional[int] = None) -> int:
 
 
 def group_values(
-    x: Series, y: Series, q: Optional[int], threshold_nb_values: float = 15
+    x: Series, y: Series, q: int | None, threshold_nb_values: float = 15
 ) -> tuple[DataFrame, int]:
     """Create a new DataFrame of cut values.
     This function groups the values of a feature into quantiles and computes
@@ -92,9 +90,7 @@ def group_values(
 
     df = DataFrame({"value": x, "target": y})
 
-    if q is None:
-        df["group"] = df["value"]
-    elif x.nunique() <= threshold_nb_values:
+    if q is None or x.nunique() <= threshold_nb_values:
         df["group"] = df["value"]
     else:
         q = nb_min_quantiles(x, q)

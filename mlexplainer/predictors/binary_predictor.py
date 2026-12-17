@@ -4,7 +4,8 @@ This module provides an implementation of BaseMLPredictor for binary classificat
 calculating predictions and SHAP-based feature contributions for individual observations.
 """
 
-from typing import Any, Callable, Dict, Optional, Union
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 from pandas import DataFrame
@@ -33,7 +34,7 @@ class BinaryMLPredictor(BaseMLPredictor):
         self,
         model: Callable,
         x_train: DataFrame,
-        pipeline: Optional[Pipeline] = None,
+        pipeline: Pipeline | None = None,
     ):
         """Initialize the BinaryMLPredictor.
 
@@ -51,8 +52,8 @@ class BinaryMLPredictor(BaseMLPredictor):
         self.shap_wrapper = ShapWrapper(self.model, model_output="raw")
 
     def predict_with_contributions(
-        self, observation: Union[DataFrame, Dict[str, Any]], **kwargs: Any
-    ) -> Dict[str, Any]:
+        self, observation: DataFrame | dict[str, Any], **kwargs: Any
+    ) -> dict[str, Any]:
         """Make a prediction and calculate SHAP contributions for a single observation.
 
         Args:
@@ -127,14 +128,14 @@ class BinaryMLPredictor(BaseMLPredictor):
 
     def predict_with_text_explanation(
         self,
-        observation: Union[DataFrame, Dict[str, Any]],
+        observation: DataFrame | dict[str, Any],
         mode: str = "llm",
         top_n: int = 3,
         language: str = "fr",
-        target_name: Optional[str] = None,
-        feature_name_mapping: Optional[Dict[str, str]] = None,
+        target_name: str | None = None,
+        feature_name_mapping: dict[str, str] | None = None,
         **kwargs: Any
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Make a prediction with SHAP contributions and natural language explanation.
 
         This method extends predict_with_contributions() by adding a natural language

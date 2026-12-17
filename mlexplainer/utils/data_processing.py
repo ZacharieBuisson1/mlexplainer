@@ -1,6 +1,6 @@
 """Utility functions for data processing in ML Explainer."""
 
-from pandas import concat, DataFrame, Series, merge
+from pandas import DataFrame, Series, concat, merge
 
 
 def calculate_min_max_value(dataframe: DataFrame, feature: str):

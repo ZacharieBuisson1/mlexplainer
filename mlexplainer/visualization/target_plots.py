@@ -3,14 +3,12 @@ This module provides functions to visualize the relationship between features an
 including numerical and categorical features, as well as handling missing values.
 """
 
-from typing import Union
 
-from pandas import concat, DataFrame, Series
-from numpy import nan
 import matplotlib.pyplot as plt
-
 from matplotlib import ticker
 from matplotlib.axes import Axes
+from numpy import nan
+from pandas import DataFrame, Series, concat
 
 from mlexplainer.utils import group_values, target_groupby_category
 
@@ -204,7 +202,7 @@ def plot_feature_target_numerical_binary(
     ax: Axes,
     delta: float,
     threshold_nb_values: float = 15,
-    target_modality: Union[str, None] = None,
+    target_modality: str | None = None,
 ) -> Axes:
     """Plot the relationship between a feature and the target variable for binary
     classification.
@@ -255,7 +253,7 @@ def plot_feature_target_categorical_binary(
     feature: str,
     ax: Axes,
     color: tuple[float, float, float] = (0.28, 0.18, 0.71),
-    target_modality: Union[str, None] = None,
+    target_modality: str | None = None,
 ):
     """
     Plot the relationship between a categorical feature and the

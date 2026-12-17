@@ -5,8 +5,8 @@ import unittest
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from xgboost import XGBClassifier
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 
 from mlexplainer.predictors import BinaryMLPredictor
 

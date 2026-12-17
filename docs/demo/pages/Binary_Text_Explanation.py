@@ -3,13 +3,12 @@
 import json
 import os
 
+import streamlit as st
 from numpy import nan
 from pandas import read_csv
-import streamlit as st
 from xgboost import XGBClassifier
 
 from mlexplainer.predictors import BinaryMLPredictor
-
 
 st.set_page_config(
     page_title="Binary Text Explanation - MLExplainer Demo", page_icon="💬"
@@ -399,7 +398,7 @@ def main():
                             st.json(result)
 
                     except Exception as e:
-                        st.error(f"Error during prediction: {str(e)}")
+                        st.error(f"Error during prediction: {e!s}")
                         if mode == "llm":
                             st.warning(
                                 "⚠️ LLM mode requires downloading a 3GB model. "

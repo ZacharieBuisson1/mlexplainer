@@ -1,11 +1,13 @@
 """Tests for validation module functions."""
 
 import unittest
+
 import numpy as np
 import pandas as pd
-from unittest.mock import patch
 
-from mlexplainer.validation.feature_interpretation import validate_single_feature_interpretation
+from mlexplainer.validation.feature_interpretation import (
+    validate_single_feature_interpretation,
+)
 
 
 class TestValidationFeatureInterpretation(unittest.TestCase):

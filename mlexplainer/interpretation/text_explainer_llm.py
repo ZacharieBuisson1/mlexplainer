@@ -1,6 +1,6 @@
 """LLM-based text explanation generator using Qwen2.5-1.5B-Instruct."""
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 from mlexplainer.core.base_text_explainer import BaseTextExplainer
 from mlexplainer.interpretation.model_cache import LLMModelCache
@@ -88,7 +88,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
         self,
         language: str = "fr",
         model_name: str = "Qwen/Qwen2.5-1.5B-Instruct",
-        quantization: Optional[str] = None,  # Default None for Mac compatibility
+        quantization: str | None = None,  # Default None for Mac compatibility
         max_new_tokens: int = 300,
         temperature: float = 0.5,  # Balanced between coherence and creativity
     ):
@@ -118,10 +118,10 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
     def generate_explanation(
         self,
         prediction: float,
-        contributions: Dict[str, float],
-        values: Dict[str, Any],
+        contributions: dict[str, float],
+        values: dict[str, Any],
         top_n: int = 3,
-        target_name: Optional[str] = None,
+        target_name: str | None = None,
         **kwargs: Any
     ) -> str:
         """Generate a natural language explanation using LLM.
@@ -226,7 +226,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
             return explanation
 
         except Exception as e:
-            raise RuntimeError(f"LLM generation failed: {str(e)}") from e
+            raise RuntimeError(f"LLM generation failed: {e!s}") from e
 
     def _format_features_section(self, top_features: list) -> str:
         """Format the features section for the LLM prompt.

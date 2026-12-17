@@ -8,9 +8,9 @@ from .core import BaseMLExplainer, BaseMLPredictor
 
 # SHAP explainers and utilities
 from .explainers.shap import (
-    ShapWrapper,
     BinaryMLExplainer,
     MultilabelMLExplainer,
+    ShapWrapper,
 )
 
 # Predictors for inference with SHAP contributions
@@ -27,12 +27,12 @@ except PackageNotFoundError:  # source tree without installed metadata
 ROOT_DIR_MODULE = path.dirname(__file__)
 
 __all__ = [
-    "__version__",
     "BaseMLExplainer",
     "BaseMLPredictor",
-    "ShapWrapper",
     "BinaryMLExplainer",
-    "MultilabelMLExplainer",
     "BinaryMLPredictor",
+    "MultilabelMLExplainer",
     "MultilabelMLPredictor",
+    "ShapWrapper",
+    "__version__",
 ]

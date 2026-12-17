@@ -1,6 +1,6 @@
 """Template-based text explanation generator using f-strings."""
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 from mlexplainer.core.base_text_explainer import BaseTextExplainer
 
@@ -40,7 +40,7 @@ class TextExplainerTemplate(BaseTextExplainer):
     }
 
     def __init__(
-        self, language: str = "fr", feature_name_mapping: Optional[Dict[str, str]] = None
+        self, language: str = "fr", feature_name_mapping: dict[str, str] | None = None
     ):
         """Initialize the template-based text explainer.
 
@@ -59,10 +59,10 @@ class TextExplainerTemplate(BaseTextExplainer):
     def generate_explanation(
         self,
         prediction: float,
-        contributions: Dict[str, float],
-        values: Dict[str, Any],
+        contributions: dict[str, float],
+        values: dict[str, Any],
         top_n: int = 3,
-        target_name: Optional[str] = None,
+        target_name: str | None = None,
         **kwargs: Any
     ) -> str:
         """Generate a natural language explanation using templates.
