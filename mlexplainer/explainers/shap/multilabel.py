@@ -7,10 +7,11 @@ features using SHAP values.
 from collections.abc import Callable
 
 import matplotlib.pyplot as plt
+import numpy as np
 from pandas import DataFrame, Series
 
 from mlexplainer.core import BaseMLExplainer
-from mlexplainer.explainers.shap.result import compute_shap
+from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
 from mlexplainer.validation.feature_interpretation import (
     validate_single_feature_interpretation,
@@ -21,6 +22,7 @@ from mlexplainer.visualization import (
     plot_shap_values_categorical_multilabel,
     plot_shap_values_numerical_multilabel,
 )
+from mlexplainer.visualization._classes import iter_targets, sorted_labels
 from mlexplainer.visualization.streamlit_display import show_in_streamlit
 
 
@@ -78,8 +80,22 @@ class MultilabelMLExplainer(BaseMLExplainer):
         # Column of the SHAP arrays for each feature: they follow `features`, not
         # the columns of x_train (which may be in another order or more numerous).
         self._feature_index = {f: i for i, f in enumerate(self.features)}
-        self.modalities = self.y_train.unique()
+        # Labels of the SHAP outputs, in the order of their last axis
+        # (model.classes_, sorted), not in the order of appearance in y_train.
+        self.modalities = self._resolve_modalities()
         self.ymean_train = self.y_train.mean()
+
+    def _resolve_modalities(self) -> np.ndarray:
+        """Class labels aligned on the last axis of the SHAP values."""
+        labels = sorted_labels(self.y_train)
+        classes = model_classes(self.model)
+        if (
+            classes is not None
+            and len(classes) == self.shap_result.n_outputs
+            and set(labels) <= set(classes)
+        ):
+            return np.asarray(classes)
+        return labels
 
     def explain(self, features_to_explain: list[str] | None = None, **kwargs):
         """Explain the features for multilabel classification.
@@ -137,22 +153,17 @@ class MultilabelMLExplainer(BaseMLExplainer):
             feature_index = self._feature_index[feature]
             feature_results = {}
 
-            # Validate for each modality
-            for i, modality in enumerate(self.modalities):
-                # Create binary target for this modality
-                y_binary = (self.y_train == modality).astype(int)
-                ymean_binary = y_binary.mean()
-
-                # Get SHAP values for this modality
-                feature_shap_values = shap_values[:, feature_index, i]
-
+            # Validate for each modality, SHAP output aligned on its class
+            for modality, y_binary, shap_2d in iter_targets(
+                self.y_train, shap_values, self.modalities
+            ):
                 feature_results[modality] = validate_single_feature_interpretation(
                     x_train=self.x_train,
                     y_binary=y_binary,
                     feature=feature,
-                    feature_shap_values=feature_shap_values,
+                    feature_shap_values=shap_2d[:, feature_index],
                     numerical_features=self.numerical_features,
-                    ymean_binary=ymean_binary,
+                    ymean_binary=y_binary.mean(),
                     q=q,
                 )
 
@@ -168,10 +179,11 @@ class MultilabelMLExplainer(BaseMLExplainer):
             **kwargs: Additional keyword arguments for customization, such as:
                 - figsize: Tuple for figure size (default: (15, 8))
         """
-        # Calculate absolute SHAP values across all modalities
+        # Mean of the absolute SHAP values over samples and classes (abs first:
+        # signed SHAP of different classes must not cancel out)
         absolute_shap_values = DataFrame(
-            self.shap_values_train.mean(axis=2), columns=self.features
-        ).apply(abs)
+            np.abs(self.shap_values_train).mean(axis=2), columns=self.features
+        )
 
         # Calculate relative importance
         mean_absolute_shap_values = absolute_shap_values.mean().sum()
@@ -190,10 +202,8 @@ class MultilabelMLExplainer(BaseMLExplainer):
 
         # Set title and labels
         ax.set_title(
-            (
-                "Global Feature Importance for Multilabel Classification",
-                " (Mean of the absolute SHAP values)",
-            )
+            "Global Feature Importance for Multilabel Classification "
+            "(Mean of the absolute SHAP values)"
         )
         ax.set_xlabel("Relative Importance (%)")
         ax.set_ylabel("Features")
@@ -254,6 +264,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
                 figsize,
                 dpi,
                 threshold_nb_values=threshold_nb_values,
+                modalities=self.modalities,
             )
 
             # x_train restricted to `features`: its columns match the SHAP columns
@@ -264,6 +275,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
                 shap_values_train=self.shap_values_train,
                 axes=axes,
                 delta=delta,
+                modalities=self.modalities,
             )
 
             demo_mode = kwargs.get("demo_mode", False)
@@ -317,6 +329,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
                 feature=feature,
                 axes=axes,
                 shap_values_train=self.shap_values_train,
+                modalities=self.modalities,
             )
 
             demo_mode = kwargs.get("demo_mode", False)

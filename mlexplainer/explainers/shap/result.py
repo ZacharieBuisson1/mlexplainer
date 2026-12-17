@@ -85,7 +85,7 @@ class ShapResult:
         return self.shap_values[:, :, k]
 
 
-def _model_classes(model: Any) -> list[Hashable] | None:
+def model_classes(model: Any) -> list[Hashable] | None:
     classes = getattr(model, "classes_", None)
     if classes is None:
         return None
@@ -198,7 +198,7 @@ def compute_shap(
         raw_values,
         explainer.expected_value,
         feature_names=list(data.columns),
-        classes=_model_classes(model),
+        classes=model_classes(model),
         positive_class_only=positive_class_only,
         probability_space=isinstance(model_output, str)
         and model_output in _PROBABILITY_OUTPUTS,

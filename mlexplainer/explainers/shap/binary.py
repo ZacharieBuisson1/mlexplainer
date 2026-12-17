@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 from pandas import DataFrame, Series
 
 from mlexplainer.core import BaseMLExplainer
-from mlexplainer.explainers.shap.result import compute_shap
+from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
 from mlexplainer.validation.feature_interpretation import (
     validate_single_feature_interpretation,
@@ -21,6 +21,7 @@ from mlexplainer.visualization import (
     plot_shap_values_categorical_binary,
     plot_shap_values_numerical_binary,
 )
+from mlexplainer.visualization._classes import sorted_labels
 from mlexplainer.visualization.streamlit_display import show_in_streamlit
 
 
@@ -81,7 +82,17 @@ class BinaryMLExplainer(BaseMLExplainer):
         # Column of the SHAP arrays for each feature: they follow `features`, not
         # the columns of x_train (which may be in another order or more numerous).
         self._feature_index = {f: i for i, f in enumerate(self.features)}
-        self.ymean_train = self.y_train.mean()
+
+        # The SHAP values explain model.classes_[1]: the target rates compared
+        # with them are those of this class, whatever the labels (0/1, "yes"/"no").
+        labels = sorted_labels(self.y_train)
+        classes = model_classes(self.model)
+        if classes is not None and len(classes) == 2 and set(labels) <= set(classes):
+            self.positive_class = classes[1]
+        else:
+            self.positive_class = labels[1]
+        self._y_binary = (self.y_train == self.positive_class).astype(int)
+        self.ymean_train = self._y_binary.mean()
 
     def explain(self, features_to_explain: list[str] | None = None, **kwargs):
         """Explain the features for binary classification.
@@ -141,7 +152,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
             results[feature] = validate_single_feature_interpretation(
                 x_train=self.x_train,
-                y_binary=self.y_train,
+                y_binary=self._y_binary,
                 feature=feature,
                 feature_shap_values=feature_shap_values,
                 numerical_features=self.numerical_features,
@@ -239,7 +250,7 @@ class BinaryMLExplainer(BaseMLExplainer):
             threshold_nb_values = kwargs.get("threshold_nb_values", 15)
             ax = plot_feature_target_numerical_binary(
                 self.x_train,
-                self.y_train,
+                self._y_binary,
                 feature,
                 q,
                 ax,
@@ -294,7 +305,7 @@ class BinaryMLExplainer(BaseMLExplainer):
             self.x_train[feature] = self.x_train[feature].fillna("missing_value")
 
             ax = plot_feature_target_categorical_binary(
-                self.x_train, self.y_train, feature, ax, color
+                self.x_train, self._y_binary, feature, ax, color
             )
 
             # x_train restricted to `features`: its columns match the SHAP columns
