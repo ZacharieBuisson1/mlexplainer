@@ -51,9 +51,10 @@ jobs:
         os: [ubuntu-latest]
         # catboost has no cp315 wheel: its tests skip there (pytest.importorskip).
         python: ["3.12", "3.13", "3.14", "3.15"]
-        include:  # both ends of the Python range on the other OSes
+        # Windows: both ends of the Python range. macOS: 3.12 only, because macOS
+        # runners often stay queued for over an hour; 3.15 is covered by Ubuntu and Windows.
+        include:
           - { os: macos-latest, python: "3.12" }
-          - { os: macos-latest, python: "3.15" }
           - { os: windows-latest, python: "3.12" }
           - { os: windows-latest, python: "3.15" }
     defaults:
