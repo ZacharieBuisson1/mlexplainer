@@ -22,7 +22,8 @@ __all__ = [
 CONSISTENCY_COLUMNS = ["lower", "upper", "target_rate", "shap_mean", "n", "consistent"]
 """Columns of the DataFrame returned by ``correctness_features()``."""
 
-MIGRATION_GUIDE = "https://mlexplainer.readthedocs.io/en/latest/migration.html"
+# The guide of the released version: /en/latest/ follows a deleted branch.
+MIGRATION_GUIDE = "https://mlexplainer.readthedocs.io/en/stable/migration.html"
 
 
 def _group_stats(

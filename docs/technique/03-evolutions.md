@@ -96,6 +96,7 @@ L'API proposée est `shap_drift(reference: ShapResult, current: ShapResult, *, n
 |---|---|---|
 | #12 Documentation Sphinx | `docs/source/` complet, avec un `automodule` par module public | Soldé |
 | #13 Déploiement Sphinx | `.readthedocs.yaml` en uv ; `https://mlexplainer.readthedocs.io/en/latest/` répond 200 | Soldé |
+| #13 (suite) Version `latest` de Read the Docs | `latest` suit la branche `dev`, supprimée : elle reste figée sur la 1.0.1 et `/en/latest/migration.html` renvoie une 404. Les liens destinés aux utilisateurs (README, `[project.urls]`, messages d'erreur) pointent désormais vers `/en/stable/` (dernier tag) | Cause à corriger par le mainteneur : passer la branche par défaut du projet RTD à `main` |
 | #15 Refactoring de l'analyse multilabel | Bugs corrigés en 1.1.0 (#47 classes alignées, #51 titre et importance) ; la duplication et le nom restent | Soldé pour 2025 ; la suite est dans #60 et #62 |
 | #21 Docstrings | Complètes, mais 19 avertissements docutils en local (18 relevés dans #85) | Repris par #86 |
 | #23 README | Réécrit pour la 1.1.0 (#85) : installation, extras, exemples explainer et predictor | Soldé, mais les exemples ne sont pas exécutés en CI (#90) |

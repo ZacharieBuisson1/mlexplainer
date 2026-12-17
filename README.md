@@ -19,7 +19,7 @@ scikit-learn forests and boosting) and offers two complementary tools:
   of each feature, as a JSON-serialisable dict. Raw inputs can go through an optional
   scikit-learn `Pipeline`, and a short natural-language explanation can be generated.
 
-- Documentation: [mlexplainer.readthedocs.io](https://mlexplainer.readthedocs.io/en/latest/index.html)
+- Documentation: [mlexplainer.readthedocs.io](https://mlexplainer.readthedocs.io/en/stable/index.html)
 - Demo: [mlexplainer.streamlit.app](https://mlexplainer.streamlit.app/)
 
 ## Installation
@@ -208,7 +208,7 @@ values on a large production set is costly: sample it first.
 | `mlexplainer.explainers.shap.*`, `mlexplainer.core.base_*`, `*_predictor` modules | `mlexplainer.explainers`, `mlexplainer.predictors`, `mlexplainer.core` (see the table of moved modules) |
 
 Details, and the table of every moved module, in
-[Migrating to 2.0](https://mlexplainer.readthedocs.io/en/latest/migration.html).
+[Migrating to 2.0](https://mlexplainer.readthedocs.io/en/stable/migration.html).
 
 ## Contributing
 

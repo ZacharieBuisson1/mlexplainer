@@ -290,6 +290,28 @@ def test_60_removed_explain_arguments_raise(kind, argument, hint):
     assert "migration.html" in str(error.value)
 
 
+STABLE_MIGRATION_GUIDE = "https://mlexplainer.readthedocs.io/en/stable/migration.html"
+
+
+@pytest.mark.parametrize(
+    ("method", "args", "argument"),
+    [
+        ("explain", (["a"],), "show"),
+        ("explain", (["a"],), "demo_mode"),
+        ("correctness_features", (), "as_frame"),
+    ],
+)
+def test_removed_argument_links_to_stable_docs(method, args, argument):
+    """The migration guide is the one of the released version (/en/stable/):
+    the /en/latest/ version of Read the Docs follows a deleted branch."""
+    explainer = make_explainer("binary", global_explainer=False)
+    kwargs: dict[str, Any] = {argument: True}
+    with pytest.raises(TypeError) as error:
+        getattr(explainer, method)(*args, **kwargs)
+    assert STABLE_MIGRATION_GUIDE in str(error.value)
+    assert "/en/latest/" not in str(error.value)
+
+
 def test_60_unknown_explain_argument_raises():
     """No **kwargs any more: a typo is a TypeError, not silently ignored."""
     explainer = make_explainer("binary", global_explainer=False)
