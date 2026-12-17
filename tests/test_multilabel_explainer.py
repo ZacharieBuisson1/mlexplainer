@@ -340,7 +340,8 @@ class TestMulticlassMLExplainer(unittest.TestCase):
 
         self.assertIn("numerical_feature", explainer.numerical_features)
         self.assertIn("categorical_feature", explainer.categorical_features)
-        self.assertIn("string_feature", explainer.string_features)
+        with self.assertWarns(DeprecationWarning):  # string_features (#89)
+            self.assertIn("string_feature", explainer.string_features)
 
 
 if __name__ == "__main__":

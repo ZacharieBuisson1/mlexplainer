@@ -18,6 +18,12 @@ from mlexplainer.utils.feature_types import (
 )
 from mlexplainer.visualization.streamlit_display import show_in_streamlit
 
+_STRING_FEATURES_MESSAGE = (
+    "string_features is deprecated and will be removed in mlexplainer 2.0.0: text "
+    "features are explained as categorical ones, use categorical_features (text, "
+    "boolean and category features)."
+)
+
 
 class BaseMLExplainer(ABC):
     """Base class for Machine Learning Explainers.
@@ -94,11 +100,11 @@ class BaseMLExplainer(ABC):
 
         # Split every column by type (pandas.api.types, see split_feature_types).
         # Text and boolean features are explained as categorical ones;
-        # string_features is their text subset, kept for backward compatibility.
+        # string_features (deprecated) is their text subset.
         feature_types = split_feature_types(x_train)
         self.numerical_features: list[str] = feature_types.numerical
         self.categorical_features: list[str] = feature_types.categorical
-        self.string_features: list[str] = feature_types.string
+        self._string_features: list[str] = feature_types.string
 
         ignored = [f for f in self.features if f in feature_types.unsupported]
         if ignored:
@@ -110,6 +116,21 @@ class BaseMLExplainer(ABC):
                 UserWarning,
                 stacklevel=3,
             )
+
+    @property
+    def string_features(self) -> list[str]:
+        """Deprecated: text features, a subset of ``categorical_features``.
+
+        Text features are explained as categorical ones: use
+        ``categorical_features``. Removed in 2.0.0.
+        """
+        warn_deprecated(_STRING_FEATURES_MESSAGE)
+        return self._string_features
+
+    @string_features.setter
+    def string_features(self, value: list[str]) -> None:
+        warn_deprecated(_STRING_FEATURES_MESSAGE)
+        self._string_features = value
 
     @abstractmethod
     def explain(self, **kwargs: Any) -> None:

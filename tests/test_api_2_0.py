@@ -28,6 +28,7 @@ from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from xgboost import XGBClassifier
 
 from mlexplainer import (
+    BaseMLExplainer,
     BinaryMLExplainer,
     BinaryMLPredictor,
     MulticlassMLExplainer,
@@ -489,3 +490,65 @@ def test_depr_multiclass_text_explanation_2_0_output():
         assert entry["contributions"] == base["labels"][label]["contributions"]
         assert entry["explanation_text"]
         assert len(entry["top_features"]) == 2
+
+
+# --- string_features and utils.get_index (#58) --------------------------------
+
+
+class _Explainer(BaseMLExplainer):
+    """Smallest concrete explainer: the base class detects the feature types."""
+
+    def explain(self, **kwargs: Any) -> None:
+        return None
+
+    def correctness_features(self, q: int | None = None) -> dict:
+        return {}
+
+
+def text_data() -> pd.DataFrame:
+    x, _, _ = make_data()
+    return x.assign(t=np.where(x["a"] > 0, "pos", "neg"), flag=x["a"] > 1)
+
+
+def test_depr_string_features_explainer():
+    x = text_data()
+    explainer = _Explainer(
+        x_train=x,
+        y_train=pd.Series(np.arange(len(x)) % 2),
+        features=["a", "t"],
+        model=RandomForestClassifier(),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        # the replacement: text, boolean and category features
+        assert explainer.categorical_features == ["c", "t", "flag"]
+
+    with pytest.warns(DeprecationWarning, match="use categorical_features") as record:
+        assert explainer.string_features == ["t"]
+    assert_points_at_this_file(record)
+    with pytest.warns(DeprecationWarning, match="string_features"):
+        explainer.string_features = ["t", "flag"]
+    with pytest.warns(DeprecationWarning, match="string_features"):
+        assert explainer.string_features == ["t", "flag"]
+
+
+def test_depr_string_features_predictor():
+    x = text_data()
+    model = RandomForestClassifier(n_estimators=5, random_state=0)
+    model.fit(x[["a", "b"]], np.arange(len(x)) % 2)
+    predictor = BinaryMLPredictor(model, x_train=x[["a", "b"]])
+    with pytest.warns(DeprecationWarning, match="use categorical_features") as record:
+        assert predictor.string_features == []
+    assert_points_at_this_file(record)
+
+
+def test_depr_get_index():
+    from mlexplainer.utils import get_index, get_index_of_features
+
+    x = text_data()
+    with pytest.warns(DeprecationWarning, match="get_index_of_features") as record:
+        legacy = get_index("t", x)
+    assert_points_at_this_file(record)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert get_index_of_features(x, "t") == legacy == list(x.columns).index("t")

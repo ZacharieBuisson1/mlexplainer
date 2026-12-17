@@ -47,15 +47,13 @@ class TestDataProcessing(unittest.TestCase):
 
     def test_get_index_valid_column(self):
         """Test get_index with valid column."""
-        index = get_index("numerical", self.df)
-        self.assertEqual(index, 0)
-
-        index = get_index("categorical", self.df)
-        self.assertEqual(index, 1)
+        with self.assertWarns(DeprecationWarning):  # get_index (#89)
+            self.assertEqual(get_index("numerical", self.df), 0)
+            self.assertEqual(get_index("categorical", self.df), 1)
 
     def test_get_index_invalid_column(self):
         """Test get_index with invalid column."""
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ValueError), self.assertWarns(DeprecationWarning):
             get_index("nonexistent", self.df)
 
     def test_get_index_of_features_valid(self):

@@ -2,6 +2,7 @@
 
 from pandas import DataFrame, Series, merge
 
+from mlexplainer._deprecation import warn_deprecated
 from mlexplainer.utils.feature_types import is_categorical_dtype
 
 
@@ -25,6 +26,9 @@ def calculate_min_max_value(dataframe: DataFrame, feature: str):
 def get_index(column_name: str, dataframe: DataFrame) -> int:
     """Extract the index of a column in a DataFrame.
 
+    Deprecated, removed in 2.0.0: use :func:`get_index_of_features`, whose
+    arguments come in the opposite order.
+
     Args:
         column_name (str): Column name to extract the index from.
         dataframe (DataFrame): DataFrame to extract the index from.
@@ -32,6 +36,11 @@ def get_index(column_name: str, dataframe: DataFrame) -> int:
     Returns:
         int: Index of the column in the DataFrame.
     """
+    warn_deprecated(
+        "get_index(column_name, dataframe) is deprecated and will be removed in "
+        "mlexplainer 2.0.0: use get_index_of_features(dataframe, feature) "
+        "(arguments in the opposite order)."
+    )
     ind_index = list(dataframe.columns).index(column_name)
     return ind_index
 

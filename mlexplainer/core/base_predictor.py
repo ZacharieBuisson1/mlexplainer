@@ -10,10 +10,17 @@ from typing import Any
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
+from mlexplainer._deprecation import warn_deprecated
 from mlexplainer.core.model import ClassifierModel
 from mlexplainer.utils.feature_types import (
     is_categorical_dtype,
     split_feature_types,
+)
+
+_STRING_FEATURES_MESSAGE = (
+    "string_features is deprecated and will be removed in mlexplainer 2.0.0: text "
+    "features are explained as categorical ones, use categorical_features (text, "
+    "boolean and category features)."
 )
 
 
@@ -31,7 +38,7 @@ class BaseMLPredictor(ABC):
         features (List[str]): Auto-detected list of feature names from model.
         categorical_features (List[str]): Auto-detected categorical feature names.
         numerical_features (List[str]): Auto-detected numerical feature names.
-        string_features (List[str]): Auto-detected string feature names.
+        string_features (List[str]): Deprecated, text subset of the features.
     """
 
     def __init__(
@@ -88,9 +95,24 @@ class BaseMLPredictor(ABC):
             for col in feature_types.numerical
             if col not in self.categorical_features
         ]
-        self.string_features: list[str] = [
+        self._string_features: list[str] = [
             col for col in feature_types.string if col not in self.categorical_features
         ]
+
+    @property
+    def string_features(self) -> list[str]:
+        """Deprecated: text features, a subset of ``categorical_features``.
+
+        Text features are explained as categorical ones: use
+        ``categorical_features``. Removed in 2.0.0.
+        """
+        warn_deprecated(_STRING_FEATURES_MESSAGE)
+        return self._string_features
+
+    @string_features.setter
+    def string_features(self, value: list[str]) -> None:
+        warn_deprecated(_STRING_FEATURES_MESSAGE)
+        self._string_features = value
 
     def _extract_feature_names(self) -> list[str]:
         """Extract feature names from the model.

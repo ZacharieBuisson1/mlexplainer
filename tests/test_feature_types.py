@@ -123,7 +123,8 @@ def test_explainer_feature_lists_by_dtype(case):
     assert (case in explainer.categorical_features) == (
         kind in ("categorical", "string")
     )
-    assert (case in explainer.string_features) == (kind == "string")
+    with pytest.warns(DeprecationWarning, match="string_features"):  # #89
+        assert (case in explainer.string_features) == (kind == "string")
 
 
 def test_explainer_warns_for_each_ignored_feature():
@@ -171,7 +172,8 @@ def test_predictor_feature_lists_by_dtype():
     predictor = _Predictor(_ModelWithFeatureNames(cases), df)
 
     assert predictor.numerical_features == ["int32", "float32", "Int64 with NA"]
-    assert predictor.string_features == ["default text", "string"]
+    with pytest.warns(DeprecationWarning, match="string_features"):  # #89
+        assert predictor.string_features == ["default text", "string"]
     # categorical features of a predictor come from the model metadata, or from
     # the category dtype only: no dtype is forced onto bool or text columns
     assert predictor.categorical_features == []
