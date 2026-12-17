@@ -7,6 +7,8 @@ on:
   # Any base branch: stacked PRs target another feature branch, not dev.
   pull_request:
   workflow_dispatch:
+  # Called by release.yml: the whole CI must pass on the tagged commit.
+  workflow_call:
 
 # PRs: one group per ref, a new push cancels the run in flight.
 # main/dev: one group per commit, so every merge gets its own run.
@@ -116,3 +118,28 @@ jobs:
         with:
           name: dist
           path: dist/
+
+  audit:
+    name: Dependency audit (uv audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Known vulnerabilities in uv.lock (OSV)
+        # Scans the whole lockfile (every group and extra) and fails on any known
+        # vulnerability; --locked also asserts uv.lock matches pyproject.toml.
+        # Still a preview command in uv 0.13 (checked 2026-12-17 with uv 0.13.17):
+        # the flag below only silences the "experimental" warning.
+        #
+        # Exceptions (feedwren convention): upgrade the dependency first. If no fixed
+        # version exists and the vulnerable code is outside our paths, add
+        # `--ignore-until-fixed <ID>` (never `--ignore`: uv drops the exception by
+        # itself once a fix is published, and the audit turns red again), with a
+        # dated comment here and an open issue.
+        #
+        # No exception today (2026-12-17).
+        run: uv audit --locked --preview-features audit-command
