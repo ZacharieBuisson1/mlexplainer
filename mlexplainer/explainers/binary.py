@@ -47,7 +47,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
     def _compute_shap(self, data: DataFrame) -> ShapResult:
         # the positive class only: one output, (n, features, 1)
-        return compute_shap(self.model, data=data)
+        return compute_shap(self.model, data=data, explainer=self._tree_explainer)
 
     @cached_property
     def positive_class(self) -> Hashable:

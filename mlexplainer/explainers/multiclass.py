@@ -49,7 +49,12 @@ class MulticlassMLExplainer(BaseMLExplainer):
 
     def _compute_shap(self, data: DataFrame) -> ShapResult:
         # one output per class, (n, features, classes)
-        return compute_shap(self.model, data=data, positive_class_only=False)
+        return compute_shap(
+            self.model,
+            data=data,
+            positive_class_only=False,
+            explainer=self._tree_explainer,
+        )
 
     @cached_property
     def modalities(self) -> np.ndarray:

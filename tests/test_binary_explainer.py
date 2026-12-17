@@ -16,6 +16,11 @@ class TestBinaryMLExplainer(unittest.TestCase):
 
     def setUp(self):
         """Set up test data."""
+        # compute_shap is mocked below: the TreeExplainer it would receive
+        # (kept by the explainer since #33) cannot be built on a Mock model.
+        tree_explainer = patch("mlexplainer.explainers._base.TreeExplainer")
+        tree_explainer.start()
+        self.addCleanup(tree_explainer.stop)
         np.random.seed(42)
         self.x_train = DataFrame(
             {
