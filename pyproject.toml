@@ -64,8 +64,12 @@ docs = [
     "sphinx-rtd-theme>=3.0",
     "sphinx-autodoc-typehints>=2.5",
 ]
+lint = [
+    "ruff>=0.17",
+]
 dev = [
     { include-group = "test" },
+    { include-group = "lint" },
     "ipykernel>=6.29",
 ]
 
@@ -78,6 +82,36 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""  # flat layout: the package is ./mlexplainer (no src/)
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+extend-exclude = [".claude"]
+
+[tool.ruff.format]
+# Markdown (ruff formats its Python code blocks) and docs/ are rewritten
+# separately (#58): kept out of the formatter to avoid churn and conflicts.
+exclude = ["*.md", "docs/**"]
+
+[tool.ruff.lint]
+# E/F: pycodestyle/pyflakes. I: isort. UP: pyupgrade. B: bugbear. A: shadowed builtins.
+# ARG: unused arguments. BLE: a blind `except Exception` must say why (noqa with a reason).
+# SIM: simplifications. PLC0415: imports at the top, except optional extras (per-file).
+# RUF: ruff rules (RUF100: unused noqa). S: bandit. NPY / PD: numpy & pandas.
+select = ["E", "F", "I", "UP", "B", "A", "ARG", "BLE", "SIM", "PLC0415", "RUF", "S", "NPY", "PD"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is the pytest idiom; the tests use np.random.seed (NPY002) and doubles
+# whose signatures are imposed.
+"tests/**" = ["ARG", "PLC0415", "S", "NPY002"]
+"docs/**" = ["S", "PLC0415", "E501"]
+# Lazy import of the [llm] extra (transformers/torch), on purpose.
+"mlexplainer/interpretation/model_cache.py" = ["PLC0415"]
+# Lazy import of the [streamlit] extra, on purpose (bug B1).
+"mlexplainer/visualization/streamlit_display.py" = ["PLC0415"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["mlexplainer"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
