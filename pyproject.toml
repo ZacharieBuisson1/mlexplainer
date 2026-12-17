@@ -51,6 +51,7 @@ Changelog = "https://github.com/ZacharieBuisson1/mlexplainer/releases"
 # Models used by the tests only: never imposed on users.
 test = [
     "pytest>=9.0",
+    "pytest-cov>=7.0",
     "xgboost>=3.0",
     "lightgbm>=4.6",
     "catboost>=1.2.8; python_version < '3.15'",  # no cp315 wheel (Dec. 2026)
@@ -80,3 +81,17 @@ module-root = ""  # flat layout: the package is ./mlexplainer (no src/)
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+# FutureWarnings (pandas/numpy) raised from our own code fail the run: we see
+# deprecations before they turn into breakages (cf. pandas 3).
+filterwarnings = ["error::FutureWarning:mlexplainer.*"]
+markers = ["llm: needs the [llm] extra (transformers/torch), skipped without it"]
+
+[tool.coverage.run]
+source = ["mlexplainer"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@abstractmethod"]
