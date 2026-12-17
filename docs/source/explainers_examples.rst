@@ -184,7 +184,7 @@ such as a ``MultiOutputClassifier``) are not supported.
    )
    figures = explainer.explain(q="auto", show=False)
    # one row per (class, feature, group)
-   checks = explainer.correctness_features(q="auto", as_frame=True)
+   checks = explainer.correctness_features()
 
    predictor = MulticlassMLPredictor(
        model=model, x_train=x_train, label_names=["bronze", "silver", "gold"]

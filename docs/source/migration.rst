@@ -41,9 +41,11 @@ Summary
      - Future
      - ``figures = explainer.explain(show=False)``, or ``show=True`` to keep
        displaying
-   * - ``explainer.correctness_features()``, ``correctness_features(q=None)``
+   * - ``explainer.correctness_features()``, ``correctness_features(q=None)``,
+       ``correctness_features(as_frame=...)``
      - Future
-     - ``explainer.correctness_features(q="auto", as_frame=True)`` (see below)
+     - ``explainer.correctness_features()``: a ``DataFrame``; ``as_frame`` raises a
+       ``TypeError`` in 2.0.0 (see below)
    * - ``explainer.explain(demo_mode=True)``
      - Deprecation
      - ``st.pyplot(fig)`` for each figure of ``explain(show=False)``
@@ -128,9 +130,14 @@ Consistency checks
 
 In 1.x, ``correctness_features()`` returns a dict of tuples, and its default
 ``q=None`` makes one group per distinct value: hundreds of one-row groups for a
-continuous feature. In 2.0.0, it returns a ``DataFrame``, and ``q=None`` means
-``q="auto"``, the largest number of quantiles up to 20 that keeps at least 50 rows
-in every group. Both are available since 1.2:
+continuous feature. In 2.0.0 (#59):
+
+* it always returns a ``DataFrame``. The ``as_frame`` argument of 1.2 is removed:
+  passing it, ``True`` or ``False``, raises a ``TypeError`` that points here;
+* its default is ``q="auto"``, the largest number of quantiles up to 20 that keeps
+  at least 50 rows in every group, and ``q=None`` means the same;
+* an invalid ``q`` (a string other than ``"auto"``, 0, a float) raises a
+  ``ValueError``.
 
 .. code-block:: python
 
@@ -138,17 +145,42 @@ in every group. Both are available since 1.2:
    checks = explainer.correctness_features(q=10)
    checks["age"]  # [('-2.069', '-1.097', True), ...]
 
-   # 2.0
+   # 1.2, opt-in
    checks = explainer.correctness_features(q="auto", as_frame=True)
+
+   # 2.0
+   checks = explainer.correctness_features()
    checks.loc["age"]               # one row per group of "age"
    checks.query("not consistent")  # the groups to look at
 
 The ``DataFrame`` is indexed by ``(feature, group)``, with a ``class`` level first
 for ``MulticlassMLExplainer``, and has the columns ``lower``, ``upper``,
 ``target_rate``, ``shap_mean``, ``n`` and ``consistent``. ``consistent`` holds the
-boolean of the 1.x tuples. 1.2 warns when ``as_frame`` is omitted or when ``q`` is
-``None``. ``as_frame=False`` with an explicit ``q`` keeps the 1.x dict without
-warning, until 2.0.0.
+boolean of the 1.x tuples. Its format is the one of ``as_frame=True`` in 1.2,
+unchanged.
+
+There is no option to group a continuous feature value by value any more: one-row
+groups have no meaningful target rate. A numerical feature with at most 15 distinct
+values (``threshold_nb_values``) is still grouped value by value, whatever ``q``.
+
+The functions behind it change accordingly:
+
+* ``mlexplainer.validation.validate_single_feature_interpretation`` (the tuples of
+  one feature) is removed: use
+  :func:`~mlexplainer.validation.feature_interpretation.feature_consistency_frame`,
+  which takes the same arguments and returns the rows of one feature;
+* in :mod:`mlexplainer.utils.quantiles`, ``q=None`` means ``"auto"`` for
+  ``assign_groups`` and ``group_values`` too, and their default is ``"auto"``. When
+  a feature is grouped value by value, the ``q`` they return is ``None`` instead of
+  the ``q`` passed in;
+* ``nb_min_quantiles(x, q)`` requires ``q``: its adaptive branch (``q=None``),
+  which no code path reached, is removed. Use ``auto_quantiles(x)`` instead;
+* ``uses_quantile_groups`` is removed: ``assign_groups`` returns ``q=None`` when it
+  groups value by value.
+
+New in 2.0.0, as a step towards comparing a training and a test set (#33):
+``group_bounds(x_train, q)`` returns the bounds of the groups, and
+``assign_groups(x_test, bins=bounds)`` cuts other data with them.
 
 Streamlit
 ---------

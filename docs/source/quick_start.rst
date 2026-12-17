@@ -61,7 +61,7 @@ Check that the SHAP values agree with the data:
 
 .. code-block:: python
 
-   checks = explainer.correctness_features(q="auto", as_frame=True)
+   checks = explainer.correctness_features()
    checks.head(3)
    #                           lower  upper  target_rate  shap_mean   n  consistent
    # feature group
@@ -73,9 +73,9 @@ Check that the SHAP values agree with the data:
 ``correctness_features()`` cuts each numerical feature into quantiles and each
 categorical feature into its categories. For every group, it compares the observed
 target rate with the overall mean of the target, and the mean SHAP value with 0:
-``consistent`` is ``True`` when both point the same way. With ``as_frame=True`` the
-result is a ``DataFrame`` indexed by ``(feature, group)`` (``(class, feature,
-group)`` for a multiclass target), with the columns:
+``consistent`` is ``True`` when both point the same way. The result is a
+``DataFrame`` indexed by ``(feature, group)`` (``(class, feature, group)`` for a
+multiclass target), with the columns:
 
 * ``lower`` and ``upper``: bounds of the group, ``NaN`` for a category or for the
   group of missing values;
@@ -88,28 +88,21 @@ group)`` for a multiclass target), with the columns:
 ``"(a, b]"`` for the next ones), the value of a feature with few distinct values,
 or the category. The group of missing values is labelled ``NaN`` and comes first.
 
-**Number of quantiles.** ``q="auto"`` picks, for each feature, the largest number of
-quantiles from 2 to 20 whose smallest group still holds 50 rows, computed on the
-non-missing values (the missing ones form a group of their own). The target rate of
+**Number of quantiles.** ``q="auto"``, the default, picks, for each feature, the
+largest number of quantiles from 2 to 20 whose smallest group still holds 50 rows,
+computed on the non-missing values (the missing ones form a group of their own). The target rate of
 a group of ``n`` rows has a standard error of ``sqrt(p(1 - p) / n)``: about 0.057
 for a rate ``p = 0.2`` and 50 rows, the size of the differences of rate the check
 reads. Fewer rows per group would flag noise as inconsistencies. ``"auto"`` gives
 20 quantiles for 1,000 rows, 10 for 500 and 4 for 200; below 100 non-missing
 rows it keeps 2 quantiles and warns. :func:`~mlexplainer.utils.quantiles.auto_quantiles`
 exposes the rule, with its ``max_q`` and ``min_group_size`` parameters.
-``explain(q="auto")`` applies the same rule to the target rate curves.
+``explain(q="auto")`` applies the same rule to the target rate curves. An integer
+``q`` sets the number of quantiles; ``q=None`` means ``"auto"``. Whatever ``q``, a
+numerical feature with at most 15 distinct values is grouped value by value.
 
-Without ``as_frame``, ``correctness_features()`` returns the format of 1.x, a dict
-``{feature: [tuples]}``: ``(lower, upper, is_consistent)`` per quantile, bounds as
-strings, or ``(category, is_consistent)``. It also warns (``FutureWarning``):
-
-* in 2.0.0 the result becomes the ``DataFrame`` above; pass ``as_frame=False`` to
-  keep the dict until then;
-* in 2.0.0 ``q=None``, the default, means ``q="auto"``; until then it makes one group
-  per distinct value, hundreds of one-row groups for a continuous feature.
-
-``correctness_features(q="auto", as_frame=True)`` already behaves as in 2.0.0 and
-does not warn.
+Since 2.0.0, ``correctness_features()`` always returns this ``DataFrame``: the dict
+of tuples of 1.x and its ``as_frame`` argument are gone (see :doc:`migration`).
 
 Explain a single prediction
 ---------------------------
@@ -172,9 +165,6 @@ other columns. The explainers work on a copy and never modify ``x_train``.
 
 * ``features`` must contain every input of the model: a subset makes the model raise
   an error (`#62 <https://github.com/ZacharieBuisson1/mlexplainer/issues/62>`_).
-* ``correctness_features()`` returns a dict of tuples and groups value by value
-  unless you pass ``q="auto", as_frame=True``
-  (`#59 <https://github.com/ZacharieBuisson1/mlexplainer/issues/59>`_).
 
 Next steps
 ----------

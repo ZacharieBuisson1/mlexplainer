@@ -313,12 +313,14 @@ mlexplainer/
 │   ├── text_explainer_template.py  TextExplainerTemplate : phrase fixe, fr/en, sans extra
 │   ├── text_explainer_llm.py       TextExplainerLLM : LLM Hugging Face local, extra [llm]
 │   └── model_cache.py              LLMModelCache : cache borné, import paresseux de transformers/torch
-├── validation/feature_interpretation.py   cœur de correctness_features()
+├── validation/feature_interpretation.py   cœur de correctness_features() :
+│                               feature_consistency_frame (assign_groups puis groupby)
 ├── visualization/              shap_plots.py, target_plots.py : SHAP superposée au taux cible ;
 │                               _classes.py (alignement des classes) ; streamlit_display.py
 │                               (import paresseux de streamlit, demo_mode)
 └── utils/                      feature_types.py (split_feature_types), data_processing.py,
-                                quantiles.py (auto_quantiles, assign_groups, group_values)
+                                quantiles.py (auto_quantiles, assign_groups, group_bounds,
+                                group_values)
 ```
 
 Ce qu'il faut savoir avant de modifier le code :
@@ -334,16 +336,18 @@ Ce qu'il faut savoir avant de modifier le code :
   feature) sans `plt.show()` ; sans `show`, il trace, appelle `plt.show()` et renvoie
   `None` avec un `FutureWarning` (#60) ; `demo_mode=True` (déprécié) envoie les
   figures à streamlit. L'affichage hérité est dans `BaseMLExplainer._display_figure`.
-  `correctness_features(q, *, as_frame)` renvoie
-  par défaut `{feature: [tuples]}`, avec un niveau `{classe: ...}` de plus en
-  multiclasse ; `q=None` groupe valeur par valeur. Sans `as_frame`, ou avec
-  `q=None`, un `FutureWarning` annonce la 2.0 (#59). `as_frame=True` renvoie le
-  `DataFrame` de la 2.0, indexé par `(feature, group)` (`class` en tête en
-  multiclasse), colonnes `lower`, `upper`, `target_rate`, `shap_mean`, `n`,
-  `consistent` ; les tuples s'en déduisent (`validation/feature_interpretation.py`).
-  `q="auto"` (#17, D16) : plus grand q ≤ 20 qui laisse 50 observations par groupe,
-  calculé sur les valeurs présentes (`auto_quantiles`, `utils/quantiles.py`) ;
-  `explain(q="auto")` l'accepte aussi. En multiclasse, chaque classe de `y_train`
+  `correctness_features(q="auto")` renvoie toujours un `DataFrame` (#59), indexé
+  par `(feature, group)` (`class` en tête en multiclasse), colonnes `lower`,
+  `upper`, `target_rate`, `shap_mean`, `n`, `consistent` ; `group` est une
+  étiquette texte, le groupe manquant vaut `NaN` et vient en premier. Les tuples de
+  1.x n'existent plus ; passer `as_frame` lève une `TypeError` qui renvoie au guide
+  de migration. `q=None` vaut `"auto"` partout (`utils/quantiles.py`) ; une feature
+  numérique d'au plus `threshold_nb_values` (15) valeurs distinctes est groupée
+  valeur par valeur, quel que soit q. `q="auto"` (#17, D16) : plus grand q ≤ 20 qui
+  laisse 50 observations par groupe, calculé sur les valeurs présentes
+  (`auto_quantiles`) ; `explain(q="auto")` l'accepte aussi. `assign_groups(x,
+  bins=group_bounds(x_ref, q))` applique des bornes calculées sur une référence
+  (prérequis de #33). En multiclasse, chaque classe de `y_train`
   est alignée sur la classe du modèle (`visualization/_classes.py`).
 - **Predictors** (une observation) : `model` en premier, tout le reste keyword-only.
   Renvoient `prediction`, `base_value`, `output_space`, `contributions`,

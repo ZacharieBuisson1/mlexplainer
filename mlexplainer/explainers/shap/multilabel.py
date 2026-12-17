@@ -8,7 +8,7 @@ methods to explain numerical and categorical features using SHAP values.
 """
 
 import warnings
-from typing import Any, Literal, overload
+from typing import Any, Literal, Never, overload
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -19,11 +19,11 @@ from mlexplainer._deprecation import deprecate_positional_args, warn_deprecated
 from mlexplainer.core import BaseMLExplainer, ClassifierModel
 from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
+from mlexplainer.utils.quantiles import QuantileSpec
 from mlexplainer.validation.feature_interpretation import (
     concat_consistency_frames,
     feature_consistency_frame,
-    validate_single_feature_interpretation,
-    warn_legacy_correctness,
+    reject_removed_arguments,
 )
 from mlexplainer.visualization import (
     plot_feature_target_categorical_multilabel,
@@ -211,36 +211,9 @@ class MulticlassMLExplainer(BaseMLExplainer):
 
         return None if show else figures
 
-    @overload
     def correctness_features(
-        self,
-        q: int | Literal["auto"] | None = None,
-        *,
-        as_frame: Literal[True],
-    ) -> DataFrame: ...
-
-    @overload
-    def correctness_features(
-        self,
-        q: int | Literal["auto"] | None = None,
-        *,
-        as_frame: Literal[False] | None = None,
-    ) -> dict: ...
-
-    @overload
-    def correctness_features(
-        self,
-        q: int | Literal["auto"] | None = None,
-        *,
-        as_frame: bool | None = None,
-    ) -> dict | DataFrame: ...
-
-    def correctness_features(
-        self,
-        q: int | Literal["auto"] | None = None,
-        *,
-        as_frame: bool | None = None,
-    ) -> dict | DataFrame:
+        self, q: QuantileSpec = "auto", **kwargs: Never
+    ) -> DataFrame:
         """Analyze the correctness of the analysis for every feature.
 
         This method validates interpretation consistency between actual target rates
@@ -248,38 +221,30 @@ class MulticlassMLExplainer(BaseMLExplainer):
         target rate of a class is compared with the SHAP values of that class.
 
         Args:
-            q (int | "auto" | None): Number of quantiles for continuous features.
-                ``"auto"`` chooses it per feature with
+            q (int | "auto" | None): Number of quantiles for numerical features.
+                ``"auto"`` (or None) chooses it per feature with
                 :func:`~mlexplainer.utils.quantiles.auto_quantiles`: the largest
                 q up to 20 that leaves at least 50 observations in every group.
-                If None, each distinct value is a group of its own (in 2.0.0,
-                None will mean ``"auto"``). Defaults to None.
-            as_frame (bool | None): True returns a DataFrame, the format of
-                2.0.0; False returns the dict of 1.x. If None (the default),
-                returns the dict with a FutureWarning.
+                Defaults to ``"auto"``.
+            **kwargs: Removed arguments: ``as_frame`` (2.0.0) raises a
+                ``TypeError``.
 
         Returns:
-            dict | DataFrame: With ``as_frame=True``, a DataFrame indexed by
-            ``(class, feature, group)``, with the columns ``lower``,
-            ``upper``, ``target_rate``, ``shap_mean``, ``n`` and
+            DataFrame: Indexed by ``(class, feature, group)``, with the columns
+            ``lower``, ``upper``, ``target_rate``, ``shap_mean``, ``n`` and
             ``consistent`` (see
             :func:`~mlexplainer.validation.feature_interpretation.feature_consistency_frame`).
-            Otherwise, a dict ``{feature: {class: [tuples]}}``, with the tuples
-            of the binary explainer.
 
-        Warns:
-            FutureWarning: If ``as_frame`` is omitted or ``q`` is None: these
-            behaviours change in 2.0.0.
+        Raises:
+            TypeError: If ``as_frame`` or another unknown argument is passed.
+            ValueError: If q is not a positive integer, "auto" or None.
         """
-        warn_legacy_correctness(q, as_frame)
-        shap_values = self.shap_values_train
-        if as_frame:
-            frames = {}
-            if shap_values is None:
-                return concat_consistency_frames(frames, ["class", "feature"])
+        reject_removed_arguments(kwargs)
+        frames = {}
+        if self.shap_values_train is not None:
             # SHAP output aligned on its class, for each class
             for modality, y_binary, shap_2d in iter_targets(
-                self.y_train, shap_values, self.modalities
+                self.y_train, self.shap_values_train, self.modalities
             ):
                 for feature in self.features:
                     frames[(modality, feature)] = feature_consistency_frame(
@@ -291,36 +256,7 @@ class MulticlassMLExplainer(BaseMLExplainer):
                         ymean_binary=y_binary.mean(),
                         q=q,
                     )
-            return concat_consistency_frames(frames, ["class", "feature"])
-
-        if shap_values is None:
-            return {
-                feature: {modality: False for modality in self.modalities}
-                for feature in self.features
-            }
-
-        results = {}
-        for feature in self.features:
-            # Get feature index for SHAP values
-            feature_index = self._feature_index[feature]
-            feature_results = {}
-
-            # Validate for each modality, SHAP output aligned on its class
-            for modality, y_binary, shap_2d in iter_targets(
-                self.y_train, shap_values, self.modalities
-            ):
-                feature_results[modality] = validate_single_feature_interpretation(
-                    x_train=self.x_train,
-                    y_binary=y_binary,
-                    feature=feature,
-                    feature_shap_values=shap_2d[:, feature_index],
-                    numerical_features=self.numerical_features,
-                    ymean_binary=y_binary.mean(),
-                    q=q,
-                )
-
-            results[feature] = feature_results
-        return results
+        return concat_consistency_frames(frames, ["class", "feature"])
 
     def _explain_global_features(self, show: bool, **kwargs: Any) -> Figure:
         """Interpret global features for multiclass classification.
