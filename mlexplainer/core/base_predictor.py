@@ -11,6 +11,11 @@ from typing import Any
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
+from mlexplainer.utils.feature_types import (
+    is_categorical_dtype,
+    split_feature_types,
+)
+
 
 class BaseMLPredictor(ABC):
     """Base class for Machine Learning Predictors with SHAP contributions.
@@ -72,20 +77,19 @@ class BaseMLPredictor(ABC):
         # Auto-detect categorical features from model
         self.categorical_features = self._extract_categorical_features()
 
-        # Split remaining features into numerical and string (based on x_train)
+        # Split the remaining features into numerical and string, from the dtypes
+        # of x_train (pandas.api.types, see split_feature_types). These lists are
+        # informative: every model feature gets a SHAP contribution.
+        feature_types = split_feature_types(
+            self.x_train, [col for col in self.features if col in self.x_train.columns]
+        )
         self.numerical_features: list[str] = [
             col
-            for col in self.features
+            for col in feature_types.numerical
             if col not in self.categorical_features
-            and col in self.x_train.columns
-            and self.x_train[col].dtype in [int, float]
         ]
         self.string_features: list[str] = [
-            col
-            for col in self.features
-            if col not in self.categorical_features
-            and col in self.x_train.columns
-            and self.x_train[col].dtype == "object"
+            col for col in feature_types.string if col not in self.categorical_features
         ]
 
     def _extract_feature_names(self) -> list[str]:
@@ -192,7 +196,8 @@ class BaseMLPredictor(ABC):
             categorical_features = [
                 col
                 for col in self.features
-                if col in self.x_train.columns and self.x_train[col].dtype == "category"
+                if col in self.x_train.columns
+                and is_categorical_dtype(self.x_train[col].dtype)
             ]
 
         return categorical_features

@@ -2,6 +2,8 @@
 
 from pandas import DataFrame, Series, concat, merge
 
+from mlexplainer.utils.feature_types import is_categorical_dtype
+
 
 def calculate_min_max_value(dataframe: DataFrame, feature: str):
     """
@@ -14,7 +16,7 @@ def calculate_min_max_value(dataframe: DataFrame, feature: str):
     Returns:
         tuple: A tuple containing the minimum and maximum values of the feature.
     """
-    if dataframe[feature].dtype == "category":
+    if is_categorical_dtype(dataframe[feature].dtype):
         return 0, dataframe[feature].value_counts().shape[0] - 1
 
     return dataframe[feature].min(), dataframe[feature].max()
