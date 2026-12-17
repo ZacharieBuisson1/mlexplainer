@@ -1,7 +1,7 @@
 """Feature type detection (#45): every dtype, under pandas 2 and pandas 3."""
 
 import warnings
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import matplotlib
 import numpy as np
@@ -14,6 +14,9 @@ from mlexplainer.utils import FeatureTypes, split_feature_types
 from mlexplainer.utils.feature_types import nullable_numerics_to_float
 
 matplotlib.use("Agg")
+
+# Feature typing never touches the model: a stand-in for ClassifierModel.
+UNUSED_MODEL = MagicMock(name="unused model")
 
 N = 40
 
@@ -114,7 +117,7 @@ def test_explainer_feature_lists_by_dtype(case):
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        explainer = _Explainer(df, y, [case], model=None)
+        explainer = _Explainer(df, y, [case], model=UNUSED_MODEL)
 
     assert (case in explainer.numerical_features) == (kind == "numerical")
     assert (case in explainer.categorical_features) == (
@@ -128,7 +131,7 @@ def test_explainer_warns_for_each_ignored_feature():
     y = pd.Series(np.arange(N) % 2)
 
     with pytest.warns(UserWarning, match="ignored by explain") as record:
-        _Explainer(df, y, ["float32", "datetime64", "timedelta64"], model=None)
+        _Explainer(df, y, ["float32", "datetime64", "timedelta64"], model=UNUSED_MODEL)
 
     assert len(record) == 1
     message = str(record[0].message)
@@ -143,7 +146,7 @@ def test_explainer_does_not_warn_for_unsupported_columns_not_explained():
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
-        _Explainer(df, y, ["float32"], model=None)
+        _Explainer(df, y, ["float32"], model=UNUSED_MODEL)
 
 
 class _Predictor(BaseMLPredictor):
@@ -156,6 +159,9 @@ class _ModelWithFeatureNames:
 
     def __init__(self, features):
         self.feature_names_in_ = np.array(features)
+
+    def predict_proba(self, X, /):
+        raise NotImplementedError  # never called: only the feature names are used
 
 
 def test_predictor_feature_lists_by_dtype():
@@ -196,6 +202,8 @@ def test_nullable_numerics_to_float_returns_input_when_nothing_to_cast():
 def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
     """A float32/int32/Int64 DataFrame is really explained, not skipped (#45)."""
     xgboost = pytest.importorskip("xgboost")
+    import matplotlib.pyplot as plt
+
     from mlexplainer import BinaryMLExplainer
 
     rng = np.random.default_rng(0)
@@ -217,7 +225,7 @@ def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
 
     with (
         patch("matplotlib.pyplot.show"),
-        patch("matplotlib.pyplot.subplots", wraps=matplotlib.pyplot.subplots) as spy,
+        patch("matplotlib.pyplot.subplots", wraps=plt.subplots) as spy,
     ):
         explainer.explain()
     # one figure for the global importance, one per explained feature

@@ -10,7 +10,7 @@ from typing import Any
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
-from mlexplainer.core import BaseMLPredictor
+from mlexplainer.core import BaseMLPredictor, ClassifierModel
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
 from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
 
@@ -32,14 +32,14 @@ class BinaryMLPredictor(BaseMLPredictor):
 
     def __init__(
         self,
-        model: Any,
+        model: ClassifierModel,
         x_train: DataFrame,
         pipeline: Pipeline | None = None,
     ):
         """Initialize the BinaryMLPredictor.
 
         Args:
-            model (Any): The binary classification model.
+            model (ClassifierModel): The binary classification model.
             x_train (DataFrame): Training feature values (processed data).
             pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for
                 preprocessing.
@@ -95,11 +95,9 @@ class BinaryMLPredictor(BaseMLPredictor):
         shap_values_single = shap_result.shap_values[0, :, 0]
 
         # Get model prediction (probability of model.classes_[1])
-        # BaseMLPredictor types self.model as Callable (core/base_predictor.py,
-        # #76/#79): the model Protocol of #55 phase 2 removes this ignore.
-        prediction = self.model.predict_proba(  # ty: ignore[missing-attribute]
-            observation_processed[self.features]
-        )[0, 1]
+        prediction = self.model.predict_proba(observation_processed[self.features])[
+            0, 1
+        ]
 
         # Feature names as Python strings (not np.str_), values rounded
         contributions = {

@@ -80,15 +80,15 @@ def _smallest_bin_share(x: Series, q: int) -> float:
     return counts.min() / len(x)
 
 
-def is_in_quantile(value: int, quantile_values: list[int | float]) -> int | float:
+def is_in_quantile(value: float, quantile_values: list[float]) -> float:
     """Return the quantile of a value, given a list of quantiles.
 
     Args:
-        value (int): Search value.
-        quantile_values (list[Union[int, float]]): List of quantiles.
+        value (float): Search value.
+        quantile_values (list[float]): List of quantiles.
 
     Returns:
-        Union[int, float]: Upper bound of the quantile.
+        float: Upper bound of the quantile.
     """
     if isna(value):
         return -1
@@ -101,11 +101,11 @@ def is_in_quantile(value: int, quantile_values: list[int | float]) -> int | floa
     return inf
 
 
-def nb_min_quantiles(x: DataFrame, q: int | None = None) -> int:
+def nb_min_quantiles(x: Series, q: int | None = None) -> int:
     """Calculate the number of quantiles to use for a feature.
 
     Args:
-        x (DataFrame): DataFrame to calculate the number of quantiles for.
+        x (Series): Feature values to calculate the number of quantiles for.
         q (int, optional): Number of quantiles.
             Defaults to None.
 
@@ -185,7 +185,7 @@ def assign_groups(
 
 def group_values(
     x: Series, y: Series, q: int | None, threshold_nb_values: float = 15
-) -> tuple[DataFrame, int]:
+) -> tuple[DataFrame, int | None]:
     """Create a new DataFrame of cut values.
     This function groups the values of a feature into quantiles and computes
     the mean of the target variable for each group. It also counts the number
@@ -201,7 +201,8 @@ def group_values(
 
     Returns:
         DataFrame: Grouped values with statistics.
-        int: Used quantiles.
+        int | None: Used quantiles, q unchanged (None included) when x is
+            grouped value by value.
     """
     # Check if the series is full of missing values
     if x.isna().all():

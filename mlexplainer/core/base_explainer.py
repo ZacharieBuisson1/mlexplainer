@@ -4,11 +4,11 @@ This class is designed to be subclassed for specific machine learning models.
 
 import warnings
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 from typing import Any
 
 from pandas import DataFrame, Series
 
+from mlexplainer.core.model import ClassifierModel
 from mlexplainer.utils.feature_types import (
     nullable_numerics_to_float,
     split_feature_types,
@@ -25,7 +25,7 @@ class BaseMLExplainer(ABC):
         x_train (DataFrame): Training feature values.
         y_train (Series): Training target values.
         features (List[str]): List of feature names to interpret.
-        model (Callable): The machine learning model to explain.
+        model (ClassifierModel): The machine learning model to explain.
         global_explainer (bool): Whether to use a global explainer.
         local_explainer (bool): Whether to use a local explainer."""
 
@@ -34,7 +34,7 @@ class BaseMLExplainer(ABC):
         x_train: DataFrame,
         y_train: Series,
         features: list[str],
-        model: Callable,
+        model: ClassifierModel,
         global_explainer: bool = True,
         local_explainer: bool = True,
     ):
@@ -52,7 +52,7 @@ class BaseMLExplainer(ABC):
             x_train (DataFrame): Training feature values.
             y_train (Series): Training target values.
             features (List[str]): List of feature names to interpret.
-            model (Callable): The machine learning model to explain.
+            model (ClassifierModel): The machine learning model to explain.
             global_explainer (bool): Whether to use a global explainer.
                                      Defaults to True.
             local_explainer (bool): Whether to use a local explainer.

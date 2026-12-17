@@ -1,6 +1,6 @@
 """Shap Wrapper for Models."""
 
-from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 from pandas import DataFrame
@@ -20,17 +20,17 @@ class ShapWrapper:
     of shap, whose shape depends on the model.
 
     Attributes:
-        model (Callable): The model to be wrapped for SHAP value calculation.
+        model (Any): Tree-based model supported by shap.TreeExplainer.
         model_output (str): The type of output from the model, e.g.,
             "raw", "probability".
         shap_margin_explainer (TreeExplainer): The SHAP explainer instance.
     """
 
-    def __init__(self, model: Callable, model_output: str = "raw"):
+    def __init__(self, model: Any, model_output: str = "raw"):
         """Initialize the ShapWrapper with a model.
 
         Args:
-            model (Callable): The model to be wrapped for SHAP value calculation.
+            model (Any): Tree-based model supported by shap.TreeExplainer.
             model_output (str): The type of output from the model, e.g.,
                 "raw", "probability".
         """

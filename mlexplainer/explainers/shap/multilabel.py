@@ -5,13 +5,12 @@ features using SHAP values.
 """
 
 import warnings
-from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
 from pandas import DataFrame, Index, Series
 
-from mlexplainer.core import BaseMLExplainer
+from mlexplainer.core import BaseMLExplainer, ClassifierModel
 from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
 from mlexplainer.validation.feature_interpretation import (
@@ -35,7 +34,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         x_train: DataFrame,
         y_train: Series,
         features: list[str],
-        model: Any,
+        model: ClassifierModel,
         global_explainer: bool = True,
         local_explainer: bool = True,
     ):
@@ -46,7 +45,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
             x_train (DataFrame): Training feature values.
             y_train (Series): Training target values (multilabel).
             features (List[str]): List of feature names to interpret.
-            model (Any): The machine learning model to explain.
+            model (ClassifierModel): The machine learning model to explain.
             global_explainer (bool): Whether to use a global explainer.
                 Defaults to True.
             local_explainer (bool): Whether to use a local explainer.
@@ -181,9 +180,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
                     x_train=self.x_train,
                     y_binary=y_binary,
                     feature=feature,
-                    # validation/ annotates feature_shap_values as Series, but it
-                    # takes this ndarray column: fixed with #79 (#55 phase 2).
-                    feature_shap_values=shap_2d[:, feature_index],  # ty: ignore[invalid-argument-type]
+                    feature_shap_values=shap_2d[:, feature_index],
                     numerical_features=self.numerical_features,
                     ymean_binary=y_binary.mean(),
                     q=q,

@@ -11,7 +11,7 @@ import numpy as np
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
-from mlexplainer.core import BaseMLPredictor
+from mlexplainer.core import BaseMLPredictor, ClassifierModel
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
 from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
 
@@ -35,7 +35,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
 
     def __init__(
         self,
-        model: Any,
+        model: ClassifierModel,
         x_train: DataFrame,
         label_names: list[str] | None = None,
         pipeline: Pipeline | None = None,
@@ -43,7 +43,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
         """Initialize the MultilabelMLPredictor.
 
         Args:
-            model (Any): The multilabel classification model.
+            model (ClassifierModel): The multilabel classification model.
             x_train (DataFrame): Training feature values (processed data).
             label_names (Optional[List[str]]): Names of the output labels/classes.
                 If None, will use numeric indices (label_0, label_1, ...).
@@ -113,11 +113,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
         )
 
         # Get model predictions for all labels
-        # BaseMLPredictor types self.model as Callable (core/base_predictor.py,
-        # #76/#79): the model Protocol of #55 phase 2 removes this ignore.
-        predictions = self.model.predict_proba(  # ty: ignore[missing-attribute]
-            observation_processed[self.features]
-        )
+        predictions = self.model.predict_proba(observation_processed[self.features])
 
         # Handle different prediction formats
         # For multilabel: predictions is typically a list of arrays (one per label)

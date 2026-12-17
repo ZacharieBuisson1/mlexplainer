@@ -215,7 +215,7 @@ def test_numerical_repro_issue_52():
     x = pd.Series(rng.normal(size=N))
     y = pd.Series((x > 0).astype(int))
     x[rng.random(N) < 0.15] = np.nan
-    shap_values = np.sign(x.fillna(0)).to_numpy()
+    shap_values = np.sign(x.fillna(0).to_numpy())
 
     result = _validate(pd.DataFrame({"f": x}), y, shap_values, numerical=True, q=10)
 

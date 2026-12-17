@@ -145,26 +145,3 @@ exclude = [".claude"]  # other worktrees, same reason as ruff's extend-exclude a
 # Optional extras, not installed by the dev/lint/test groups: [streamlit] (lazy
 # import, demo app) and [llm] (lazy import in interpretation/model_cache.py).
 allowed-unresolved-imports = ["streamlit", "streamlit.**", "torch", "transformers"]
-
-# Temporary (#55, phase 1). Files still being rewritten by open PRs: only the
-# rules that fire there today are ignored, every other rule stays an error. The
-# phase 1 PR of #55 lists each diagnostic; drop a block once its PR has merged
-# and fixed them. To see them all (this config without the overrides, bash/zsh):
-#   uv run ty check --config-file <(printf '[src]\nexclude = [".claude"]\n[analysis]\nallowed-unresolved-imports = ["streamlit", "streamlit.**", "torch", "transformers"]\n')
-#
-# Types and pandas 3: PRs #76, #79.
-[[tool.ty.overrides]]
-include = ["mlexplainer/core/base_predictor.py"]
-rules = { invalid-argument-type = "ignore", not-callable = "ignore", not-subscriptable = "ignore", not-iterable = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["mlexplainer/utils/quantiles.py"]
-rules = { invalid-argument-type = "ignore", invalid-explicit-return = "ignore" }
-
-[[tool.ty.overrides]]
-include = ["mlexplainer/validation/feature_interpretation.py"]
-rules = { invalid-explicit-return = "ignore" }
-
-[[tool.ty.overrides]]  # signatures of utils/quantiles.py and base_explainer.py, seen from the tests
-include = ["tests/test_core.py", "tests/test_utils.py", "tests/test_shap_explainer.py"]
-rules = { invalid-argument-type = "ignore" }

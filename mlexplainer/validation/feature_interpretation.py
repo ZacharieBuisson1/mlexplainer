@@ -109,12 +109,12 @@ def validate_single_feature_interpretation(
     x_train: DataFrame,
     y_binary: Series,
     feature: str,
-    feature_shap_values: Series,
+    feature_shap_values: ndarray | Series,
     numerical_features: list[str],
     ymean_binary: float,
     q: int | None = None,
     threshold_nb_values: int = 15,
-) -> list[tuple[str, str, bool] | tuple[Any, bool]]:
+) -> list[tuple[str, str, bool]] | list[tuple[Any, bool]]:
     """Validate interpretation consistency between actual target rates and SHAP
     values for a single feature.
 
@@ -132,7 +132,7 @@ def validate_single_feature_interpretation(
         x_train (DataFrame): Training feature values.
         y_binary (Series): Binary target values (0/1).
         feature (str): The feature name to validate.
-        feature_shap_values (Series): SHAP values for the specific feature, in the
+        feature_shap_values (ndarray | Series): SHAP values for the feature, in the
             order of the rows of x_train.
         numerical_features (List[str]): List of numerical feature names.
         ymean_binary (float): Mean of the binary target values.
