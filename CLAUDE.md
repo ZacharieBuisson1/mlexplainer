@@ -275,6 +275,7 @@ d'intégration `dev`), commits conventionnels (`feat:`, `fix:`, `docs:`, `test:`
 ```
 mlexplainer/
 ├── __init__.py                 API publique : les 4 classes ci-dessous, ShapWrapper, les bases,
+│                               compute_shap, ShapResult, shap_drift, plot_shap_drift,
 │                               __version__ (importlib.metadata)
 ├── core/
 │   ├── base_explainer.py       BaseMLExplainer : validation des entrées, types de features
@@ -291,6 +292,8 @@ mlexplainer/
 ├── predictors/
 │   ├── binary_predictor.py     BinaryMLPredictor
 │   └── multilabel_predictor.py MultilabelMLPredictor (multiclasse en réalité)
+├── monitoring/drift.py         shap_drift() : drift des SHAP entre deux ShapResult (Wasserstein-1,
+│                               PSI, importance), plot_shap_drift() → Figure hors pyplot
 ├── interpretation/             explications en langage naturel
 │   ├── base.py                     BaseTextExplainer : tri des contributions, top N, format
 │   │                               des valeurs (déplacé depuis core/ en 1.2.0, #90)
@@ -328,6 +331,10 @@ Ce qu'il faut savoir avant de modifier le code :
 - **Texte** : les contributions sont citées en valeurs SHAP brutes signées
   (`+0.53`), jamais en pourcentage ; `output_space` ajoute l'unité.
   `TextExplainerLLM` a `trust_remote_code=False` par défaut.
+- **Monitoring** (`monitoring/drift.py`) : fonctions pures sur deux `ShapResult` de même
+  modèle, sans cible. Wasserstein-1 et PSI codés en numpy (pas de scipy à l'exécution ;
+  scipy ne sert qu'à un test, via `importorskip`). Mêmes features dans le même ordre et
+  mêmes sorties, sinon `ValueError` ; aucun seuil d'alerte codé en dur.
 - **Types de features** (`utils/feature_types.py`, `pandas.api.types`) : numérique pour
   tout dtype numérique non booléen (nullable compris, converti en `float64`) ;
   catégorielle pour `category`, booléen et texte (`object`, `string`, `str` de pandas 3) ;
