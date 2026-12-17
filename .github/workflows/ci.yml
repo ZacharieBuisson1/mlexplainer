@@ -2,19 +2,19 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
     tags-ignore: ["**"]
-  # Any base branch: stacked PRs target another feature branch, not dev.
+  # Any base branch: PRs target main, stacked PRs another feature branch.
   pull_request:
   workflow_dispatch:
   # Called by release.yml: the whole CI must pass on the tagged commit.
   workflow_call:
 
 # PRs: one group per ref, a new push cancels the run in flight.
-# main/dev: one group per commit, so every merge gets its own run.
+# main: one group per commit, so every merge gets its own run.
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev' }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
