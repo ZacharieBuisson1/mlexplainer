@@ -1,0 +1,16 @@
+# Optional local hooks: `uvx pre-commit install`. CI remains the authority
+# (ci.yml runs the same checks). Keep the revs in step with uv.lock (ruff) and
+# the uv version in use; `uvx pre-commit autoupdate` bumps them.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.13.17
+    hooks:
+      # Fails if uv.lock is out of date with pyproject.toml, without rewriting it.
+      - id: uv-lock
+        args: [--check]
