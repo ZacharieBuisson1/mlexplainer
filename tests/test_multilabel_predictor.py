@@ -4,11 +4,10 @@ import unittest
 
 import numpy as np
 import pandas as pd
+import pytest
 from xgboost import XGBClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.multiclass import OneVsRestClassifier
-from lightgbm import LGBMClassifier
-from catboost import CatBoostClassifier
 
 from mlexplainer.predictors import MultilabelMLPredictor
 
@@ -117,7 +116,8 @@ class TestMultilabelPredictorLightGBM(unittest.TestCase):
 
         # Multiclass target (3 classes)
         y_train = np.random.randint(0, 3, 100)
-        self.model = LGBMClassifier(
+        lightgbm = pytest.importorskip("lightgbm")
+        self.model = lightgbm.LGBMClassifier(
             random_state=42,
             n_estimators=10,
             max_depth=3,
@@ -173,7 +173,10 @@ class TestMultilabelPredictorCatBoost(unittest.TestCase):
 
         # Multiclass target (3 classes)
         y_train = np.random.randint(0, 3, 100)
-        self.model = CatBoostClassifier(
+        # No cp315 wheel for catboost (Dec. 2026): skipped there, with a reason.
+        catboost = pytest.importorskip("catboost")
+        self.model = catboost.CatBoostClassifier(
+            allow_writing_files=False,  # no catboost_info/ in the working dir
             random_state=42,
             iterations=10,
             depth=3,
