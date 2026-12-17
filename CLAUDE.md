@@ -129,620 +129,230 @@ Remember: Your role is to orchestrate, not implement. You ensure the right speci
 
 # PROJECT INFORMATION
 
-## Project Overview
+`mlexplainer` est une **bibliothèque publiée sur PyPI**, pas une application :
+interprétabilité de modèles tabulaires à base d'arbres (XGBoost, LightGBM, CatBoost,
+forêts et boosting scikit-learn) par les valeurs de Shapley (`shap.TreeExplainer`).
+Licence MIT, Python ≥ 3.12, version cible 1.1.0.
 
-**MLExplainer** is an advanced Machine Learning package dedicated to model interpretability, with a primary focus on leveraging Shapley values (SHAP) for explaining complex predictive models, particularly boosting algorithms for tabular data.
+Chaque choix se juge du point de vue de l'utilisateur qui fait `pip install mlexplainer`
+dans son propre environnement : ses versions de pandas et de shap, sans nos outils de
+dev, souvent dans un script ou un serveur et pas dans un notebook.
 
-- **Current Version**: 1.0.2
-- **License**: MIT
-- **Python Version**: ^3.11
-- **Package Repository**: [PyPI - mlexplainer](https://pypi.org/project/mlexplainer/)
-- **Documentation**: [ReadTheDocs](https://mlexplainer.readthedocs.io/en/latest/index.html)
-- **Demo Application**: [Streamlit Demo](https://mlexplainer.streamlit.app/)
-- **Source Repository**: [GitHub](https://github.com/ZacharieBuisson1/mlexplainer)
+- Audit 2026 et feuille de route : `docs/technique/` (synthèse `README.md`, puis
+  `01-modernisation.md` et `02-audit-code.md`). Epic #64, décisions d'architecture #63.
+- Doc utilisateur : `README.md` et `docs/source/` (Sphinx, publiée sur Read the Docs).
 
-## Key Features
+## Gestionnaire de paquets
 
-- **SHAP Integration**: Built-in support for SHAP explainers with optimized workflows using TreeExplainer
-- **Multiple Classification Types**: Full support for binary and multilabel classification tasks
-- **Inference Mode**: Predictors for single-observation inference with SHAP contributions (NEW in v1.1+)
-- **Automatic Feature Detection**: Intelligent categorization of numerical, categorical, and string features
-- **Raw Data Support**: Handles JSON, untyped CSV, and supports scikit-learn pipelines for preprocessing
-- **Rich Visualizations**: Integrated plotting capabilities for feature-target relationships and SHAP value distributions
-- **Validation Tools**: Built-in interpretation consistency validation via `correctness_features()` method
-- **Modern Architecture**: Clean, extensible design with proper abstractions and design patterns
-
----
-
-# DEVELOPMENT ENVIRONMENT
-
-## Dependency Management
-
-This project uses **Poetry** for dependency management and packaging. Poetry handles virtual environments, dependency resolution, and package building/publishing.
-
-## Setup and Installation
+- **uv** est le seul gestionnaire autorisé. Pas de pip, de poetry ni de conda dans le dépôt.
+- `uv.lock` est **versionné** : il rend la CI et le dev reproductibles. Il ne contraint
+  pas les utilisateurs, dont les bornes vivent dans `[project.dependencies]`.
+- Ajouter une dépendance :
+  - runtime : `uv add <paquet>`, seulement si `mlexplainer/` l'importe ;
+  - extra : `uv add --optional streamlit <paquet>` ou `--optional llm` ;
+  - outil ou modèle de test : `uv add --group test <paquet>` (xgboost, lightgbm et
+    catboost y vivent : la lib ne les importe jamais).
+- **Bornes basses testées, jamais de borne haute** sur les dépendances runtime. Pourquoi :
+  les plafonds `pandas<3` et `shap<0.48` de la 1.0.x ont bloqué les utilisateurs. Une
+  borne basse se remonte seulement si le job `test-lowest` l'exige.
+- Environnements :
 
 ```bash
-# Install all dependencies (including dev and docs groups)
-poetry install
-
-# Activate the virtual environment
-poetry shell
-
-# Install only production dependencies
-poetry install --only main
+uv sync                    # groupe dev par défaut : test + lint
+uv sync --all-extras       # + streamlit et la pile LLM (démo, tests LLM)
+uv sync --group docs       # + Sphinx
 ```
 
-## Development Commands
+## Qualité de code
 
-### Code Quality Tools
+- **ruff** pour le lint et le format. Le jeu de règles est explicite dans `pyproject.toml`,
+  car le jeu par défaut de ruff change d'une version à l'autre.
+  Corriger : `uv run ruff check --fix . && uv run ruff format .`
+- Un `noqa` dit pourquoi : `# noqa: BLE001 - le modèle peut lever n'importe quoi`.
+- **Annotations obligatoires** sur toutes les signatures (paramètres et retour), en
+  syntaxe moderne : `list[str]`, `X | None`. Le paquet livre `py.typed` : les
+  annotations font partie de l'API publique.
+- **ty** sera bloquant en CI avec #55. D'ici là, `uv run ty check` reste indicatif, mais
+  un nouveau code ne doit pas ajouter de diagnostic.
+- Docstrings au format Google : Sphinx les publie. Elles doivent passer docutils
+  (ligne vide avant une liste, pas d'indentation orpheline).
+
+## Tests
+
+- **pytest** : `uv run pytest`. Les `unittest.TestCase` existants tournent tels quels ;
+  tout nouveau test s'écrit en style pytest (fonctions, fixtures, `parametrize`).
+- Pour remplacer une dépendance externe, utiliser **`monkeypatch`** plutôt que
+  `unittest.mock.patch`. Ne mocker que l'externe ou le coûteux (chargement d'un LLM),
+  jamais notre propre code.
+- **Tester les valeurs, pas seulement les formes.** C'est la leçon de l'audit : 68 % de
+  couverture, mais la SHAP attribuée à la mauvaise feature, les classes désalignées et le
+  signe inversé passaient tous, parce que les tests vérifiaient `"contributions" in result`
+  et `0 <= p <= 1`. Concrètement :
+  - additivité SHAP : `base_value + sum(contributions)` égale la sortie brute du modèle,
+    à tolérance près, paramétré par type de modèle ;
+  - une valeur attendue calculée indépendamment du code testé ;
+  - chaque correctif de bug arrive avec un test de non-régression nommé d'après lui
+    (`test_b2_shap_suit_lordre_de_features`).
+- **Tests de bout en bout non mockés** : de vrais petits modèles entraînés sur des données
+  seedées (`np.random.default_rng(42)`), backend matplotlib `Agg`, sans mocker
+  `ShapWrapper` ni les plots. Le jeu de données doit contenir les pièges réels : NaN,
+  `category`, `float32`, colonnes dans le désordre, cible non nommée.
+- La suite passe **sans extras** : `pytest.importorskip("catboost")`, marqueur `llm` et
+  `pytest.importorskip("transformers")` pour la pile LLM. CatBoost avec
+  `allow_writing_files=False`.
+- Seuil de couverture dans `ci.yml` (`--cov-fail-under`) : à relever, jamais à baisser.
+- Les exemples du README et de `docs/source/` doivent s'exécuter tels quels : les rejouer
+  quand l'API change.
+
+## La CI fait autorité
+
+Une tâche n'est **pas terminée** tant que la CI n'est pas verte. La CI lance des commandes
+plus larges que celles qu'on tape à la main, et c'est là que ça casse.
+
+**Avant de pousser, rejouer les commandes exactes de `.github/workflows/ci.yml`**, sans
+restreindre les chemins :
 
 ```bash
-# Format code with Black (code formatter)
-poetry run black .
-
-# Sort imports with isort
-poetry run isort .
-
-# Lint code with Pylint
-poetry run pylint mlexplainer
-
-# Type checking with mypy
-poetry run mypy mlexplainer
-
-# Run all code quality checks together
-poetry run black . && poetry run isort . && poetry run pylint mlexplainer && poetry run mypy mlexplainer
+uv lock --locked                  # le lock correspond au pyproject
+uv run ruff check .               # PAS `ruff check mlexplainer/` : tests/ et docs/ inclus
+uv run ruff format --check .
+uv run ty check                   # sans chemin, donc tests/ inclus (bloquant après #55)
+uv audit --locked --preview-features audit-command
+uv run pytest --cov --cov-report=term-missing --cov-fail-under=60
+# Le wheel s'importe seul, sans groupes de dev ni extras.
+# Ce test aurait détecté les 1.0.x cassées par `import streamlit`.
+uv build --no-sources
+uv run --isolated --no-project --with dist/*.whl python -c "import mlexplainer"
 ```
 
-### Testing
+Avant de toucher une borne de dépendance, rejouer aussi le job `test-lowest` :
 
 ```bash
-# Run all tests
-python -m unittest discover tests/
-
-# Run a specific test file
-python -m unittest tests.test_binary_explainer
-
-# Run a specific test class
-python -m unittest tests.test_shap_explainer.TestShapExplainer
-
-# Run a specific test method
-python -m unittest tests.test_shap_explainer.TestShapExplainer.test_get_index_valid_column
-
-# Run tests with coverage
-poetry run coverage run -m unittest discover tests/
-poetry run coverage report
-poetry run coverage html  # Generate HTML coverage report
+UV_RESOLUTION=lowest-direct uv sync --no-default-groups --group test
+uv run --no-sync pytest -q
+uv sync                           # revenir au lock
 ```
 
-### Build and Distribution
+La doc se construit sans erreur (objectif : `-W`). La CI la construit sous Python 3.14,
+car Sphinx 9.2 exige ≥ 3.13 ; en cas d'écart avec le local, ajouter `--isolated --python 3.14` :
 
 ```bash
-# Build the package (creates wheel and tar.gz in dist/)
-poetry build
-
-# Publish to PyPI (requires PyPI authentication token)
-poetry publish
-
-# Build and publish in one command
-poetry publish --build
-
-# Publish to Test PyPI (for testing before production release)
-poetry publish -r testpypi
+uv run --group docs sphinx-build -b html --keep-going docs/source docs/_build/html
 ```
 
-### Documentation
+`ci.yml` fait foi : si une commande y change, mettre à jour ce bloc dans la même PR.
+Après avoir poussé, vérifier la CI avant de rendre la main :
 
 ```bash
-# Run Streamlit demo locally
-poetry run streamlit run docs/demo/Welcome.py
-
-# Build Sphinx documentation (if configured)
-cd docs && poetry run sphinx-build -b html source build
+gh run list --branch <branche> --limit 5
+gh run view <run-id> --log-failed
 ```
 
----
+Flux git : une branche par issue, PR vers `dev`, commits conventionnels (`feat:`, `fix:`,
+`docs:`, `test:`, `ci:`, `refactor:`), car les notes de version en sont générées.
+`dev` part vers `main` au moment d'une release.
 
-# ARCHITECTURE OVERVIEW
-
-## Project Structure
+## Architecture réelle
 
 ```
 mlexplainer/
-├── mlexplainer/              # Main package
-│   ├── __init__.py
-│   ├── core/                 # Core abstractions
-│   │   ├── __init__.py
-│   │   ├── base_explainer.py  # Base class for explainers
-│   │   └── base_predictor.py  # Base class for predictors (NEW)
-│   ├── explainers/           # Explainer implementations (global analysis)
-│   │   ├── __init__.py
-│   │   ├── lime/             # LIME explainers (placeholder)
-│   │   │   └── __init__.py
-│   │   └── shap/             # SHAP explainers
-│   │       ├── __init__.py
-│   │       ├── wrapper.py    # SHAP TreeExplainer wrapper
-│   │       ├── binary.py     # Binary classification explainer
-│   │       └── multilabel.py # Multilabel classification explainer
-│   ├── predictors/           # Predictor implementations (single-obs inference) (NEW)
-│   │   ├── __init__.py
-│   │   ├── binary_predictor.py    # Binary classification predictor
-│   │   └── multilabel_predictor.py # Multilabel classification predictor
-│   ├── utils/                # Utility functions
-│   │   ├── __init__.py
-│   │   ├── data_processing.py
-│   │   └── quantiles.py
-│   ├── validation/           # Validation tools
-│   │   ├── __init__.py
-│   │   └── feature_interpretation.py
-│   └── visualization/        # Plotting utilities
-│       ├── __init__.py
-│       ├── target_plots.py
-│       └── shap_plots.py
-├── tests/                    # Test suite
-│   ├── __init__.py
-│   ├── test_binary_explainer.py
-│   ├── test_binary_predictor.py  # Tests for binary predictor (NEW)
-│   ├── test_core.py
-│   ├── test_imports.py
-│   ├── test_multilabel_explainer.py
-│   ├── test_multilabel_predictor.py  # Tests for multilabel predictor (NEW)
-│   ├── test_shap_explainer.py
-│   ├── test_shap_wrapper.py
-│   ├── test_suite.py
-│   ├── test_utils.py
-│   └── test_validation.py
-├── docs/                     # Documentation
-│   ├── demo/                 # Streamlit demo app
-│   │   ├── Welcome.py
-│   │   └── pages/
-│   │       ├── Binary_Classification.py
-│   │       └── Multilabel_Classification.py
-│   └── source/               # Sphinx documentation source
-│       └── conf.py
-├── pyproject.toml            # Poetry configuration & dependencies
-├── README.md                 # Project readme
-└── CLAUDE.md                 # This file
+├── __init__.py                 API publique : les 4 classes ci-dessous, ShapWrapper, les bases
+├── core/
+│   ├── base_explainer.py       BaseMLExplainer : validation des entrées, types de features
+│   ├── base_predictor.py       BaseMLPredictor : features lues sur le modèle, pipeline,
+│   │                           préparation d'une observation (dict ou DataFrame d'une ligne)
+│   └── base_text_explainer.py  BaseTextExplainer : tri des contributions, top N
+│                               (à déplacer dans interpretation/, avec ré-export : #58)
+├── explainers/
+│   ├── shap/wrapper.py         ShapWrapper : TreeExplainer(model_output="raw").calculate()
+│   ├── shap/binary.py          BinaryMLExplainer
+│   ├── shap/multilabel.py      MultilabelMLExplainer (multiclasse en réalité)
+│   └── lime/                   placeholder vide, à supprimer (D10, #58)
+├── predictors/
+│   ├── binary_predictor.py     BinaryMLPredictor
+│   └── multilabel_predictor.py MultilabelMLPredictor (multiclasse en réalité)
+├── interpretation/             explications en langage naturel
+│   ├── text_explainer_template.py  TextExplainerTemplate : phrase fixe, fr/en, sans extra
+│   ├── text_explainer_llm.py       TextExplainerLLM : LLM Hugging Face local, extra [llm]
+│   └── model_cache.py              LLMModelCache : singleton, import paresseux de transformers/torch
+├── validation/feature_interpretation.py   cœur de correctness_features()
+├── visualization/              shap_plots.py, target_plots.py : SHAP superposée au taux cible
+└── utils/                      data_processing.py, quantiles.py
 ```
 
-## Core Architecture
-
-### Base Classes
-
-- **`mlexplainer.core.base_explainer.BaseMLExplainer`**
-  - Abstract base class for all explainers (global model interpretation)
-  - Implements the Template Method pattern
-  - Defines the core workflow: initialization → feature processing → explanation generation
-  - Provides abstract methods for subclasses to implement specific behavior
-  - Handles automatic feature type detection (numerical, categorical, string)
-  - Used for dataset-level analysis and visualization
-
-- **`mlexplainer.core.base_predictor.BaseMLPredictor`** (NEW)
-  - Abstract base class for all predictors (single-observation inference)
-  - Auto-detects feature names from model (XGBoost, LightGBM, CatBoost, scikit-learn)
-  - Auto-detects categorical features from model metadata
-  - Supports raw data input (JSON, dict, untyped DataFrame)
-  - Handles preprocessing via optional scikit-learn Pipeline
-  - Converts categorical features to proper dtype automatically
-  - Used for production inference with SHAP explanations
-
-- **`mlexplainer.explainers.shap.wrapper.ShapWrapper`**
-  - Wrapper for SHAP value calculations using `shap.TreeExplainer`
-  - Optimized for tree-based models (XGBoost, LightGBM, etc.)
-  - Handles SHAP value computation and caching
-  - Provides interface for accessing SHAP values across features
-  - `calculate()`: Batch SHAP calculation for datasets
-  - `calculate_single()`: Single-observation SHAP calculation (NEW)
-
-### Explainer Implementations
-
-- **`mlexplainer.explainers.shap.binary.BinaryMLExplainer`**
-  - Extends `BaseMLExplainer` for binary classification tasks
-  - Computes SHAP values for positive class predictions
-  - Provides feature importance rankings
-  - Generates explanations for individual features (numerical and categorical)
-  - Includes integrated visualization methods
-
-- **`mlexplainer.explainers.shap.multilabel.MultilabelMLExplainer`**
-  - Extends `BaseMLExplainer` for multilabel classification tasks
-  - Handles multiple target labels simultaneously
-  - Computes SHAP values per label
-  - Supports label-specific feature importance analysis
-  - Provides cross-label feature comparison capabilities
-
-### Predictor Implementations (NEW)
-
-- **`mlexplainer.predictors.binary_predictor.BinaryMLPredictor`**
-  - Extends `BaseMLPredictor` for binary classification inference
-  - Predicts probability for positive class
-  - Calculates SHAP contributions for each feature
-  - Returns structured dict with:
-    - `prediction`: Predicted probability (0-1)
-    - `base_value`: Expected value (baseline probability)
-    - `contributions`: Feature-level SHAP contributions
-    - `contributions_pct`: Relative contributions as percentages
-    - `contributions_cumsum`: Cumulative contribution verification
-  - Supports XGBoost, Random Forest, Gradient Boosting, and other tree-based models
-  - Usage: `BinaryMLPredictor(model, x_train, pipeline=None)`
-
-- **`mlexplainer.predictors.multilabel_predictor.MultilabelMLPredictor`**
-  - Extends `BaseMLPredictor` for multilabel/multiclass inference
-  - Predicts probabilities for multiple labels simultaneously
-  - Calculates SHAP contributions per label
-  - Returns nested dict: `{label_name: {prediction, contributions, ...}}`
-  - Supports custom label names or auto-generates (label_0, label_1, ...)
-  - Handles both multiclass (mutually exclusive) and multilabel (independent) tasks
-  - Usage: `MultilabelMLPredictor(model, x_train, label_names=['A', 'B'], pipeline=None)`
-
-### Key Modules
-
-#### Core Module (`mlexplainer/core/`)
-- Contains foundational abstractions and base classes
-- Defines the explainer interface and common functionality
-- Ensures consistency across all explainer implementations
-
-#### Explainers Module (`mlexplainer/explainers/`)
-- **SHAP submodule**: Primary focus, contains SHAP-based explainers
-- **LIME submodule**: Placeholder for future LIME integration
-- Modular design allows easy addition of new explainer types
-- **Focus**: Global model interpretation and visualization
-
-#### Predictors Module (`mlexplainer/predictors/`) (NEW)
-- Contains predictor implementations for single-observation inference
-- Complements explainers by providing production-ready prediction API
-- Auto-detects features and types from trained models
-- Supports raw data input (JSON, dict, DataFrame)
-- Optional preprocessing pipeline integration
-- Returns structured JSON-serializable results
-- **Focus**: Production inference with SHAP explanations
-
-#### Utils Module (`mlexplainer/utils/`)
-- **`data_processing.py`**: Data transformation and preprocessing utilities
-- **`quantiles.py`**: Quantile calculation for numerical feature analysis
-- Helper functions for feature type detection and conversion
-
-#### Validation Module (`mlexplainer/validation/`)
-- **`feature_interpretation.py`**: Validates interpretation consistency
-- Implements `correctness_features()` method for sanity checks
-- Ensures SHAP values align with actual feature-target relationships
-
-#### Visualization Module (`mlexplainer/visualization/`)
-- **`target_plots.py`**: Plots for feature-target relationships
-- **`shap_plots.py`**: SHAP-specific visualizations (beeswarm, waterfall, etc.)
-- Integrated with explainer classes for seamless plotting
-
-## Usage Examples
-
-### Explainers vs Predictors
-
-**Explainers** are for **global model analysis** on datasets:
-```python
-from mlexplainer import BinaryMLExplainer
-
-# Analyze model behavior on entire dataset
-explainer = BinaryMLExplainer(
-    x_train=x_train,  # Full training dataset
-    y_train=y_train,  # Full training labels
-    features=['age', 'income', 'education'],
-    model=xgb_model
-)
-
-# Generate global insights and visualizations
-explainer.explain()  # Creates plots and analysis for all features
-correctness = explainer.correctness_features()  # Validate interpretations
-```
-
-**Predictors** are for **single-observation inference** in production:
-```python
-from mlexplainer import BinaryMLPredictor
-
-# Make predictions with SHAP explanations
-predictor = BinaryMLPredictor(
-    model=xgb_model,
-    x_train=x_train,  # For SHAP TreeExplainer initialization
-    pipeline=preprocessing_pipeline  # Optional: for raw data preprocessing
-)
-
-# Predict on single observation (dict, JSON, or DataFrame)
-observation = {
-    'age': 35,
-    'income': 50000,
-    'education': 'Bachelor'
-}
-
-result = predictor.predict_with_contributions(observation)
-# Returns:
-# {
-#     'prediction': 0.78,  # Probability
-#     'base_value': 0.42,  # Model baseline
-#     'contributions': {
-#         'age': 0.15,
-#         'income': 0.21,
-#         'education': 0.03
-#     },
-#     'contributions_pct': {
-#         'age': 41.7,  # % of total contribution
-#         'income': 58.3,
-#         'education': 8.3
-#     },
-#     'contributions_cumsum': 0.78
-# }
-```
-
-### Key Differences
-
-| Aspect | Explainers | Predictors |
-|--------|-----------|-----------|
-| **Use Case** | Model analysis & debugging | Production inference |
-| **Input** | Full dataset (x_train, y_train) | Single observation (dict/JSON) |
-| **Output** | Visualizations & global insights | Structured dict (JSON-serializable) |
-| **Features** | Must be explicitly provided | Auto-detected from model |
-| **Pipeline** | Not supported | Optional preprocessing pipeline |
-| **Focus** | Understanding model globally | Explaining individual predictions |
-
-## Data Flow
-
-1. **Initialization**
-   - User provides training data (`x_train`, `y_train`), feature list, and trained model
-   - Explainer validates inputs and initializes SHAP wrapper
-   - Feature types are automatically detected and categorized
-
-2. **Feature Processing**
-   - Numerical features identified via dtype analysis
-   - Categorical features detected (low cardinality or object dtype)
-   - String features treated as categorical
-   - Feature metadata stored for downstream processing
-
-3. **SHAP Calculation**
-   - `ShapWrapper` computes SHAP values using TreeExplainer
-   - Values calculated for all features or specified subset
-   - Results cached for efficient reuse
-
-4. **Explanation Generation**
-   - **Global importance**: Mean absolute SHAP values across all instances
-   - **Local explanations**:
-     - Numerical features: Quantile-based analysis via `_explain_numerical()`
-     - Categorical features: Group-based analysis via `_explain_categorical()`
-   - Feature-target relationship analysis
-   - Consistency validation against actual data patterns
-
-5. **Visualization**
-   - Automated plot generation for feature distributions
-   - SHAP value distributions across feature ranges
-   - Target variable correlation plots
-   - Interactive visualizations in Streamlit demo
-
-## Feature Types Support
-
-### Numerical Features
-- **Detection**: Features with numeric dtypes (int, float) and high cardinality
-- **Analysis**: Quantile-based binning for distribution analysis
-- **Explanation**: SHAP value trends across feature ranges
-- **Visualization**: Line plots, scatter plots with trend lines
-
-### Categorical Features
-- **Detection**: Features with object dtype or low cardinality (<10 unique values)
-- **Analysis**: Group-based statistics per category
-- **Explanation**: SHAP value distributions per category
-- **Visualization**: Bar plots, box plots per category
-
-### String Features
-- **Detection**: Features with string/object dtype
-- **Treatment**: Converted to categorical for analysis
-- **Analysis**: Same as categorical features
-- **Note**: High-cardinality string features may require preprocessing
-
-## Key Design Patterns
-
-### Template Method Pattern
-- **Implementation**: `BaseMLExplainer.explain()` defines the workflow
-- **Purpose**: Ensures consistent explanation process across explainer types
-- **Flexibility**: Subclasses implement specific steps (`_explain_numerical()`, `_explain_categorical()`)
-
-### Strategy Pattern
-- **Implementation**: Different plotting strategies for feature types
-- **Purpose**: Adapts visualization approach based on feature characteristics
-- **Benefit**: Clean separation of plotting logic from explanation logic
-
-### Wrapper Pattern
-- **Implementation**: `ShapWrapper` wraps `shap.TreeExplainer`
-- **Purpose**: Provides simplified, consistent interface to SHAP library
-- **Benefit**: Isolates SHAP-specific code, easier to maintain and test
-
-### Factory Pattern (Implicit)
-- **Implementation**: Explainer selection based on task type (binary vs multilabel)
-- **Purpose**: Simplifies explainer instantiation for end users
-- **Future**: Could be made explicit with factory class if more explainer types added
-
-## Dependencies
-
-### Core Dependencies
-- **numpy** (>=1.24.2, <3.0.0): Numerical computing
-- **pandas** (^2.2.3): Data manipulation and analysis
-- **shap** (^0.47.1): SHAP value computation
-- **matplotlib** (^3.10.1): Base plotting library
-- **seaborn** (^0.13.2): Statistical data visualization
-- **xgboost** (^3.0.4): Tree-based model support (TreeExplainer optimization)
-- **pyarrow** (^19.0.1): Efficient data serialization
-- **coverage** (^7.8.0): Test coverage measurement
-
-### Code Quality Dependencies (codequality group)
-- **black** (^25.1.0): Code formatter
-- **isort** (^6.0.1): Import sorter
-- **pylint** (^3.3.6): Linter
-- **mypy** (^1.16.1): Static type checker
-- **pandas-stubs** (^2.3.0.250703): Type stubs for pandas
-
-### Development Dependencies (dev group)
-- **ipykernel** (^6.29.5): Jupyter kernel for notebook development
-
-### Documentation Dependencies (docs group)
-- **sphinx** (^8.1.3): Documentation generator
-- **sphinx-rtd-theme** (^3.0.2): ReadTheDocs theme
-- **sphinx-autodoc-typehints** (^2.5.0): Type hints in documentation
-- **streamlit** (^1.48.0): Demo application framework
-
----
-
-# TESTING STRATEGY
-
-## Test Organization
-
-Tests are located in `tests/` directory with comprehensive coverage across all modules:
-
-### Test Files
-
-1. **`test_core.py`**
-   - Tests for `BaseMLExplainer` abstract base class
-   - Validates feature detection logic
-   - Tests initialization and validation
-
-2. **`test_binary_explainer.py`**
-   - Tests for `BinaryMLExplainer`
-   - Binary classification scenarios
-   - Feature importance calculations
-   - Explanation generation for binary targets
-
-3. **`test_multilabel_explainer.py`**
-   - Tests for `MultilabelMLExplainer`
-   - Multilabel classification scenarios
-   - Label-specific SHAP value computation
-   - Cross-label feature analysis
-
-4. **`test_shap_explainer.py`**
-   - Integration tests for SHAP explainers
-   - End-to-end explanation workflows
-   - Specific test: `test_get_index_valid_column`
-
-5. **`test_shap_wrapper.py`**
-   - Tests for `ShapWrapper` class
-   - SHAP value computation accuracy
-   - TreeExplainer integration
-
-6. **`test_utils.py`**
-   - Tests for utility functions
-   - Data processing functions
-   - Quantile calculations
-
-7. **`test_validation.py`**
-   - Tests for validation module
-   - Feature interpretation consistency checks
-   - `correctness_features()` method validation
-
-8. **`test_imports.py`**
-   - Package import tests
-   - Ensures all modules are importable
-   - Catches circular import issues
-
-9. **`test_suite.py`**
-   - Test suite aggregator
-   - Runs all tests in sequence
-
-## Test Coverage Areas
-
-### Functional Testing
-- Core explainer functionality
-- SHAP value computation
-- Feature importance ranking
-- Explanation generation (numerical and categorical)
-- Visualization generation
-
-### Edge Cases
-- **NaN handling**: Missing values in features
-- **Empty data**: Zero-length datasets
-- **Single-value features**: Constant features
-- **High-cardinality categoricals**: Many unique categories
-- **Type coercion**: Mixed-type features
-
-### Integration Testing
-- End-to-end explanation workflows
-- Model-explainer integration (XGBoost, etc.)
-- Visualization pipeline integration
-
-### Regression Testing
-- Ensures new changes don't break existing functionality
-- Critical for maintaining package stability
-
-## Running Tests
-
-```bash
-# Run all tests
-python -m unittest discover tests/
-
-# Run specific test file
-python -m unittest tests.test_binary_explainer
-
-# Run specific test with coverage
-poetry run coverage run -m unittest tests.test_shap_explainer
-poetry run coverage report
-```
-
----
-
-# BEST PRACTICES FOR CONTRIBUTORS
-
-## Code Style
-- Follow **PEP 8** style guidelines
-- Use **Black** for consistent formatting (line length: 88 chars)
-- Sort imports with **isort** (profile: black)
-- Add type hints for all function signatures
-- Write descriptive docstrings (Google or NumPy style)
-
-## Testing
-- Write tests for all new features
-- Aim for >80% code coverage
-- Include edge case tests
-- Use descriptive test method names
+Ce qu'il faut savoir avant de modifier le code :
+
+- **Explainers** (analyse globale) : SHAP calculée à l'init sur tout `x_train` ;
+  `explain()` trace, appelle `plt.show()` et renvoie `None` ; `demo_mode=True` envoie les
+  figures à streamlit. `correctness_features(q)` renvoie `{feature: [tuples]}`, avec un
+  niveau `{classe: ...}` de plus en multiclasse.
+- **Predictors** (une observation) : renvoient `prediction`, `contributions`,
+  `values_before_processing`, `values_after_processing`. **Pas** de `base_value`, de
+  `contributions_pct` ni de `contributions_cumsum` (retirés : `docs/predictors_architecture.md`,
+  réintroduction discutée en D7). Contributions dans l'espace brut du modèle : log-odds pour
+  XGBoost et LightGBM, probabilité pour scikit-learn. En multiclasse, un dict par label et
+  les `values_*` à la racine. `predict_with_text_explanation()` vaut `mode="llm"` par défaut.
+- `ShapWrapper` n'a **ni cache ni `calculate_single()`**.
+- **Types de features** : numérique si dtype `int64` ou `float64`, catégorielle si
+  `category`. `string_features` est calculé puis ignoré : le texte n'est jamais expliqué.
+  Correction via `pandas.api.types` en #45.
+- **Trois normalisations SHAP divergentes** (explainer binaire, predictor binaire, predictor
+  multiclasse) : c'est la source des bugs critiques. Elles convergent vers
+  `compute_shap`/`ShapResult` en #53 ; ne pas en écrire une quatrième.
+- **Binaire et multiclasse sont dupliqués** (~150 lignes) : un correctif s'applique des deux
+  côtés, en attendant la base commune de #60.
+- « Multilabel » signifie multiclasse : le vrai multilabel échoue (renommage en #62).
+- Il n'y a ni Strategy ni Factory pattern ; le Template Method se limite à deux méthodes
+  abstraites. Ne pas documenter de motif qui n'existe pas.
+
+## Règles de conception
+
+Tirées de l'audit (`docs/technique/02-audit-code.md`). Le code existant viole encore
+certaines d'entre elles : ne pas étendre ces violations, les corriger dans l'issue prévue.
+
+1. **Une lib n'appelle pas `plt.show()`** et ne pilote pas l'affichage : elle renvoie des
+   `Figure`, sans toucher à l'état global de matplotlib (`rcParams`, `plt.style`).
+   Pourquoi : sinon elle est inutilisable dans un script, un serveur ou un notebook
+   contrôlé. Correction de l'existant en 2.0.0 (#60).
+2. **Ne jamais muter les entrées de l'utilisateur** : `.copy()` avant toute transformation.
+   Pourquoi : `explain()` convertissait les colonnes `category` en `object` dans le
+   DataFrame de l'utilisateur, et son `model.predict` échouait ensuite (#48).
+3. **Déclarer toute dépendance importée, et n'importer que ce qui est déclaré.** Pourquoi :
+   streamlit importé sans être déclaré a rendu toutes les 1.0.x inimportables ;
+   scikit-learn était importé sans être déclaré, xgboost déclaré sans être importé.
+4. **Rien de lourd ni d'optionnel au niveau module.** streamlit, transformers et torch
+   s'importent dans la fonction qui en a besoin, avec un message d'erreur qui donne
+   l'extra (`pip install "mlexplainer[llm]"`). ruff (`PLC0415`) l'impose ; les exceptions
+   sont listées par fichier dans `pyproject.toml`. Le smoke test du wheel le vérifie.
+5. **Pas d'échec silencieux** : pas de `except Exception: pass` ; une feature ignorée ou une
+   catégorie inconnue lève un `warnings.warn`.
+6. **Détecter les dtypes avec `pandas.api.types`** (`is_numeric_dtype`,
+   `isinstance(dtype, pd.CategoricalDtype)`), jamais avec `== "object"` : sous pandas 3,
+   le texte a le dtype `str`.
+7. **Rien d'exécutable à distance par défaut** : pas de `trust_remote_code=True` codé en
+   dur (#56).
+8. **Semver strict** : toute rupture d'API passe par un `DeprecationWarning` en 1.x et
+   n'est appliquée qu'en 2.0.0.
 
 ## Documentation
-- Update README.md for user-facing changes
-- Update CLAUDE.md for architecture changes
-- Add docstrings to all public APIs
-- Include usage examples in docstrings
 
-## Version Control
-- Use semantic versioning (MAJOR.MINOR.PATCH)
-- Write clear, descriptive commit messages
-- Create feature branches for new work
-- Submit pull requests for review
+- `README.md` : présentation, installation, un exemple explainer et un exemple predictor
+  exécutables tels quels.
+- `docs/source/` : Sphinx avec autodoc. Tout module public a son `automodule`. Build local
+  ci-dessus ; Read the Docs construit à partir de `.readthedocs.yaml`.
+- Démo Streamlit : `uv sync --all-extras && uv run streamlit run docs/demo/Welcome.py`
+  (projet uv dédié dans `docs/demo/` à venir : #58).
+- Une modification d'architecture ou de commande met à jour ce fichier dans la même PR.
 
-## Release Process
-1. Update version in `pyproject.toml`
-2. Update CHANGELOG (if exists)
-3. Run full test suite: `python -m unittest discover tests/`
-4. Run code quality checks: `black . && isort . && pylint mlexplainer && mypy mlexplainer`
-5. Build package: `poetry build`
-6. Test on Test PyPI: `poetry publish -r testpypi`
-7. Publish to PyPI: `poetry publish`
-8. Tag release in git: `git tag v1.0.1 && git push --tags`
+## Release
 
----
-
-# TROUBLESHOOTING
-
-## Common Issues
-
-### Import Errors
-- **Issue**: `ModuleNotFoundError: No module named 'mlexplainer'`
-- **Solution**: Ensure you're in the Poetry virtual environment (`poetry shell`) and dependencies are installed (`poetry install`)
-
-### SHAP TreeExplainer Errors
-- **Issue**: SHAP failing with tree-based models
-- **Solution**: Ensure model is compatible with TreeExplainer (XGBoost, LightGBM, scikit-learn tree models)
-
-### Type Checking Failures
-- **Issue**: mypy errors about pandas types
-- **Solution**: Install pandas-stubs: `poetry install --with codequality`
-
-### Test Failures
-- **Issue**: Tests failing locally but passing in CI
-- **Solution**: Check Python version (should be ^3.11), verify dependency versions match `poetry.lock`
-
----
-
-# CONTACT AND SUPPORT
-
-- **Issues**: Report bugs or suggest features on [GitHub Issues](https://github.com/ZacharieBuisson1/mlexplainer/issues)
-- **Author**: Zacharie Buisson <zacharie.buisson@orange.fr>
-- **Documentation**: [ReadTheDocs](https://mlexplainer.readthedocs.io/en/latest/index.html)
-- **Demo**: [Streamlit Demo](https://mlexplainer.streamlit.app/)
+- La version n'existe qu'à un endroit, `pyproject.toml` : `uv version --bump minor`
+  (ou `patch`). `mlexplainer.__version__` la lit via `importlib.metadata`.
+- Une release est un **tag `X.Y.Z` sans `v`** (D11) poussé après le merge sur `main` :
+  `git tag 1.1.0 && git push origin 1.1.0`. `release.yml` rejoue toute la CI, vérifie que
+  le tag égale la version du pyproject, construit, publie sur PyPI par **Trusted
+  Publishing** (OIDC, environnement `pypi` protégé, aucun token) et crée la release GitHub
+  avec des notes générées. Valider d'abord la chaîne avec un tag `X.Y.Zrc1`.
+- Cette chaîne arrive avec #57. Tant qu'elle n'est pas mergée, l'ancien `publish.yaml`
+  publie **à chaque push sur `main`** : ne rien y merger sans version incrémentée.
+- Notes de la 1.1.0 : Python ≥ 3.12, et xgboost n'est plus installé avec le paquet.
