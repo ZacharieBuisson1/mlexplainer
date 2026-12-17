@@ -7,9 +7,8 @@ SHAP values.
 
 import numpy as np
 from matplotlib.axes import Axes
-from pandas import DataFrame, Series
+from pandas import DataFrame, Series, merge
 
-from mlexplainer.utils.data_processing import target_groupby_category
 from mlexplainer.visualization.style import PlotStyle
 
 MISSING_LABEL = "missing_value"
@@ -103,9 +102,9 @@ def center_ylim(ax: Axes, center: float) -> None:
 
 def draw_target_numerical(
     ax: Axes,
+    *,
     x: Series,
     y: Series,
-    *,
     groups: Series,
     style: PlotStyle,
 ) -> None:
@@ -120,7 +119,7 @@ def draw_target_numerical(
         x (Series): Values of the feature.
         y (Series): Target, matched with ``x`` by position.
         groups (Series): Group of each observation (see
-            :func:`~mlexplainer.utils.quantiles.assign_groups`): the upper bound
+            :func:`~mlexplainer.validation.assign_groups`): the upper bound
             of its interval, or the value itself. NaN for a missing value.
         style (PlotStyle): Look of the figure.
     """
@@ -151,19 +150,72 @@ def draw_target_numerical(
 
 
 def draw_target_categorical(
-    ax: Axes, labels: Series, y: Series, *, style: PlotStyle
+    ax: Axes, *, labels: Series, y: Series, style: PlotStyle
 ) -> None:
     """Draw the mean target of each category of a categorical feature.
 
     Args:
         ax (Axes): Axes to draw on.
         labels (Series): Category of each observation, as strings (see
-            :func:`category_labels`).
+            ``category_labels()``).
         y (Series): Target, matched with ``labels`` by position.
         style (PlotStyle): Look of the figure.
     """
     color = style.target_color
-    stats = target_groupby_category(labels.to_frame("group"), "group", y)
+    stats = target_groupby_category(
+        labels.to_frame("group"), feature="group", target_serie=y
+    )
     ax.plot(stats["group"], stats["mean_target"], "o", color=color)
     ax.hlines(y.mean(), -0.5, len(stats) - 0.5, linestyle="--", color=color)
     format_target_axis(ax, style)
+
+
+def target_groupby_category(
+    dataframe: DataFrame,
+    *,
+    feature: str,
+    target_serie: Series,
+) -> DataFrame:
+    """Group by a categorical feature and calculate mean and volume of the target.
+
+    The target is matched with the rows of ``dataframe`` by position, whatever its
+    name (none, or the name of a feature) and its index.
+
+    Args:
+        dataframe (DataFrame): Input DataFrame containing the feature and target.
+        feature (str): The feature name to group by.
+        target_serie (Series): The target series to calculate statistics for.
+
+    Returns:
+        DataFrame: DataFrame with mean and volume of the target for each group.
+    """
+    # fixed column names: the target may be unnamed or named like a feature (#49)
+    df_feat_target = DataFrame(
+        {
+            "group": dataframe[feature].reset_index(drop=True),
+            "target": target_serie.to_numpy(),
+        }
+    )
+    grouped = df_feat_target.groupby("group", dropna=False, observed=False)["target"]
+
+    df_feat_target_group_mean = (
+        grouped.mean()
+        .sort_index()
+        .reset_index()
+        .rename(columns={"target": "mean_target"})
+    )
+    df_feat_target_group_volume = (
+        grouped.count()
+        .sort_index()
+        .reset_index()
+        .rename(columns={"target": "volume_target"})
+    )
+
+    results = merge(
+        df_feat_target_group_mean,
+        df_feat_target_group_volume,
+        how="left",
+        on="group",
+    )
+
+    return results

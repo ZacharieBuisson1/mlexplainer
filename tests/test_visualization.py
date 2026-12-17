@@ -68,7 +68,9 @@ def test_numerical_binned_draws_a_step_curve():
     # upper bound of each quarter, inf for the last one (as assign_groups)
     groups = pd.Series(np.select([x < 25, x < 50, x < 75], [24.0, 49.0, 74.0], np.inf))
 
-    figure = plot_numerical_feature(x, shap, y=y, groups=groups, xlabel="age, q=4")
+    figure = plot_numerical_feature(
+        x, shap_values=shap, y=y, groups=groups, xlabel="age, q=4"
+    )
 
     assert isinstance(figure, Figure)
     target_ax, shap_ax = twin_axes(figure)
@@ -97,7 +99,7 @@ def test_numerical_value_by_value_draws_the_rate_of_each_value():
     y = pd.Series((rng.random(200) < x.to_numpy() / 4).astype(int))
     shap = rng.normal(size=200)
 
-    figure = plot_numerical_feature(x, shap, y=y)
+    figure = plot_numerical_feature(x, shap_values=shap, y=y)
 
     target_ax, _ = twin_axes(figure)
     expected_x = np.unique(x)
@@ -113,7 +115,7 @@ def test_numerical_missing_values_drawn_left_of_a_separator():
     x = x.astype("Float64")  # nullable dtype: pd.NA
     x[[0, 1, 2, 60]] = pd.NA
 
-    figure = plot_numerical_feature(x, shap, y=y)
+    figure = plot_numerical_feature(x, shap_values=shap, y=y)
 
     target_ax, shap_ax = twin_axes(figure)
     xmin, delta = 3.0, (99 - 3) / 10
@@ -134,7 +136,7 @@ def test_shap_colors_follow_the_sign():
     x, y, shap = numerical_data()
     style = PlotStyle(positive_color="red", negative_color="blue", annotate=False)
 
-    figure = plot_numerical_feature(x, shap, y=y, style=style)
+    figure = plot_numerical_feature(x, shap_values=shap, y=y, style=style)
 
     _, shap_ax = twin_axes(figure)
     (collection,) = [c for c in shap_ax.collections if isinstance(c, PathCollection)]
@@ -153,7 +155,7 @@ def test_shap_colors_follow_the_sign():
 
 def test_annotations_by_default():
     x, y, shap = numerical_data()
-    _, shap_ax = twin_axes(plot_numerical_feature(x, shap, y=y))
+    _, shap_ax = twin_axes(plot_numerical_feature(x, shap_values=shap, y=y))
     assert [t.get_text() for t in shap_ax.texts] == [
         "Positive Impact",
         "Negative Impact",
@@ -166,7 +168,7 @@ def test_60_zero_shap_values_do_not_warn():
     x, y, _ = numerical_data()
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        figure = plot_numerical_feature(x, np.zeros(100), y=y)
+        figure = plot_numerical_feature(x, shap_values=np.zeros(100), y=y)
         figure.canvas.draw()
     _, shap_ax = twin_axes(figure)
     low, high = shap_ax.get_ylim()
@@ -178,7 +180,7 @@ def test_constant_feature_does_not_warn():
     y = pd.Series(np.arange(50) % 2)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        figure = plot_numerical_feature(x, np.zeros(50), y=y)
+        figure = plot_numerical_feature(x, shap_values=np.zeros(50), y=y)
         figure.canvas.draw()
 
 
@@ -194,7 +196,7 @@ def test_categorical_rates_and_missing_category():
     shap = np.array([0.3, -0.2, 0.1, 0.4, -0.1, 0.2])
     snapshot = x.copy()
 
-    figure = plot_categorical_feature(x, shap, y=y)
+    figure = plot_categorical_feature(x, shap_values=shap, y=y)
 
     pd.testing.assert_series_equal(x, snapshot)  # the input is not modified
     target_ax, shap_ax = twin_axes(figure)
@@ -217,7 +219,7 @@ def test_categorical_rates_and_missing_category():
 def test_categorical_text_and_boolean():
     y = pd.Series([1, 0, 1, 0])
     for x in (pd.Series(["u", "v", "u", None]), pd.Series([True, False, True, True])):
-        figure = plot_categorical_feature(x, np.zeros(4), y=y, xlabel="f")
+        figure = plot_categorical_feature(x, shap_values=np.zeros(4), y=y, xlabel="f")
         target_ax, _ = twin_axes(figure)
         assert target_ax.get_xlabel() == "f"
 
@@ -231,14 +233,16 @@ def test_draws_on_the_given_axes_and_returns_its_root_figure():
     subfigure = root.add_subfigure(root.add_gridspec(1, 2)[0, 1])
     ax = subfigure.add_subplot()
 
-    assert plot_numerical_feature(x, shap, y=y, ax=ax) is root
-    assert plot_categorical_feature(x.astype(str), shap, y=y, ax=ax) is root
+    assert plot_numerical_feature(x, shap_values=shap, y=y, ax=ax) is root
+    assert plot_categorical_feature(x.astype(str), shap_values=shap, y=y, ax=ax) is root
     assert plot_global_importance(pd.Series({"a": 100.0}), ax=ax) is root
 
 
 def test_new_figure_takes_the_size_of_the_style():
     x, y, shap = numerical_data()
-    figure = plot_numerical_feature(x, shap, y=y, style=PlotStyle(figsize=(4, 3)))
+    figure = plot_numerical_feature(
+        x, shap_values=shap, y=y, style=PlotStyle(figsize=(4, 3))
+    )
     assert tuple(figure.get_size_inches()) == (4, 3)
 
 
@@ -255,7 +259,7 @@ def test_new_figure_takes_the_size_of_the_style():
 )
 def test_target_axis_format(style, expected):
     x, y, shap = numerical_data()
-    figure = plot_numerical_feature(x, shap, y=y, style=style)
+    figure = plot_numerical_feature(x, shap_values=shap, y=y, style=style)
     target_ax, _ = twin_axes(figure)
     assert target_ax.yaxis.get_major_formatter()(0.5, 0) == expected
     assert target_ax.get_ylabel() == style.target_label
@@ -282,13 +286,13 @@ def test_plot_style_is_frozen_and_validated():
 def test_invalid_shapes_raise():
     x, y, shap = numerical_data()
     with pytest.raises(ValueError, match=r"shape \(n,\)"):
-        plot_numerical_feature(x, shap[:, None], y=y)
+        plot_numerical_feature(x, shap_values=shap[:, None], y=y)
     with pytest.raises(ValueError, match="same length"):
-        plot_numerical_feature(x, shap[:10], y=y)
+        plot_numerical_feature(x, shap_values=shap[:10], y=y)
     with pytest.raises(ValueError, match="same length"):
-        plot_categorical_feature(x, shap, y=y.iloc[:10])
+        plot_categorical_feature(x, shap_values=shap, y=y.iloc[:10])
     with pytest.raises(ValueError, match="one entry per observation"):
-        plot_numerical_feature(x, shap, y=y, groups=x.iloc[:10])
+        plot_numerical_feature(x, shap_values=shap, y=y, groups=x.iloc[:10])
 
 
 # --- global importance ----------------------------------------------------------

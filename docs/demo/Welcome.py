@@ -38,7 +38,7 @@ def main():
     The library is built around core abstractions:
     
     - `BaseMLExplainer`: Abstract base class for all explainers
-    - `ShapWrapper`: Wrapper for SHAP value calculations
+    - `compute_shap`: SHAP values of a model, in a fixed layout (`ShapResult`)
     - `BinaryMLExplainer`: Specialized explainer for binary classification
     - `MulticlassMLExplainer`: Specialized explainer for multiclass classification
     
@@ -55,8 +55,8 @@ def main():
        - Explore numerical and categorical feature relationships
        - Validate interpretation consistency
 
-    2. **Multilabel Classification Demo**:
-       - Work with multilabel classification datasets
+    2. **Multiclass Classification Demo**:
+       - Work with multiclass classification datasets
        - Generate SHAP explanations for multiple classes
        - Visualize class-specific feature importance
        - Analyze feature behavior across different labels
@@ -70,7 +70,7 @@ def main():
        - Choose between Template mode (fast) or LLM mode (intelligent)
        - Understand which features drove a specific prediction
 
-    4. **Multilabel Text Explanation Demo**:
+    4. **Multiclass Text Explanation Demo**:
        - Predict probabilities across multiple classes for one observation
        - Get per-label SHAP contributions and text explanations
        - Compare feature importance across different labels
@@ -82,11 +82,11 @@ def main():
 
     **Classic Explainers (Global Analysis):**
     - **Binary Classification**: Interactive demo with sample binary classification data
-    - **Multilabel Classification**: Interactive demo with sample multilabel data
+    - **Multiclass Classification**: Interactive demo with sample multiclass data
 
     **Text Explanations (Inference):** ✨ NEW
     - **Binary Text Explanation**: Make predictions with natural language explanations
-    - **Multilabel Text Explanation**: Multi-class predictions with per-label explanations
+    - **Multiclass Text Explanation**: Multi-class predictions with per-label explanations
 
     Each demo page allows you to:
     - Load and explore sample datasets
@@ -101,8 +101,8 @@ def main():
         """
     💡 **Tips**:
     - **New users**: Start with Binary Classification to understand SHAP basics
-    - **Production use cases**: Check out Binary/Multilabel Text Explanation demos for inference
-    - **Advanced users**: Explore Multilabel Classification for complex scenarios
+    - **Production use cases**: Check out Binary/Multiclass Text Explanation demos for inference
+    - **Advanced users**: Explore Multiclass Classification for complex scenarios
     """
     )
 

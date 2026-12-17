@@ -2,6 +2,8 @@
 
 from typing import Any, Literal, Protocol
 
+__all__ = ["ClassifierModel", "OutputSpace"]
+
 OutputSpace = Literal["log_odds", "probability", "identity", "log"]
 """Unit of SHAP values: ``base_value + sum(contributions)`` is the model output in it.
 

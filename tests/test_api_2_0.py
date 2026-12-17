@@ -1,9 +1,8 @@
-"""Early adoption of the 2.0 API and deprecation warnings of the 1.x API (#89).
+"""The 2.0 API: what 2.0.0 removed, keyword-only arguments, the new outputs.
 
-Each deprecated path is checked twice: it still works and warns with the right
-category, and the warning points at the caller (``record.filename`` is this
-file), otherwise a ``DeprecationWarning`` is hidden by Python's default filters.
-Each opt-in runs without any warning under ``warnings.simplefilter("error")``.
+The paths deprecated in 1.2 (#89) are gone: each removal is checked here, with
+the error a 1.x call now gets. The 2.0 calls run without any warning under
+``warnings.simplefilter("error")``.
 """
 
 import importlib
@@ -26,7 +25,6 @@ from mlexplainer import (
     BinaryMLPredictor,
     MulticlassMLExplainer,
     MulticlassMLPredictor,
-    ShapResult,
 )
 
 
@@ -56,81 +54,138 @@ def assert_points_at_this_file(record: pytest.WarningsRecorder) -> None:
     assert {w.filename for w in record} == {__file__}
 
 
-# --- Multilabel* -> Multiclass* (#62) ----------------------------------------
-
-
-def test_depr_from_mlexplainer_import_multilabel_explainer():
-    with pytest.warns(DeprecationWarning, match="MulticlassMLExplainer") as record:
-        from mlexplainer import MultilabelMLExplainer
-    assert_points_at_this_file(record)
-    assert issubclass(MultilabelMLExplainer, MulticlassMLExplainer)
+# --- Removed in 2.0.0: aliases, modules and helpers (#62) -----------------------
 
 
 @pytest.mark.parametrize(
-    ("module", "name", "replacement"),
+    ("module", "name"),
     [
-        ("mlexplainer", "MultilabelMLExplainer", MulticlassMLExplainer),
-        ("mlexplainer", "MultilabelMLPredictor", MulticlassMLPredictor),
-        ("mlexplainer.explainers.shap", "MultilabelMLExplainer", MulticlassMLExplainer),
-        ("mlexplainer.predictors", "MultilabelMLPredictor", MulticlassMLPredictor),
+        ("mlexplainer", "MultilabelMLExplainer"),
+        ("mlexplainer", "MultilabelMLPredictor"),
+        ("mlexplainer", "ShapWrapper"),
+        ("mlexplainer.explainers", "MultilabelMLExplainer"),
+        ("mlexplainer.predictors", "MultilabelMLPredictor"),
+        ("mlexplainer.core", "BaseTextExplainer"),
+        ("mlexplainer.core", "BaseMLExplainer"),
+        ("mlexplainer.core", "BaseMLPredictor"),
     ],
 )
-def test_depr_multilabel_alias_access_warns(module, name, replacement):
+def test_62_removed_names(module, name):
     package = importlib.import_module(module)
-    with pytest.warns(DeprecationWarning, match=f"{name} is deprecated") as record:
-        alias = getattr(package, name)
-    assert_points_at_this_file(record)
-    assert issubclass(alias, replacement)
-    assert name in package.__all__
+    assert name not in package.__all__
+    with pytest.raises(AttributeError, match=name):
+        getattr(package, name)
 
 
-def test_depr_unknown_attribute_still_raises():
-    package = importlib.import_module("mlexplainer")
-    missing = "Nope"
-    with pytest.raises(AttributeError, match="no attribute 'Nope'"):
-        getattr(package, missing)
+@pytest.mark.parametrize(
+    "module",
+    [
+        "mlexplainer.explainers.shap",
+        "mlexplainer.explainers.shap.multilabel",
+        "mlexplainer.explainers.shap.wrapper",
+        "mlexplainer.predictors.multilabel_predictor",
+        "mlexplainer.predictors.binary_predictor",
+        "mlexplainer.core.base_explainer",
+        "mlexplainer.core.base_predictor",
+        "mlexplainer.core.base_text_explainer",
+        "mlexplainer.utils",
+        "mlexplainer.validation.feature_interpretation",
+        "mlexplainer.interpretation.text_explainer_llm",
+    ],
+)
+def test_62_removed_modules(module):
+    """No compatibility module: the old paths fail at import (migration.rst)."""
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module(module)
 
 
-def test_depr_multilabel_explainer_warns_and_matches_multiclass():
-    from mlexplainer.explainers.shap.multilabel import MultilabelMLExplainer
+def test_62_string_features_removed():
+    x, y, _ = make_data()
+    model = RandomForestClassifier(n_estimators=5, random_state=0)
+    model.fit(x[["a", "b"]], y)
+    explainer = BinaryMLExplainer(model, x_train=x[["a", "b"]], y_train=y)
+    predictor = BinaryMLPredictor(model, x_train=x[["a", "b"]])
+    assert not hasattr(explainer, "string_features")
+    assert not hasattr(predictor, "string_features")
 
-    x, _, y = make_data()
-    model = xgb().fit(x, y)
-    kwargs: dict[str, Any] = {
-        "x_train": x,
-        "y_train": y,
-        "features": list(x.columns),
-        "model": model,
+
+def test_62_no_deprecation_warning_left():
+    """2.0.0 removed every deprecated path: the package emits none."""
+    x, y, _ = make_data()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
+        for module in ["mlexplainer", "mlexplainer.core", "mlexplainer.validation"]:
+            importlib.reload(importlib.import_module(module))
+        model = xgb().fit(x, y)
+        explainer = BinaryMLExplainer(model, x_train=x, y_train=y)
+        explainer.explain(["a", "c"])
+        explainer.correctness_features()
+        BinaryMLPredictor(model, x_train=x).predict_with_text_explanation(x.iloc[[0]])
+
+
+# --- Multi-output (true multilabel) models are rejected (#62) --------------------
+
+
+MULTI_OUTPUT = r"Multi-output \(multilabel\) models are not supported"
+
+
+def multi_output_models() -> dict[str, tuple[Any, pd.DataFrame]]:
+    """Seeded multilabel models: two binary targets per observation."""
+    from sklearn.multioutput import MultiOutputClassifier
+
+    x, y_binary, y_multi = make_data()
+    x = x[["a", "b"]]
+    targets = pd.DataFrame({"y1": y_binary, "y2": (y_multi == 2).astype(int)})
+    forest = RandomForestClassifier(n_estimators=5, random_state=0)
+    return {
+        "MultiOutputClassifier": (MultiOutputClassifier(forest).fit(x, targets), x),
+        "forest fitted on 2 targets": (
+            RandomForestClassifier(n_estimators=5, random_state=0).fit(x, targets),
+            x,
+        ),
     }
 
-    with pytest.warns(DeprecationWarning, match="MulticlassMLExplainer") as record:
-        legacy = MultilabelMLExplainer(**kwargs)
-    assert_points_at_this_file(record)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        explainer = MulticlassMLExplainer(**kwargs)
 
-    np.testing.assert_array_equal(legacy.shap_values_train, explainer.shap_values_train)
-    np.testing.assert_array_equal(legacy.modalities, explainer.modalities)
-    pd.testing.assert_frame_equal(
-        legacy.correctness_features(q=5), explainer.correctness_features(q=5)
-    )
-    pd.testing.assert_frame_equal(
-        legacy.correctness_features(), explainer.correctness_features()
-    )
+@pytest.mark.parametrize(
+    "case", ["MultiOutputClassifier", "forest fitted on 2 targets"]
+)
+@pytest.mark.parametrize(
+    "cls",
+    [
+        BinaryMLExplainer,
+        MulticlassMLExplainer,
+        BinaryMLPredictor,
+        MulticlassMLPredictor,
+    ],
+)
+def test_62_multi_output_model_raises(cls, case):
+    """A ValueError that says so, instead of an IndexError or a shap error."""
+    _, y, _ = make_data()
+    model, x = multi_output_models()[case]
+    kwargs: dict[str, Any] = {"x_train": x}
+    if cls in (BinaryMLExplainer, MulticlassMLExplainer):
+        kwargs["y_train"] = y
+    with pytest.raises(ValueError, match=MULTI_OUTPUT):
+        cls(model, **kwargs)
 
 
-def test_depr_multilabel_predictor_warns():
-    from mlexplainer.predictors.multilabel_predictor import MultilabelMLPredictor
+class _ListProba(RandomForestClassifier):
+    """A forest whose predict_proba returns one array per output, as multilabel."""
 
-    x, _, y = make_data()
-    model = RandomForestClassifier(n_estimators=10, random_state=0)
-    model.fit(x[["a", "b"]], y)
+    def predict_proba(self, X):
+        probabilities = super().predict_proba(X)
+        return [probabilities, probabilities]
 
-    with pytest.warns(DeprecationWarning, match="MulticlassMLPredictor") as record:
-        predictor = MultilabelMLPredictor(model, x_train=x[["a", "b"]])
-    assert_points_at_this_file(record)
-    assert isinstance(predictor, MulticlassMLPredictor)
+
+@pytest.mark.parametrize("cls", [BinaryMLPredictor, MulticlassMLPredictor])
+def test_62_predict_proba_returning_a_list_raises(cls):
+    """Undetectable from the attributes: caught when the predictor predicts."""
+    x, y, _ = make_data()
+    model = _ListProba(n_estimators=5, random_state=0).fit(x[["a", "b"]], y)
+    predictor = cls(model, x_train=x[["a", "b"]])
+    with pytest.raises(ValueError, match=MULTI_OUTPUT):
+        predictor.predict_with_contributions(x[["a", "b"]].iloc[[0]])
 
 
 # --- Positional arguments (#62) ----------------------------------------------
@@ -183,17 +238,6 @@ def test_62_predictor_positional_args_raise(predictor_class, extra_args):
         predictor_class(model=model, x_train=x[["a", "b"]])
 
 
-def test_62_multilabel_alias_positional_raises():
-    from mlexplainer.predictors.multilabel_predictor import MultilabelMLPredictor
-
-    x, _, y = make_data()
-    model = RandomForestClassifier(n_estimators=10, random_state=0)
-    model.fit(x[["a", "b"]], y)
-    with pytest.raises(TypeError, match="positional argument"):
-        # ty: ignore[missing-argument, too-many-positional-arguments] - on purpose
-        MultilabelMLPredictor(model, x[["a", "b"]])
-
-
 @pytest.mark.parametrize(
     "cls",
     [
@@ -203,7 +247,7 @@ def test_62_multilabel_alias_positional_raises():
         MulticlassMLPredictor,
     ],
 )
-def test_depr_positional_decorator_keeps_signature(cls):
+def test_62_signature_is_the_real_one(cls):
     """Sphinx and IDEs still see the real parameters, not (*args, **kwargs)."""
     parameters = list(inspect.signature(cls.__init__).parameters)
     assert parameters[0] == "self"
@@ -359,25 +403,6 @@ def test_depr_multiclass_predictor_2_0_output(name):
             assert entry["prediction"] == pytest.approx(probabilities[k])
 
 
-def test_61_multilabel_alias_returns_the_2_0_output():
-    """The 1.x layout (labels at the root) is gone, the alias stays until #62."""
-    from mlexplainer.predictors.multilabel_predictor import MultilabelMLPredictor
-
-    x, y = numeric_data(n_classes=3)
-    model = fit_model("xgboost", x, y)
-    with pytest.warns(DeprecationWarning, match="MulticlassMLPredictor"):
-        legacy = MultilabelMLPredictor(model, x_train=x)
-    new = MulticlassMLPredictor(model, x_train=x)
-
-    old_result = legacy.predict_with_contributions(x.iloc[[0]])
-    assert old_result == new.predict_with_contributions(x.iloc[[0]])
-    assert list(old_result) == [
-        "labels",
-        "values_before_processing",
-        "values_after_processing",
-    ]
-
-
 def test_depr_multiclass_text_explanation_2_0_output():
     x, y = numeric_data(n_classes=3)
     model = fit_model("random_forest", x, y)
@@ -393,67 +418,3 @@ def test_depr_multiclass_text_explanation_2_0_output():
         assert entry["contributions"] == base["labels"][label]["contributions"]
         assert entry["explanation_text"]
         assert len(entry["top_features"]) == 2
-
-
-# --- string_features and utils.get_index (#58) --------------------------------
-
-
-class _Explainer(BinaryMLExplainer):
-    """Explainer whose SHAP values are zeros: only the feature types matter here."""
-
-    def _compute_shap(self, data: pd.DataFrame) -> ShapResult:
-        return ShapResult(
-            shap_values=np.zeros((len(data), data.shape[1], 1)),
-            base_values=np.zeros(1),
-            feature_names=list(data.columns),
-            output_names=[1],
-        )
-
-
-def text_data() -> pd.DataFrame:
-    x, _, _ = make_data()
-    return x.assign(t=np.where(x["a"] > 0, "pos", "neg"), flag=x["a"] > 1)
-
-
-def test_depr_string_features_explainer():
-    x = text_data()
-    explainer = _Explainer(
-        RandomForestClassifier(),
-        x_train=x,
-        y_train=pd.Series(np.arange(len(x)) % 2),
-        features=["a", "t"],
-    )
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        # the replacement: text, boolean and category features
-        assert explainer.categorical_features == ["c", "t", "flag"]
-
-    with pytest.warns(DeprecationWarning, match="use categorical_features") as record:
-        assert explainer.string_features == ["t"]
-    assert_points_at_this_file(record)
-    with pytest.warns(DeprecationWarning, match="string_features"):
-        explainer.string_features = ["t", "flag"]
-    with pytest.warns(DeprecationWarning, match="string_features"):
-        assert explainer.string_features == ["t", "flag"]
-
-
-def test_depr_string_features_predictor():
-    x = text_data()
-    model = RandomForestClassifier(n_estimators=5, random_state=0)
-    model.fit(x[["a", "b"]], np.arange(len(x)) % 2)
-    predictor = BinaryMLPredictor(model, x_train=x[["a", "b"]])
-    with pytest.warns(DeprecationWarning, match="use categorical_features") as record:
-        assert predictor.string_features == []
-    assert_points_at_this_file(record)
-
-
-def test_depr_get_index():
-    from mlexplainer.utils import get_index, get_index_of_features
-
-    x = text_data()
-    with pytest.warns(DeprecationWarning, match="get_index_of_features") as record:
-        legacy = get_index("t", x)
-    assert_points_at_this_file(record)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        assert get_index_of_features(x, "t") == legacy == list(x.columns).index("t")

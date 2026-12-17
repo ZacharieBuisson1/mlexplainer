@@ -17,7 +17,7 @@ from mlexplainer.predictors import MulticlassMLPredictor
 ROOT_KEYS = ["labels", "values_before_processing", "values_after_processing"]
 
 
-class TestMultilabelPredictorXGBoost(unittest.TestCase):
+class TestMulticlassPredictorXGBoost(unittest.TestCase):
     """Test suite for MulticlassMLPredictor with XGBoost (multiclass)."""
 
     def setUp(self):
@@ -104,7 +104,7 @@ class TestMultilabelPredictorXGBoost(unittest.TestCase):
         self.assertIn("label_2", result["labels"])
 
 
-class TestMultilabelPredictorLightGBM(unittest.TestCase):
+class TestMulticlassPredictorLightGBM(unittest.TestCase):
     """Test suite for MulticlassMLPredictor with LightGBM (multiclass)."""
 
     def setUp(self):
@@ -162,7 +162,7 @@ class TestMultilabelPredictorLightGBM(unittest.TestCase):
             self.assertIn("contributions", result["labels"][label_name])
 
 
-class TestMultilabelPredictorCatBoost(unittest.TestCase):
+class TestMulticlassPredictorCatBoost(unittest.TestCase):
     """Test suite for MulticlassMLPredictor with CatBoost (multiclass)."""
 
     def setUp(self):
@@ -223,7 +223,7 @@ class TestMultilabelPredictorCatBoost(unittest.TestCase):
             self.assertIn("contributions", result["labels"][label_name])
 
 
-class TestMultilabelPredictorRandomForest(unittest.TestCase):
+class TestMulticlassPredictorRandomForest(unittest.TestCase):
     """Test suite for MulticlassMLPredictor with Random Forest (multiclass)."""
 
     def setUp(self):
@@ -275,7 +275,7 @@ class TestMultilabelPredictorRandomForest(unittest.TestCase):
             self.assertIn("contributions", result["labels"][label_name])
 
 
-class TestMultilabelPredictorInputValidation(unittest.TestCase):
+class TestMulticlassPredictorInputValidation(unittest.TestCase):
     """Test input validation for MulticlassMLPredictor."""
 
     def setUp(self):
@@ -341,7 +341,7 @@ class TestMultilabelPredictorInputValidation(unittest.TestCase):
         self.assertIn("does not match", str(context.exception))
 
 
-class TestMultilabelPredictorTextExplanation(unittest.TestCase):
+class TestMulticlassPredictorTextExplanation(unittest.TestCase):
     """Test suite for predict_with_text_explanation method."""
 
     def setUp(self):

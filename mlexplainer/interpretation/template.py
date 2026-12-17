@@ -4,6 +4,8 @@ from typing import Any, ClassVar
 
 from mlexplainer.interpretation.base import BaseTextExplainer
 
+__all__ = ["TextExplainerTemplate"]
+
 
 class TextExplainerTemplate(BaseTextExplainer):
     """Template-based text explanation generator.
@@ -52,8 +54,11 @@ class TextExplainerTemplate(BaseTextExplainer):
     }
 
     def __init__(
-        self, language: str = "fr", feature_name_mapping: dict[str, str] | None = None
-    ):
+        self,
+        language: str = "fr",
+        *,
+        feature_name_mapping: dict[str, str] | None = None,
+    ) -> None:
         """Initialize the template-based text explainer.
 
         Args:
@@ -71,11 +76,12 @@ class TextExplainerTemplate(BaseTextExplainer):
     def generate_explanation(
         self,
         prediction: float,
+        *,
         contributions: dict[str, float],
         values: dict[str, Any],
         top_n: int = 3,
         target_name: str | None = None,
-        **kwargs: Any,
+        output_space: str | None = None,
     ) -> str:
         """Generate a natural language explanation using templates.
 
@@ -86,13 +92,9 @@ class TextExplainerTemplate(BaseTextExplainer):
             values (Dict[str, Any]): Feature values (after preprocessing).
             top_n (int): Number of top contributing features to include. Default: 3.
             target_name (Optional[str]): Human-readable name for the target variable.
-            **kwargs (Any): Additional parameters:
-
-                - output_space (str): 'log_odds', 'probability' or None (default).
-                  Unit shown next to each contribution; None shows the raw
-                  signed value without a unit.
-
-                Other keys are ignored.
+            output_space (str | None): 'log_odds', 'probability' or None
+                (default). Unit shown next to each contribution; None shows the
+                raw signed value without a unit.
 
         Returns:
             str: Natural language explanation of the prediction.
@@ -106,10 +108,10 @@ class TextExplainerTemplate(BaseTextExplainer):
                 "positive class" if self.language == "en" else "classe positive"
             )
 
-        output_space = self._validate_output_space(kwargs.get("output_space"))
+        output_space = self._validate_output_space(output_space)
 
         # Extract top features
-        top_features = self.top_features(contributions, values, top_n)
+        top_features = self.top_features(contributions, values=values, top_n=top_n)
 
         # Format features list
         features_list = self._format_features_list(top_features, output_space)

@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from mlexplainer.utils.quantiles import assign_groups, group_bounds
+from mlexplainer.validation.grouping import assign_groups, group_bounds
 
 
 def _train_test(nan_share: float = 0.0):
@@ -26,8 +26,8 @@ def test_bounds_of_the_reference_give_its_groups(nan_share, q):
     """assign_groups(x, bins=group_bounds(x, q)) == assign_groups(x, q)."""
     train, _ = _train_test(nan_share)
 
-    expected, used_q = assign_groups(train, q)
-    bounds = group_bounds(train, q)
+    expected, used_q = assign_groups(train, q=q)
+    bounds = group_bounds(train, q=q)
     groups, n_groups = assign_groups(train, bins=bounds)
 
     pd.testing.assert_series_equal(groups, expected)
@@ -39,14 +39,14 @@ def test_bounds_by_hand():
     """q=4 on 0..99: np.quantile gives 24.75, 49.5 and 74.25, then inf."""
     x = pd.Series(np.arange(100.0))
 
-    np.testing.assert_array_equal(group_bounds(x, 4), [24.75, 49.5, 74.25, np.inf])
+    np.testing.assert_array_equal(group_bounds(x, q=4), [24.75, 49.5, 74.25, np.inf])
 
 
 @pytest.mark.parametrize("nan_share", [0.0, 0.2])
 def test_train_bounds_applied_to_test(nan_share):
     """Each test value goes to the first train bound >= it; NaN stays NaN."""
     train, test = _train_test(nan_share)
-    bounds = group_bounds(train, 5)
+    bounds = group_bounds(train, q=5)
     np.testing.assert_allclose(
         bounds[:-1], np.quantile(train.dropna(), [0.2, 0.4, 0.6, 0.8])
     )

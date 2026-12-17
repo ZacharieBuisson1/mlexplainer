@@ -66,7 +66,7 @@ def _random_result(n: int = 300, seed: int = 42) -> ShapResult:
 
 def test_shap_drift_identique_donne_zero():
     r = _random_result()
-    drift = shap_drift(r, r)
+    drift = shap_drift(r, current=r)
     for column in ["delta_mean_abs", "delta_share", "delta_rank", "wasserstein", "psi"]:
         assert (drift[column] == 0).all(), column
 
@@ -78,7 +78,9 @@ def test_shap_drift_translation():
     ref = rng.integers(-8, 8, size=(8, 3)) / 4
     cur = ref.copy()
     cur[:, 0] += 0.5
-    drift = shap_drift(_result(ref, ["a", "b", "c"]), _result(cur, ["a", "b", "c"]))
+    drift = shap_drift(
+        _result(ref, ["a", "b", "c"]), current=_result(cur, ["a", "b", "c"])
+    )
     w = drift["wasserstein"].xs(1, level="output")
     assert w["a"] == 0.5
     assert w["b"] == 0.0
@@ -90,7 +92,7 @@ def test_shap_drift_translation_donnees_continues():
     r = _random_result()
     shifted = r.shap_values.copy()
     shifted[:, 1, :] += 0.5
-    drift = shap_drift(r, _result(shifted, r.feature_names, r.output_names))
+    drift = shap_drift(r, current=_result(shifted, r.feature_names, r.output_names))
     w = drift["wasserstein"].xs(1, level="output")
     assert w["b"] == pytest.approx(0.5, abs=1e-12)
     assert (w.drop("b") == 0).all()
@@ -125,7 +127,7 @@ def test_psi_exemple_a_la_main():
     expected = 0.3 * math.log(0.8 / 0.5) + 0.3 * math.log(0.5 / 0.2)
     assert expected == pytest.approx(0.4159, abs=1e-4)
     drift = shap_drift(
-        _result(ref[:, None], ["a"]), _result(cur[:, None], ["a"]), n_bins=2
+        _result(ref[:, None], ["a"]), current=_result(cur[:, None], ["a"]), n_bins=2
     )
     assert drift.loc[(1, "a"), "psi"] == pytest.approx(expected, abs=1e-12)
 
@@ -160,7 +162,7 @@ def test_importance_egale_numpy_direct():
     ref = rng.normal(size=(200, 4)) * np.array([1.0, 0.6, 0.3, 0.1])
     cur = rng.normal(size=(120, 4)) * np.array([0.2, 0.7, 0.4, 0.1])
     features = ["a", "b", "c", "d"]
-    drift = shap_drift(_result(ref, features), _result(cur, features)).xs(
+    drift = shap_drift(_result(ref, features), current=_result(cur, features)).xs(
         1, level="output"
     )
 
@@ -187,7 +189,7 @@ def test_importance_egale_numpy_direct():
 def test_rang_ex_aequo_partagent_le_meilleur_rang():
     values = np.array([[3.0, 1.0, 3.0], [-3.0, -1.0, 3.0]])
     drift = shap_drift(
-        _result(values, ["a", "b", "c"]), _result(values, ["a", "b", "c"])
+        _result(values, ["a", "b", "c"]), current=_result(values, ["a", "b", "c"])
     )
     ranks = drift["rank_ref"].xs(1, level="output")
     assert ranks.to_dict() == {"a": 1, "b": 3, "c": 1}
@@ -199,7 +201,7 @@ def test_colonnes_types_et_tri():
     cur = ref + np.array([0.1, 0.9, 0.4])[None, :, None] * np.array([1, -1])
     drift = shap_drift(
         _result(ref, ["a", "b", "c"], ["x", "y"]),
-        _result(cur, ["a", "b", "c"], ["x", "y"]),
+        current=_result(cur, ["a", "b", "c"], ["x", "y"]),
     )
     assert list(drift.columns) == [
         "mean_abs_ref",
@@ -233,8 +235,8 @@ def test_entrees_non_modifiees():
     r = _random_result()
     c = _random_result(seed=7)
     r_before, c_before = r.shap_values.copy(), c.shap_values.copy()
-    shap_drift(r, c)
-    plot_shap_drift(shap_drift(r, c))
+    shap_drift(r, current=c)
+    plot_shap_drift(shap_drift(r, current=c))
     np.testing.assert_array_equal(r.shap_values, r_before)
     np.testing.assert_array_equal(c.shap_values, c_before)
 
@@ -245,13 +247,17 @@ def test_entrees_non_modifiees():
 def test_features_dans_un_autre_ordre():
     values = np.zeros((5, 3))
     with pytest.raises(ValueError, match=r"different order: 'a'.*'b'"):
-        shap_drift(_result(values, ["a", "b", "c"]), _result(values, ["b", "a", "c"]))
+        shap_drift(
+            _result(values, ["a", "b", "c"]), current=_result(values, ["b", "a", "c"])
+        )
 
 
 def test_features_differentes():
     values = np.zeros((5, 3))
     with pytest.raises(ValueError) as error:
-        shap_drift(_result(values, ["a", "b", "c"]), _result(values, ["a", "b", "z"]))
+        shap_drift(
+            _result(values, ["a", "b", "c"]), current=_result(values, ["a", "b", "z"])
+        )
     assert "['c']" in str(error.value)
     assert "['z']" in str(error.value)
 
@@ -260,21 +266,24 @@ def test_sorties_differentes():
     values = np.zeros((5, 2, 1))
     with pytest.raises(ValueError, match="different outputs"):
         shap_drift(
-            _result(values, ["a", "b"], [1]), _result(values, ["a", "b"], ["yes"])
+            _result(values, ["a", "b"], [1]),
+            current=_result(values, ["a", "b"], ["yes"]),
         )
 
 
 def test_jeu_vide():
     with pytest.raises(ValueError, match="current has no sample"):
         shap_drift(
-            _result(np.zeros((5, 2)), ["a", "b"]), _result(np.zeros((0, 2)), ["a", "b"])
+            _result(np.zeros((5, 2)), ["a", "b"]),
+            current=_result(np.zeros((0, 2)), ["a", "b"]),
         )
 
 
 def test_reference_vide():
     with pytest.raises(ValueError, match="reference has no sample"):
         shap_drift(
-            _result(np.zeros((0, 2)), ["a", "b"]), _result(np.zeros((5, 2)), ["a", "b"])
+            _result(np.zeros((0, 2)), ["a", "b"]),
+            current=_result(np.zeros((5, 2)), ["a", "b"]),
         )
 
 
@@ -284,7 +293,7 @@ def test_shap_toutes_nulles():
     zeros = _result(np.zeros((20, 2)), ["a", "b"])
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        drift = shap_drift(zeros, zeros)
+        drift = shap_drift(zeros, current=zeros)
     assert (drift[["share_ref", "share_cur", "wasserstein", "psi"]] == 0).all().all()
     assert (drift["rank_ref"] == 1).all()
 
@@ -293,7 +302,7 @@ def test_shap_toutes_nulles():
 def test_n_bins_invalide(n_bins):
     r = _random_result()
     with pytest.raises(ValueError, match="n_bins"):
-        shap_drift(r, r, n_bins=n_bins)
+        shap_drift(r, current=r, n_bins=n_bins)
 
 
 # -------------------------------------------------------- real models (e2e)
@@ -314,12 +323,16 @@ def test_e2e_drift_feature_deplacee():
     x_cur = x_ref.copy()
     x_cur["a"] = x_cur["a"] + 2 * x_ref["a"].std()
 
-    drift = shap_drift(compute_shap(model, x_ref), compute_shap(model, x_cur))
+    drift = shap_drift(
+        compute_shap(model, data=x_ref), current=compute_shap(model, data=x_cur)
+    )
     w = drift["wasserstein"].xs(1, level="output")
     assert w.index[0] == "a"
     assert (w.drop("a") < w["a"] / 10).all()
     # No drift on the reference against itself.
-    same = shap_drift(compute_shap(model, x_ref), compute_shap(model, x_ref))
+    same = shap_drift(
+        compute_shap(model, data=x_ref), current=compute_shap(model, data=x_ref)
+    )
     assert (same["wasserstein"] == 0).all()
 
 
@@ -335,8 +348,8 @@ def test_e2e_exemple_de_la_doc(tmp_path):
     explainer = BinaryMLExplainer(
         x_train=x_train, y_train=y_train, features=features, model=model
     )
-    current = compute_shap(model, x_prod[features])
-    drift = shap_drift(explainer.shap_result, current)
+    current = compute_shap(model, data=x_prod[features])
+    drift = shap_drift(explainer.shap_result, current=current)
     fig = plot_shap_drift(drift, top_n=10)
     fig.savefig(tmp_path / "drift.png")
 
@@ -356,9 +369,9 @@ def test_e2e_multiclasse_ordre_des_classes():
     x_cur = x.copy()
     x_cur["b"] = x_cur["b"] - 1.5
 
-    reference = compute_shap(model, x)
-    current = compute_shap(model, x_cur)
-    drift = shap_drift(reference, current)
+    reference = compute_shap(model, data=x)
+    current = compute_shap(model, data=x_cur)
+    drift = shap_drift(reference, current=current)
 
     classes = [str(c) for c in model.classes_]
     assert classes == ["high", "low", "mid"]
@@ -394,7 +407,7 @@ def no_show(monkeypatch):
 @pytest.mark.parametrize("metric", METRICS)
 def test_plot_nombre_de_barres(no_show, top_n, metric):
     r, c = _random_result(), _random_result(seed=7)
-    drift = shap_drift(r, c)
+    drift = shap_drift(r, current=c)
     figures_before = plt.get_fignums()
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -410,7 +423,9 @@ def test_plot_tri_et_signe(no_show):
     rng = np.random.default_rng(42)
     ref = rng.normal(size=(200, 3)) * np.array([1.0, 1.0, 1.0])
     cur = ref * np.array([0.2, 1.0, 1.6])  # a loses, b unchanged, c gains
-    drift = shap_drift(_result(ref, ["a", "b", "c"]), _result(cur, ["a", "b", "c"]))
+    drift = shap_drift(
+        _result(ref, ["a", "b", "c"]), current=_result(cur, ["a", "b", "c"])
+    )
     fig = plot_shap_drift(drift, metric="delta_mean_abs", top_n=2)
     ax = fig.axes[0]
     widths = [p.get_width() for p in ax.patches if isinstance(p, Rectangle)]
@@ -428,7 +443,7 @@ def test_plot_tri_et_signe(no_show):
 
 
 def test_plot_sur_un_axe_fourni(no_show):
-    drift = shap_drift(_random_result(), _random_result(seed=7))
+    drift = shap_drift(_random_result(), current=_random_result(seed=7))
     fig = Figure()
     sub = fig.add_subfigure(fig.add_gridspec(1, 2)[1])
     ax = sub.add_subplot()
@@ -437,7 +452,7 @@ def test_plot_sur_un_axe_fourni(no_show):
 
 
 def test_plot_erreurs():
-    drift = shap_drift(_random_result(), _random_result(seed=7))
+    drift = shap_drift(_random_result(), current=_random_result(seed=7))
     with pytest.raises(ValueError, match="Unknown metric"):
         plot_shap_drift(drift, metric="kl")  # ty: ignore[invalid-argument-type] - invalid on purpose
     with pytest.raises(ValueError, match="Unknown output"):

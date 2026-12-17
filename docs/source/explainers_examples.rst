@@ -150,7 +150,8 @@ Two modes are available:
   ``Qwen/Qwen2.5-1.5B-Instruct``, to write the explanation. It requires the ``llm``
   extra and downloads the model on first use. The model's own Python code never runs
   unless you pass ``trust_remote_code=True`` to
-  :class:`~mlexplainer.interpretation.TextExplainerLLM`.
+  :class:`~mlexplainer.interpretation.TextExplainerLLM`. This mode is
+  experimental: see :doc:`interpretation`.
 
 Both modes quote the raw SHAP values (``contribution: +4.66``), never percentages:
 a log-odds contribution is not a share of the probability.
@@ -159,8 +160,8 @@ Multiclass classification
 -------------------------
 
 ``MulticlassMLExplainer`` and ``MulticlassMLPredictor`` handle **multiclass** targets:
-one label among several per row. True multilabel targets (several labels per row,
-such as a ``MultiOutputClassifier``) are not supported.
+one label among several per row. Multilabel models (several labels per row, such
+as a ``MultiOutputClassifier``) are not supported: they raise a ``ValueError``.
 
 .. code-block:: python
 

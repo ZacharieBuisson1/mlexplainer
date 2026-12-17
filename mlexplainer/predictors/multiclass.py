@@ -4,8 +4,8 @@ This module provides an implementation of BaseMLPredictor for multiclass
 classification, calculating predictions and SHAP-based feature contributions for
 individual observations, class by class.
 
-``MultilabelMLPredictor`` is its deprecated former name: true multilabel (several
-labels per observation) is not supported.
+Multilabel models (several labels per observation, one output per label) are not
+supported: the constructor raises a ``ValueError``.
 """
 
 from typing import Any
@@ -14,11 +14,12 @@ import numpy as np
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
-from mlexplainer._deprecation import warn_deprecated
 from mlexplainer.core._features import OnUnknown
-from mlexplainer.core.base_predictor import BaseMLPredictor, _PreparedObservation
 from mlexplainer.core.model import ClassifierModel
-from mlexplainer.explainers.shap.result import ShapResult
+from mlexplainer.core.shap import ShapResult
+from mlexplainer.predictors._base import BaseMLPredictor, _PreparedObservation
+
+__all__ = ["MulticlassMLPredictor"]
 
 
 class MulticlassMLPredictor(BaseMLPredictor):
@@ -70,7 +71,7 @@ class MulticlassMLPredictor(BaseMLPredictor):
                 ``model.classes_``. Default: ``label_0``, ``label_1``...
             pipeline (Pipeline | None): Fitted preprocessing for raw input.
             on_unknown (str): ``"warn"``, ``"raise"`` or ``"ignore"``: see
-                :class:`~mlexplainer.core.base_predictor.BaseMLPredictor`.
+                :class:`~mlexplainer.predictors.BaseMLPredictor`.
         """
         super().__init__(
             model, x_train=x_train, pipeline=pipeline, on_unknown=on_unknown
@@ -121,43 +122,3 @@ class MulticlassMLPredictor(BaseMLPredictor):
                 "target_name is not used; name the classes with label_names."
             )
         return {name: name for name in names}
-
-
-class MultilabelMLPredictor(MulticlassMLPredictor):
-    """Deprecated alias of :class:`MulticlassMLPredictor`.
-
-    The class explains multiclass models (one label per observation): true
-    multilabel is not supported. It takes the same arguments and returns the
-    same result as :class:`MulticlassMLPredictor`, with a ``DeprecationWarning``.
-    """
-
-    def __init__(
-        self,
-        model: ClassifierModel,
-        *,
-        x_train: DataFrame,
-        label_names: list[str] | None = None,
-        pipeline: Pipeline | None = None,
-        on_unknown: OnUnknown = "warn",
-    ) -> None:
-        """Warn, then initialize a :class:`MulticlassMLPredictor`.
-
-        Args:
-            model (ClassifierModel): The fitted multiclass model.
-            x_train (DataFrame): Training data, after preprocessing.
-            label_names (list[str] | None): Name of each class.
-            pipeline (Pipeline | None): Fitted preprocessing for raw input.
-            on_unknown (str): ``"warn"``, ``"raise"`` or ``"ignore"``.
-        """
-        warn_deprecated(
-            "MultilabelMLPredictor is deprecated and will be removed in a future "
-            "release: use MulticlassMLPredictor, which takes the same arguments "
-            "(the class explains multiclass models; multilabel is not supported)."
-        )
-        super().__init__(
-            model,
-            x_train=x_train,
-            label_names=label_names,
-            pipeline=pipeline,
-            on_unknown=on_unknown,
-        )

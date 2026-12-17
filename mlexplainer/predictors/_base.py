@@ -15,16 +15,17 @@ from pandas import DataFrame
 from shap import TreeExplainer
 from sklearn.pipeline import Pipeline
 
-from mlexplainer._deprecation import warn_deprecated
 from mlexplainer.core._features import (
     OnUnknown,
     cast_categories,
     check_on_unknown,
+    check_probabilities,
+    check_single_output,
     detect_features,
     handle_unknown,
 )
 from mlexplainer.core.model import ClassifierModel, OutputSpace
-from mlexplainer.explainers.shap.result import (
+from mlexplainer.core.shap import (
     ShapResult,
     compute_shap,
     explained_output_space,
@@ -33,12 +34,6 @@ from mlexplainer.interpretation import (
     BaseTextExplainer,
     TextExplainerLLM,
     TextExplainerTemplate,
-)
-
-_STRING_FEATURES_MESSAGE = (
-    "string_features is deprecated and will be removed in a future release: text "
-    "features are explained as categorical ones, use categorical_features (text, "
-    "boolean and category features)."
 )
 
 _TEXT_MODES = ("template", "llm")
@@ -116,7 +111,8 @@ class BaseMLPredictor(ABC):
 
         Raises:
             TypeError: If ``x_train`` is not a DataFrame.
-            ValueError: If ``x_train`` lacks a feature of the model, or if
+            ValueError: If ``x_train`` lacks a feature of the model, if the
+                model has several outputs (multilabel, not supported), or if
                 ``on_unknown`` is invalid.
         """
         if not isinstance(x_train, DataFrame):
@@ -132,9 +128,9 @@ class BaseMLPredictor(ABC):
         self.features = feature_set.names
         self.numerical_features = feature_set.numerical
         self.categorical_features = feature_set.categorical
-        self._string_features = feature_set.string
         self._categories = feature_set.categories
 
+        check_single_output(model)
         self._tree_explainer = TreeExplainer(model)
 
     @property
@@ -146,17 +142,6 @@ class BaseMLPredictor(ABC):
         """
         space = explained_output_space(self._tree_explainer)
         return "probability" if space == "probability" else "log_odds"
-
-    @property
-    def string_features(self) -> list[str]:
-        """Deprecated: text features, a subset of ``categorical_features``."""
-        warn_deprecated(_STRING_FEATURES_MESSAGE)
-        return self._string_features
-
-    @string_features.setter
-    def string_features(self, value: list[str]) -> None:
-        warn_deprecated(_STRING_FEATURES_MESSAGE)
-        self._string_features = value
 
     # --- What subclasses decide --------------------------------------------
 
@@ -297,7 +282,9 @@ class BaseMLPredictor(ABC):
                 target_name=targets[name],
                 output_space=entry["output_space"] if show_unit else None,
             )
-            entry["top_features"] = generator.top_features(contributions, values, top_n)
+            entry["top_features"] = generator.top_features(
+                contributions, values=values, top_n=top_n
+            )
         return self._layout(entries, prepared)
 
     @staticmethod
@@ -340,17 +327,11 @@ class BaseMLPredictor(ABC):
         data = prepared.processed
         shap_result = compute_shap(
             self.model,
-            data,
+            data=data,
             positive_class_only=self._positive_class_only,
             explainer=self._tree_explainer,
         )
-        probabilities = np.asarray(self.model.predict_proba(data))
-        if probabilities.ndim != 2:
-            raise ValueError(
-                f"predict_proba returned an array of shape {probabilities.shape}, "
-                "expected (n_samples, n_classes): multi-output models are not "
-                "supported."
-            )
+        probabilities = check_probabilities(self.model.predict_proba(data))
         output_space = self.output_space
         entries: dict[str, dict[str, Any]] = {}
         for name, (k, column) in self._explained_outputs(

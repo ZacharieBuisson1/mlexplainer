@@ -14,9 +14,8 @@ import shap
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from xgboost import XGBClassifier
 
-from mlexplainer import BinaryMLExplainer, BinaryMLPredictor, ShapWrapper
-from mlexplainer.explainers.shap import ShapResult, compute_shap
-from mlexplainer.explainers.shap.result import normalize_shap_output
+from mlexplainer import BinaryMLExplainer, BinaryMLPredictor, ShapResult, compute_shap
+from mlexplainer.core.shap import normalize_shap_output
 
 # float32 models (XGBoost, LightGBM) accumulate rounding errors over the trees.
 ATOL = 1e-4
@@ -103,7 +102,7 @@ def test_additivity_binary(factory):
     x, y = _data(2)
     model = _fit(factory, x, y)
 
-    result = compute_shap(model, x)
+    result = compute_shap(model, data=x)
 
     assert result.shap_values.shape == (len(x), 3, 1)
     assert result.base_values.shape == (1,)
@@ -120,7 +119,7 @@ def test_additivity_binary_both_classes(factory):
     x, y = _data(2)
     model = _fit(factory, x, y)
 
-    result = compute_shap(model, x, positive_class_only=False)
+    result = compute_shap(model, data=x, positive_class_only=False)
 
     assert result.shap_values.shape == (len(x), 3, 2)
     assert result.output_names == [0, 1]
@@ -138,7 +137,7 @@ def test_additivity_multiclass(factory):
     x, y = _data(3)
     model = _fit(factory, x, y)
 
-    result = compute_shap(model, x)
+    result = compute_shap(model, data=x)
 
     assert result.shap_values.shape == (len(x), 3, 3)
     assert result.base_values.shape == (3,)
@@ -158,7 +157,7 @@ def test_binary_sign_is_positive_class(factory):
     x, y = _data(2)
     model = _fit(factory, x, y)
 
-    shap_a = compute_shap(model, x).output(0)[:, 0]
+    shap_a = compute_shap(model, data=x).output(0)[:, 0]
 
     assert np.corrcoef(x["a"], shap_a)[0, 1] > 0.8
 
@@ -169,7 +168,7 @@ def test_random_forest_matches_shap_positive_class():
 
     expected = shap.TreeExplainer(model).shap_values(x)[..., 1]
 
-    np.testing.assert_allclose(compute_shap(model, x).output(0), expected)
+    np.testing.assert_allclose(compute_shap(model, data=x).output(0), expected)
 
 
 @pytest.mark.parametrize(
@@ -183,7 +182,7 @@ def test_binary_predictor_contributions_are_positive_class(factory):
 
     result = predictor.predict_with_contributions(row, decimals=10)
 
-    expected = compute_shap(model, row).output(0)[0]
+    expected = compute_shap(model, data=row).output(0)[0]
     contributions = np.array([result["contributions"][f] for f in ["a", "b", "c"]])
     np.testing.assert_allclose(contributions, expected, atol=1e-9)
     raw = shap.TreeExplainer(model).shap_values(row)
@@ -278,31 +277,44 @@ def test_normalize_rejects_bad_shapes():
 
 def test_shap_result_validation():
     with pytest.raises(ValueError, match="n_outputs"):
-        ShapResult(np.zeros((2, 2)), np.zeros(1), ["x", "y"], [0])
+        ShapResult(
+            shap_values=np.zeros((2, 2)),
+            base_values=np.zeros(1),
+            feature_names=["x", "y"],
+            output_names=[0],
+        )
     with pytest.raises(ValueError, match="base_values"):
-        ShapResult(np.zeros((2, 2, 1)), np.zeros(2), ["x", "y"], [0])
+        ShapResult(
+            shap_values=np.zeros((2, 2, 1)),
+            base_values=np.zeros(2),
+            feature_names=["x", "y"],
+            output_names=[0],
+        )
     with pytest.raises(ValueError, match="feature names"):
-        ShapResult(np.zeros((2, 2, 1)), np.zeros(1), ["x"], [0])
+        ShapResult(
+            shap_values=np.zeros((2, 2, 1)),
+            base_values=np.zeros(1),
+            feature_names=["x"],
+            output_names=[0],
+        )
     with pytest.raises(ValueError, match="output names"):
-        ShapResult(np.zeros((2, 2, 1)), np.zeros(1), ["x", "y"], [0, 1])
+        ShapResult(
+            shap_values=np.zeros((2, 2, 1)),
+            base_values=np.zeros(1),
+            feature_names=["x", "y"],
+            output_names=[0, 1],
+        )
 
 
 def test_shap_result_helpers():
     values = np.arange(12.0).reshape(2, 3, 2)
-    result = ShapResult(values, np.zeros(2), ["x", "y", "z"], ["l", "m"])
+    result = ShapResult(
+        shap_values=values,
+        base_values=np.zeros(2),
+        feature_names=["x", "y", "z"],
+        output_names=["l", "m"],
+    )
 
     assert result.n_outputs == 2
     assert result.feature_index("z") == 2
     np.testing.assert_array_equal(result.output(1), values[:, :, 1])
-
-
-def test_shap_wrapper_compute_reuses_its_explainer():
-    x, y = _data(2)
-    model = _fit(_random_forest, x, y)
-    wrapper = ShapWrapper(model)
-
-    result = wrapper.compute(x, ["a", "b", "c"])
-
-    np.testing.assert_allclose(result.output(0), compute_shap(model, x).output(0))
-    # calculate() keeps returning the raw shap output (public API unchanged)
-    assert np.shape(wrapper.calculate(x, ["a", "b", "c"])) == (len(x), 3, 2)

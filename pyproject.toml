@@ -1,6 +1,6 @@
 [project]
 name = "mlexplainer"
-version = "1.2.0"
+version = "2.0.0"
 description = "Model interpretability for tabular ML models, built on Shapley values (SHAP)."
 readme = "README.md"
 license = "MIT"
@@ -109,7 +109,7 @@ select = ["E", "F", "I", "UP", "B", "A", "ARG", "BLE", "SIM", "PLC0415", "RUF", 
 # Sphinx requires a module-level variable named `copyright`.
 "docs/source/conf.py" = ["A001"]
 # Lazy import of the [llm] extra (transformers/torch), on purpose.
-"mlexplainer/interpretation/model_cache.py" = ["PLC0415"]
+"mlexplainer/interpretation/_model_cache.py" = ["PLC0415"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["mlexplainer"]
@@ -139,5 +139,5 @@ exclude = [".claude"]  # other worktrees, same reason as ruff's extend-exclude a
 
 [tool.ty.analysis]
 # Not installed by the dev/lint/test groups: streamlit (the demo app in docs/demo,
-# its own uv project) and the [llm] extra (lazy import in interpretation/model_cache.py).
+# its own uv project) and the [llm] extra (lazy import in interpretation/_model_cache.py).
 allowed-unresolved-imports = ["streamlit", "streamlit.**", "torch", "transformers"]

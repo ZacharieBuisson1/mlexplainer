@@ -5,8 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from mlexplainer.utils.data_processing import target_groupby_category
-from mlexplainer.utils.quantiles import group_values
+from mlexplainer.visualization._target_plots import target_groupby_category
 
 matplotlib.use("Agg")
 
@@ -33,7 +32,7 @@ def _target(case: str) -> pd.Series:
 
 @pytest.mark.parametrize("case", list(TARGET_CASES))
 def test_target_groupby_category_values(case):
-    result = target_groupby_category(FEATURES, "f", _target(case))
+    result = target_groupby_category(FEATURES, feature="f", target_serie=_target(case))
 
     assert list(result.columns) == ["group", "mean_target", "volume_target"]
     by_group = {
@@ -47,20 +46,11 @@ def test_target_groupby_category_values(case):
     }
 
 
-@pytest.mark.parametrize("case", list(TARGET_CASES))
-def test_group_values_values(case):
-    result, _ = group_values(FEATURES["x"], _target(case), q=None)
-
-    by_group = {
-        ("missing" if pd.isna(g) else g): t
-        for g, t in zip(result["group"], result["target"], strict=True)
-    }
-    assert by_group == {1.0: 1, 2.0: 0, 3.0: 1, 4.0: 1, 5.0: 0, "missing": 1}
-
-
 def test_target_groupby_category_length_mismatch_raises():
     with pytest.raises(ValueError):
-        target_groupby_category(FEATURES, "f", pd.Series([1, 0, 1]))
+        target_groupby_category(
+            FEATURES, feature="f", target_serie=pd.Series([1, 0, 1])
+        )
 
 
 @pytest.mark.parametrize("name", [None, "c"])

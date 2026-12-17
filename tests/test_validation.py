@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from mlexplainer.utils.quantiles import auto_quantiles, group_values
 from mlexplainer.validation import CONSISTENCY_COLUMNS, feature_consistency_frame
+from mlexplainer.validation.grouping import assign_groups, auto_quantiles
 
 N = 1000
 
@@ -140,20 +140,25 @@ def test_numerical_inverted_shap_is_false_everywhere(nan_share, q):
 
 @pytest.mark.parametrize("nan_share", [0.0, 0.15])
 @pytest.mark.parametrize("q", [4, 10, 20, "auto"])
-def test_numerical_groups_are_those_of_group_values(nan_share, q):
+def test_numerical_groups_are_those_of_assign_groups(nan_share, q):
     """Same groups as the plots: same count, upper bounds, sizes, rates (#52)."""
     x_train, y = _numerical_case(nan_share)
     x = x_train["f"]
 
     frame = _frame(x_train, y, (y - y.mean()).to_numpy(), numerical=True, q=q)
-    stats, _ = group_values(x, y, q)
+    groups, _ = assign_groups(x, q=q)
+    by_group = pd.DataFrame({"group": groups, "y": y.to_numpy()}).groupby(
+        "group", dropna=False, sort=True
+    )["y"]
+    # missing group first, then the upper bounds in increasing order
+    stats = by_group.agg(["size", "mean"]).reset_index()
+    stats = pd.concat([stats[stats["group"].isna()], stats[stats["group"].notna()]])
 
     assert len(frame) == len(stats)
-    # group_values: missing group first, then the upper bounds in increasing order
     expected_upper = np.where(stats["group"] == np.inf, x.max(), stats["group"])
     np.testing.assert_array_equal(frame["upper"], expected_upper)
-    assert frame["n"].tolist() == stats["count"].tolist()
-    np.testing.assert_allclose(frame["target_rate"], stats["target"])
+    assert frame["n"].tolist() == stats["size"].tolist()
+    np.testing.assert_allclose(frame["target_rate"], stats["mean"])
 
 
 def test_none_means_auto():

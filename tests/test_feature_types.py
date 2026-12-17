@@ -8,11 +8,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from mlexplainer.core._feature_types import (
+    FeatureTypes,
+    nullable_numerics_to_float,
+    split_feature_types,
+)
 from mlexplainer.core._features import detect_features
-from mlexplainer.explainers.shap.binary import BinaryMLExplainer
-from mlexplainer.explainers.shap.result import ShapResult
-from mlexplainer.utils import FeatureTypes, split_feature_types
-from mlexplainer.utils.feature_types import nullable_numerics_to_float
+from mlexplainer.core.shap import ShapResult
+from mlexplainer.explainers.binary import BinaryMLExplainer
 
 matplotlib.use("Agg")
 
@@ -83,22 +86,21 @@ def test_split_feature_types_by_dtype(case):
     result = split_feature_types(_frame([case]))
 
     expected = {
-        "numerical": FeatureTypes([case], [], [], []),
-        "categorical": FeatureTypes([], [case], [], []),
-        # text features are categorical, string_features is their subset
-        "string": FeatureTypes([], [case], [case], []),
-        "unsupported": FeatureTypes([], [], [], [case]),
+        "numerical": FeatureTypes(numerical=[case], categorical=[], unsupported=[]),
+        "categorical": FeatureTypes(numerical=[], categorical=[case], unsupported=[]),
+        # text features are categorical
+        "string": FeatureTypes(numerical=[], categorical=[case], unsupported=[]),
+        "unsupported": FeatureTypes(numerical=[], categorical=[], unsupported=[case]),
     }[kind]
     assert result == expected
 
 
 def test_split_feature_types_keeps_the_order_of_features():
     df = _frame(["float32", "category", "int32", "object", "bool"])
-    result = split_feature_types(df, ["bool", "int32", "object", "float32"])
+    result = split_feature_types(df, features=["bool", "int32", "object", "float32"])
 
     assert result.numerical == ["int32", "float32"]
     assert result.categorical == ["bool", "object"]
-    assert result.string == ["object"]
     assert result.unsupported == []
 
 
@@ -128,8 +130,6 @@ def test_explainer_feature_lists_by_dtype(case):
     assert (case in explainer.categorical_features) == (
         kind in ("categorical", "string")
     )
-    with pytest.warns(DeprecationWarning, match="string_features"):  # #89
-        assert (case in explainer.string_features) == (kind == "string")
 
 
 def test_explainer_warns_for_each_ignored_feature():
@@ -179,7 +179,6 @@ def test_predictor_feature_lists_by_dtype():
 
     assert feature_set.names == cases
     assert feature_set.numerical == ["int32", "float32", "Int64 with NA"]
-    assert feature_set.string == ["default text", "string"]
     # text and boolean features are categorical, as for the explainers; only
     # the category dtype is cast (none here)
     assert feature_set.categorical == ["default text", "string", "bool"]

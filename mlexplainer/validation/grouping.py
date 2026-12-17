@@ -1,4 +1,10 @@
-"""Utility functions for quantile calculations in ML Explainer."""
+"""Groups of a numerical feature: quantiles, or one group per distinct value.
+
+The explainers draw (``explain()``) and check (``correctness_features()``) a
+numerical feature group by group, with the groups of :func:`assign_groups`.
+:func:`group_bounds` returns the bounds of these groups, to cut other data (a
+test set) the same way.
+"""
 
 from numbers import Integral
 from typing import Literal
@@ -17,9 +23,11 @@ from numpy import (
     unique,
 )
 from numpy.typing import ArrayLike
-from pandas import DataFrame, Series, isna, merge
+from pandas import Series
 
 from mlexplainer._deprecation import warn_deprecated
+
+__all__ = ["QuantileSpec", "assign_groups", "auto_quantiles", "group_bounds"]
 
 QuantileSpec = int | Literal["auto"] | None
 """Accepted values of ``q``: a number of quantiles, ``"auto"`` or ``None``.
@@ -47,7 +55,7 @@ value in 1.x). Whatever q, a numerical feature with few distinct values (up to
 # bit also changed between numpy 1 and numpy 2 (see _group_levels).
 #
 # 2.0.0 removed the last use of qcut, the adaptive branch of nb_min_quantiles
-# (q=None), which group_values never reached (#59).
+# (q=None), which no code path reached (#59).
 
 
 def _non_missing_values(x: Series) -> ndarray:
@@ -62,7 +70,7 @@ def _quantile_values(x: Series, levels: ndarray) -> ndarray:
 
 
 def _group_levels(q: int) -> ndarray:
-    """Inner levels 1/q, ..., (q-1)/q used by group_values.
+    """Inner levels 1/q, ..., (q-1)/q used by assign_groups.
 
     Same values as ``arange(1 / q, 1, 1 / q)`` under numpy 2 (``i * (1 / q)``),
     whereas numpy 1 accumulated them (``1 / q + i * (1 / q)``) one ulp apart.
@@ -74,7 +82,7 @@ def _smallest_group_size(values: ndarray, q: int) -> int:
     """Size of the smallest non-empty group of assign_groups for q quantiles.
 
     ``values`` are the non-missing values of the feature. Duplicated bounds
-    produce empty groups, which do not exist in the output of group_values:
+    produce empty groups, which do not exist in the output of assign_groups:
     they are ignored, so duplicated bounds are merged.
     """
     upper_bounds = array([*quantile(values, _group_levels(q)), inf])
@@ -124,28 +132,7 @@ def auto_quantiles(x: Series, *, max_q: int = 20, min_group_size: int = 50) -> i
     return 2
 
 
-def is_in_quantile(value: float, quantile_values: list[float]) -> float:
-    """Return the quantile of a value, given a list of quantiles.
-
-    Args:
-        value (float): Search value.
-        quantile_values (list[float]): List of quantiles.
-
-    Returns:
-        float: Upper bound of the quantile.
-    """
-    if isna(value):
-        return -1
-
-    for upper_bound in quantile_values:
-        if value <= upper_bound:
-            return upper_bound
-
-    # return the last quantile if value exceeds all
-    return inf
-
-
-def nb_min_quantiles(x: Series, q: int) -> int:
+def _nb_min_quantiles(x: Series, q: int) -> int:
     """Number of quantiles for x, corrected for its missing values.
 
     The missing values form a group of their own: with a share ``p`` of them,
@@ -185,7 +172,7 @@ def _resolve_q(x: Series, q: QuantileSpec) -> int:
     if q is None or q == "auto":
         # "auto" cuts the non-missing values only: no correction for missing ones
         return auto_quantiles(x)
-    return nb_min_quantiles(x, int(q))
+    return _nb_min_quantiles(x, int(q))
 
 
 def _upper_bounds(x: Series, q: int) -> ndarray:
@@ -214,14 +201,14 @@ def _cut(x: Series, upper_bounds: ndarray) -> Series:
 
 
 def group_bounds(
-    x: Series, q: QuantileSpec = "auto", threshold_nb_values: float = 15
+    x: Series, *, q: QuantileSpec = "auto", threshold_nb_values: float = 15
 ) -> ndarray:
     """Upper bounds of the groups of x, to group other data the same way.
 
     Pass them to ``assign_groups(other, bins=...)``: the groups of a test set
     are then those of the training set (#33).
-    ``assign_groups(x, bins=group_bounds(x, q))`` gives the groups of
-    ``assign_groups(x, q)``, as floats.
+    ``assign_groups(x, bins=group_bounds(x, q=q))`` gives the groups of
+    ``assign_groups(x, q=q)``, as floats.
 
     Args:
         x (Series): Values of a numerical feature, the reference.
@@ -247,12 +234,12 @@ def group_bounds(
 
 def assign_groups(
     x: Series,
+    *,
     q: QuantileSpec = "auto",
     threshold_nb_values: float = 15,
-    *,
     bins: ArrayLike | None = None,
 ) -> tuple[Series, int | None]:
-    """Group of every observation of x: the grouping used by group_values.
+    """Group of every observation of x, as explain() draws and checks it.
 
     Args:
         x (Series): Feature values.
@@ -273,8 +260,9 @@ def assign_groups(
           value, the group is the value itself. Otherwise, it is the upper
           bound of the group of the value (``inf`` for the last one). NaN for
           missing values.
-        - ``q``: number of quantiles used (q corrected by nb_min_quantiles, or
-          chosen by auto_quantiles for "auto"), the number of groups defined
+        - ``q``: number of quantiles used (q corrected for the share of
+          missing values, or chosen by auto_quantiles for "auto"), the number
+          of groups defined
           by ``bins`` (``inf`` included), or None when x is grouped value by
           value.
 
@@ -290,56 +278,3 @@ def assign_groups(
         return x.copy(), None
     used_q = _resolve_q(x, q)
     return _cut(x, _upper_bounds(x, used_q)), used_q
-
-
-def group_values(
-    x: Series, y: Series, q: QuantileSpec = "auto", threshold_nb_values: float = 15
-) -> tuple[DataFrame, int | None]:
-    """Create a new DataFrame of cut values.
-    This function groups the values of a feature into quantiles and computes
-    the mean of the target variable for each group. It also counts the number
-    of observations in each group. The group of each observation is given by
-    assign_groups.
-
-    Args:
-        x (Series): Feature values.
-        y (Series): Target values.
-        q (int | "auto" | None): Number of quantiles, or "auto" (or None) to
-            choose it with auto_quantiles. Defaults to "auto".
-        threshold_nb_values (float): Up to this number of distinct values, the
-            feature is grouped value by value. Defaults to 15.
-
-    Returns:
-        tuple[DataFrame, int | None]: A pair ``(stats, q)``:
-
-        - ``stats``: grouped values with statistics.
-        - ``q``: used quantiles, None when x is grouped value by value, 1 when
-          every value is missing.
-    """
-    # Check if the series is full of missing values
-    if x.isna().all():
-        results = DataFrame({"group": [nan], "target": [y.mean()], "volume": [len(x)]})
-        return results, 1
-
-    # fixed column names and positional target: whatever the name or the index
-    # of y (#49)
-    df = DataFrame({"value": x, "target": y.to_numpy()})
-    # named after x: a warning of auto_quantiles names the feature
-    df["group"], q = assign_groups(df["value"].rename(x.name), q, threshold_nb_values)
-
-    # handle missing value
-    replaced_nan_value = df["group"].min() - 10
-    df.loc[df["value"].isna(), "group"] = replaced_nan_value
-
-    # compute statistics
-    stats_groupby = df.groupby("group").mean().sort_index().reset_index()
-    volume = (
-        df["group"].value_counts().to_frame().sort_index().reset_index().sort_index()
-    )
-    results = merge(volume, stats_groupby, how="left", on="group")
-
-    # if there is at least one missing value in the dataset
-    if df["value"].isna().any():
-        results["group"] = results["group"].replace(results["group"].min(), nan)
-
-    return results.sort_index(), q

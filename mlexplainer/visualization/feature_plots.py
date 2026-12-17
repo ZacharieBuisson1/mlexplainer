@@ -9,7 +9,7 @@ notebook as the last expression of a cell.
 
 The functions take the data of one target: a binary target (0/1, the rate of
 the class explained by the SHAP values) and the SHAP values of that class.
-:meth:`~mlexplainer.core.base_explainer.BaseMLExplainer.explain` calls them once
+:meth:`~mlexplainer.explainers.BaseMLExplainer.explain` calls them once
 per class.
 """
 
@@ -20,9 +20,8 @@ from numpy.typing import ArrayLike
 from pandas import Series
 
 from mlexplainer.visualization._figures import new_figure, root_figure
-from mlexplainer.visualization.shap_plots import draw_shap_scatter
-from mlexplainer.visualization.style import PlotStyle
-from mlexplainer.visualization.target_plots import (
+from mlexplainer.visualization._shap_plots import draw_shap_scatter
+from mlexplainer.visualization._target_plots import (
     as_float,
     category_labels,
     center_ylim,
@@ -30,6 +29,13 @@ from mlexplainer.visualization.target_plots import (
     draw_target_numerical,
     numerical_range,
 )
+from mlexplainer.visualization.style import PlotStyle
+
+__all__ = [
+    "plot_categorical_feature",
+    "plot_global_importance",
+    "plot_numerical_feature",
+]
 
 GLOBAL_IMPORTANCE_TITLE = "Global Feature Importance (Mean of the absolute SHAP values)"
 
@@ -66,8 +72,8 @@ def _feature_label(x: Series, xlabel: str | None) -> str:
 
 def plot_numerical_feature(
     x: Series,
-    shap_values: ArrayLike,
     *,
+    shap_values: ArrayLike,
     y: Series,
     groups: Series | None = None,
     ax: Axes | None = None,
@@ -91,7 +97,7 @@ def plot_numerical_feature(
         y (Series): Target, matched with ``x`` by position: 0/1 for a
             classifier (the class explained by ``shap_values``).
         groups (Series | None): Group of each observation, as returned by
-            :func:`~mlexplainer.utils.quantiles.assign_groups`: the upper bound
+            :func:`~mlexplainer.validation.assign_groups`: the upper bound
             of its interval, NaN for a missing value. Computed beforehand, so
             that two datasets can be drawn with the same groups. Defaults to
             one group per distinct value.
@@ -120,11 +126,11 @@ def plot_numerical_feature(
         )
     figure, ax = _figure_and_axes(ax, style)
 
-    draw_target_numerical(ax, x, y, groups=groups, style=style)
+    draw_target_numerical(ax, x=x, y=y, groups=groups, style=style)
     xmin, _, delta = numerical_range(x)
     # missing values at the position of their target, left of the separator
     positions = Series(as_float(x)).fillna(xmin - delta / 2)
-    draw_shap_scatter(ax, positions, shap, style=style)
+    draw_shap_scatter(ax, positions=positions, shap_values=shap, style=style)
     center_ylim(ax, float(y.mean()))
     ax.set_xlabel(_feature_label(x, xlabel), fontsize="large")
     return figure
@@ -132,8 +138,8 @@ def plot_numerical_feature(
 
 def plot_categorical_feature(
     x: Series,
-    shap_values: ArrayLike,
     *,
+    shap_values: ArrayLike,
     y: Series,
     ax: Axes | None = None,
     style: PlotStyle | None = None,
@@ -171,8 +177,8 @@ def plot_categorical_feature(
     figure, ax = _figure_and_axes(ax, style)
 
     labels = category_labels(x)
-    draw_target_categorical(ax, labels, y, style=style)
-    draw_shap_scatter(ax, labels, shap, style=style)
+    draw_target_categorical(ax, labels=labels, y=y, style=style)
+    draw_shap_scatter(ax, positions=labels, shap_values=shap, style=style)
     center_ylim(ax, float(y.mean()))
     ax.set_xlabel(_feature_label(x, xlabel), fontsize="large")
     return figure
@@ -190,7 +196,7 @@ def plot_global_importance(
     Args:
         importance (Series): Importance of each feature, indexed by feature, in
             percent: the output of
-            :meth:`~mlexplainer.core.base_explainer.BaseMLExplainer.global_importance`.
+            :meth:`~mlexplainer.explainers.BaseMLExplainer.global_importance`.
         ax (Axes | None): Axes to draw on. Defaults to a new figure of
             ``style.figsize``.
         style (PlotStyle | None): Look of the figure (its size and resolution).

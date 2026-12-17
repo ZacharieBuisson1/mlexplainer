@@ -1,10 +1,10 @@
 """MulticlassMLExplainer: global SHAP analysis of a multiclass classifier.
 
 One label per observation, two classes or more. Everything but the targets and
-the layout lives in :class:`~mlexplainer.core.base_explainer.BaseMLExplainer`.
+the layout lives in :class:`~mlexplainer.explainers.BaseMLExplainer`.
 
-``MultilabelMLExplainer`` is its deprecated former name: true multilabel
-(several labels per observation) is not supported.
+Multilabel models (several labels per observation, one output per label) are not
+supported: the constructor raises a ``ValueError``.
 """
 
 import math
@@ -15,13 +15,13 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from pandas import DataFrame, Series
 
-from mlexplainer._deprecation import warn_deprecated
-from mlexplainer.core import ClassifierModel
-from mlexplainer.core.base_explainer import BaseMLExplainer, Target
-from mlexplainer.explainers.shap.result import ShapResult, compute_shap, model_classes
+from mlexplainer.core.shap import ShapResult, compute_shap, model_classes
+from mlexplainer.explainers._base import BaseMLExplainer, Target
 from mlexplainer.visualization import PlotStyle
 from mlexplainer.visualization._classes import iter_targets, sorted_labels
 from mlexplainer.visualization._figures import new_figure
+
+__all__ = ["MulticlassMLExplainer"]
 
 
 class MulticlassMLExplainer(BaseMLExplainer):
@@ -49,7 +49,7 @@ class MulticlassMLExplainer(BaseMLExplainer):
 
     def _compute_shap(self, data: DataFrame) -> ShapResult:
         # one output per class, (n, features, classes)
-        return compute_shap(self.model, data, positive_class_only=False)
+        return compute_shap(self.model, data=data, positive_class_only=False)
 
     @cached_property
     def modalities(self) -> np.ndarray:
@@ -89,48 +89,3 @@ class MulticlassMLExplainer(BaseMLExplainer):
         for unused in axes[n_panels:]:
             figure.delaxes(unused)
         return figure, axes[:n_panels]
-
-
-class MultilabelMLExplainer(MulticlassMLExplainer):
-    """Deprecated alias of :class:`MulticlassMLExplainer`, removed in 2.0.0.
-
-    The class explains multiclass models (one label per observation): true
-    multilabel is not supported. It takes the same arguments and gives the same
-    results as :class:`MulticlassMLExplainer`, with a ``DeprecationWarning``.
-    """
-
-    def __init__(
-        self,
-        model: ClassifierModel,
-        *,
-        x_train: DataFrame,
-        y_train: Series,
-        features: list[str] | None = None,
-        global_explainer: bool = True,
-        local_explainer: bool = True,
-    ) -> None:
-        """Warn, then initialize a :class:`MulticlassMLExplainer`.
-
-        Args:
-            model (ClassifierModel): The fitted model to explain.
-            x_train (DataFrame): Training features.
-            y_train (Series): Training target (one class label per row).
-            features (list[str] | None): The features to explain. Defaults to
-                the features the model was trained on.
-            global_explainer (bool): Whether to draw the global importance.
-            local_explainer (bool): Whether to draw one figure per feature.
-        """
-        warn_deprecated(
-            "MultilabelMLExplainer is deprecated and will be removed in "
-            "mlexplainer 2.0.0: use MulticlassMLExplainer, which takes the same "
-            "arguments (the class explains multiclass models; multilabel is not "
-            "supported)."
-        )
-        super().__init__(
-            model,
-            x_train=x_train,
-            y_train=y_train,
-            features=features,
-            global_explainer=global_explainer,
-            local_explainer=local_explainer,
-        )

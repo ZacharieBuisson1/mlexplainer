@@ -47,7 +47,7 @@ def test_welcome() -> None:
     [
         ("Binary_Classification.py", "titanic"),
         ("Binary_Classification.py", "bank"),
-        ("Multilabel_Classification.py", "iris"),
+        ("Multiclass_Classification.py", "iris"),
     ],
 )
 def test_classification_page(page: str, dataset: str) -> None:
@@ -74,7 +74,7 @@ def test_classification_page(page: str, dataset: str) -> None:
     [
         ("Binary_Text_Explanation.py", "titanic"),
         ("Binary_Text_Explanation.py", "bank"),
-        ("Multilabel_Text_Explanation.py", "iris"),
+        ("Multiclass_Text_Explanation.py", "iris"),
     ],
 )
 @pytest.mark.parametrize("source", ["Sample from dataset", "Custom observation"])

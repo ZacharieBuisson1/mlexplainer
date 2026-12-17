@@ -18,7 +18,7 @@ st.set_page_config(
 
 
 def load_dataset(dataset_name: str):
-    """Load selected dataset for multilabel classification."""
+    """Load selected dataset for multiclass classification."""
     if dataset_name == "iris":
         if "iris_text_dataset" not in st.session_state:
             dataset = read_csv(
@@ -26,7 +26,7 @@ def load_dataset(dataset_name: str):
                     os.path.dirname(__file__),
                     "..",
                     "datasets",
-                    "multilabel_datasets",
+                    "multiclass_datasets",
                     "iris.csv",
                 ),
                 sep=",",
@@ -49,7 +49,7 @@ def main():
     st.title("💬 Multiclass Classification - Text Explanation Demo")
     st.info(
         (
-            "This demo showcases the new text explanation feature of MLExplainer for multilabel tasks. "
+            "This demo showcases the new text explanation feature of MLExplainer for multiclass tasks. "
             "Make predictions on individual observations and get natural language explanations "
             "for **each label** powered by SHAP values."
         ),
@@ -72,7 +72,7 @@ def main():
     st.header("1. Dataset Selection")
     dataset_options = ["iris"]
     selected_dataset = st.selectbox(
-        "Choose a dataset for multilabel classification:",
+        "Choose a dataset for multiclass classification:",
         dataset_options,
         help="Select a dataset to train a model and generate text explanations",
     )

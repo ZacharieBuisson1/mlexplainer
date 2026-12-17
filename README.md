@@ -37,7 +37,7 @@ Optional extra (the `streamlit` extra was removed in 2.0.0: render the figures w
 
 | Extra | Installs | Needed for |
 |---|---|---|
-| `mlexplainer[llm]` | transformers, torch, accelerate (and bitsandbytes on Linux) | `predict_with_text_explanation(mode="llm")`, which writes explanations with a local LLM |
+| `mlexplainer[llm]` | transformers, torch, accelerate (and bitsandbytes on Linux) | `predict_with_text_explanation(mode="llm")`, which writes explanations with a local LLM (**experimental**) |
 
 ```bash
 pip install "mlexplainer[llm]"
@@ -132,6 +132,11 @@ and needs no extra; `mode="llm"` asks a local Hugging Face model to write it, wh
 requires `mlexplainer[llm]` and downloads the model on first use. In both modes the
 sentence quotes the raw SHAP values, e.g. `contribution: -0.38`.
 
+> **Experimental: `mode="llm"`.** The LLM text is not reproducible (unless
+> `temperature=0`) and may misstate a value: review it before showing it to end
+> users. Its options and prompts may change in a minor version, outside the semver
+> guarantees of the rest of the package. The template mode is stable.
+
 ```python
 result = predictor.predict_with_text_explanation(
     {"age": 0.5, "income": -1.2, "tenure": 0.3, "balance": 2.0},
@@ -146,7 +151,8 @@ print(result["explanation_text"])
 multiclass models: `result["labels"]` holds one entry per class, in the order of
 `model.classes_`, each with its `prediction`, `base_value`, `output_space` and
 `contributions`; `values_before_processing` and `values_after_processing` stay at the
-root. True multilabel models (several labels per row) are not supported.
+root. Multilabel models (several labels per row, such as a `MultiOutputClassifier`)
+are not supported: the explainers and the predictors raise a `ValueError`.
 
 Every argument after `model` is keyword-only. A category that `x_train` does not
 contain reaches the model as a missing value with a `UserWarning`; pass
@@ -168,8 +174,8 @@ from mlexplainer import compute_shap, plot_shap_drift, shap_drift
 x_prod = x_train.copy()
 x_prod["tenure"] = x_prod["tenure"] + 1.5
 
-current = compute_shap(model, x_prod[explainer.features])
-drift = shap_drift(explainer.shap_result, current)
+current = compute_shap(model, data=x_prod[explainer.features])
+drift = shap_drift(explainer.shap_result, current=current)
 print(drift[["wasserstein", "delta_share", "rank_ref", "rank_cur", "psi"]])
 
 fig = plot_shap_drift(drift, top_n=10)
@@ -188,20 +194,21 @@ values on a large production set is costly: sample it first.
 
 ## Upgrading to 2.0
 
-Version 1.2 announces every change of 2.0.0 with a warning, and offers the new
-behaviour now: code that runs without warnings on 1.2 keeps working on 2.0.0.
+2.0.0 removes everything 1.2 deprecated, and freezes the public API: what the
+`__all__` of `mlexplainer` and of its subpackages list. In short:
 
-| Warning | Replacement |
+| 1.x | 2.0 |
 |---|---|
-| `MultilabelMLExplainer`, `MultilabelMLPredictor` (`DeprecationWarning`) | `MulticlassMLExplainer`, `MulticlassMLPredictor`: same arguments. The predictor returns the 2.0 layout, labels under `result["labels"]` |
-| Arguments passed by position (`DeprecationWarning`) | `BinaryMLExplainer(model, x_train=..., y_train=...)`, `BinaryMLPredictor(model, x_train=...)`: in 2.0.0, a positional argument after `model` raises a `TypeError` |
-| `explain()` without `show` (`FutureWarning`) | `figures = explain()`: in 2.0.0 it always returns the figures; `show` raises a `TypeError` |
-| `correctness_features()` without `as_frame`, or with `q=None` (`FutureWarning`) | `correctness_features()`: always a DataFrame, quantiles chosen from the size of the data (`q="auto"`, the default; `q=None` means the same). In 2.0.0, passing `as_frame` raises a `TypeError` |
-| `explain(demo_mode=True)` (`DeprecationWarning`) | `for fig in explain().values(): st.pyplot(fig)`; `demo_mode`, `figsize`, `dpi` and `color` raise a `TypeError` in 2.0.0 (`style=PlotStyle(...)`) |
-| `string_features` (`DeprecationWarning`) | `categorical_features` |
-| `mlexplainer.utils.get_index(column, df)` (`DeprecationWarning`) | `get_index_of_features(df, column)` |
+| The multiclass classes of 1.x | renamed `MulticlassMLExplainer`, `MulticlassMLPredictor`; the predictor returns the labels under `result["labels"]` |
+| `BinaryMLExplainer(x_train, y_train, features, model)` | `BinaryMLExplainer(model, x_train=..., y_train=...)`: every argument after the first is keyword-only, in every public function |
+| `explain()` displays and returns `None` | `figures = explain()`: a dict of figures, never displayed; `show`, `demo_mode`, `figsize`, `dpi`, `color` raise a `TypeError` (`style=PlotStyle(...)`) |
+| `correctness_features()` returns a dict of tuples | a `DataFrame`, `q="auto"` by default |
+| `ShapWrapper(model).compute(df, features)` | `compute_shap(model, data=df[features])` |
+| `mlexplainer.utils`, `string_features` | removed: `assign_groups` and `group_bounds` moved to `mlexplainer.validation`, `categorical_features` lists the text features |
+| `mlexplainer.explainers.shap.*`, `mlexplainer.core.base_*`, `*_predictor` modules | `mlexplainer.explainers`, `mlexplainer.predictors`, `mlexplainer.core` (see the table of moved modules) |
 
-Details in [Migrating to 2.0](https://mlexplainer.readthedocs.io/en/latest/migration.html).
+Details, and the table of every moved module, in
+[Migrating to 2.0](https://mlexplainer.readthedocs.io/en/latest/migration.html).
 
 ## Contributing
 

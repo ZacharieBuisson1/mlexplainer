@@ -4,6 +4,8 @@ import math
 from abc import ABC, abstractmethod
 from typing import Any
 
+__all__ = ["OUTPUT_SPACES", "BaseTextExplainer"]
+
 # Units in which SHAP contributions can be expressed. The value comes from the
 # predictor (#61); None means "unknown", and the text then stays neutral.
 OUTPUT_SPACES = ("log_odds", "probability")
@@ -18,14 +20,14 @@ class BaseTextExplainer(ABC):
     SHAP contributions are expressed in the model's raw output space: log-odds
     for XGBoost/LightGBM classifiers, probability for most scikit-learn tree
     ensembles. They are therefore never shown as percentages: the text gives the
-    signed raw value, with its unit when it is known (``output_space`` keyword
+    signed raw value, with its unit when it is known (``output_space``
     argument of :meth:`generate_explanation`).
 
     Attributes:
         language (str): Language for explanations ('fr' or 'en').
     """
 
-    def __init__(self, language: str = "fr"):
+    def __init__(self, language: str = "fr") -> None:
         """Initialize the text explainer.
 
         Args:
@@ -42,11 +44,12 @@ class BaseTextExplainer(ABC):
     def generate_explanation(
         self,
         prediction: float,
+        *,
         contributions: dict[str, float],
         values: dict[str, Any],
         top_n: int = 3,
         target_name: str | None = None,
-        **kwargs: Any,
+        output_space: str | None = None,
     ) -> str:
         """Generate a natural language explanation for a prediction.
 
@@ -57,10 +60,9 @@ class BaseTextExplainer(ABC):
             values (Dict[str, Any]): Feature values (after preprocessing).
             top_n (int): Number of top contributing features to include. Default: 3.
             target_name (Optional[str]): Human-readable name for the target variable.
-            **kwargs (Any): Additional parameters for specific implementations.
-                ``output_space`` ('log_odds', 'probability' or None) sets the unit
-                shown next to the contributions; None (default) shows the raw
-                value without a unit.
+            output_space (str | None): 'log_odds', 'probability' or None
+                (default). Unit shown next to the contributions; None shows the
+                raw signed value without a unit.
 
         Returns:
             str: Natural language explanation of the prediction.
@@ -158,7 +160,11 @@ class BaseTextExplainer(ABC):
         )
 
     def top_features(
-        self, contributions: dict[str, float], values: dict[str, Any], top_n: int = 3
+        self,
+        contributions: dict[str, float],
+        *,
+        values: dict[str, Any],
+        top_n: int = 3,
     ) -> list[dict[str, Any]]:
         """Top N features by absolute contribution, with their values.
 

@@ -178,3 +178,7 @@ catboost_info/
 
 # macOS
 .DS_Store
+
+# Figures saved by the documented examples or by hand at the repository root.
+# The examples run in a temporary directory (tests/test_docs_examples.py).
+/*.png

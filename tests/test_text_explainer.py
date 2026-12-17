@@ -16,7 +16,7 @@ from mlexplainer.interpretation import (
     TextExplainerLLM,
     TextExplainerTemplate,
 )
-from mlexplainer.interpretation.model_cache import LLMModelCache
+from mlexplainer.interpretation._model_cache import LLMModelCache
 
 
 class ConcreteTextExplainer(BaseTextExplainer):
@@ -76,7 +76,7 @@ class TestBaseTextExplainer(unittest.TestCase):
         contributions = {"age": 0.15, "income": -0.21, "score": 0.03, "status": 0.05}
         values = {"age": 35, "income": 50000, "score": 0.75, "status": "active"}
 
-        top_features = explainer.top_features(contributions, values, top_n=2)
+        top_features = explainer.top_features(contributions, values=values, top_n=2)
 
         # Should return top 2 by absolute contribution
         self.assertEqual(len(top_features), 2)
@@ -105,7 +105,7 @@ class TestBaseTextExplainer(unittest.TestCase):
         }
         values = {k: f"val_{k}" for k in contributions}
 
-        top_features = explainer.top_features(contributions, values)
+        top_features = explainer.top_features(contributions, values=values)
 
         # Should return top 3
         self.assertEqual(len(top_features), 3)
@@ -321,12 +321,13 @@ class TestTemplateUnitsAndZero(unittest.TestCase):
                 output_space="percent",
             )
 
-    def test_unknown_kwargs_ignored(self):
-        """Predictors forward their own kwargs (e.g. decimals): no error."""
-        explanation = TextExplainerTemplate().generate_explanation(
-            prediction=0.5, contributions={"a": 1.0}, values={"a": 1}, decimals=4
-        )
-        self.assertIn("a", explanation)
+    def test_62_unknown_keyword_raises(self):
+        """2.0.0: explicit options, a typo is a TypeError instead of ignored."""
+        kwargs: dict[str, Any] = {"decimals": 4}
+        with self.assertRaises(TypeError):
+            TextExplainerTemplate().generate_explanation(
+                0.5, contributions={"a": 1.0}, values={"a": 1}, **kwargs
+            )
 
 
 class TestBaseHelpers(unittest.TestCase):
@@ -465,7 +466,7 @@ def test_model_cache_without_extra_raises_clear_import_error(no_llm_extra):
 
 def test_module_available_handles_real_and_missing_modules():
     """find_spec path (not in sys.modules) for present and absent modules."""
-    from mlexplainer.interpretation.model_cache import _module_available
+    from mlexplainer.interpretation._model_cache import _module_available
 
     assert _module_available("json")
     assert not _module_available("mlexplainer_no_such_module_xyz")
@@ -587,8 +588,12 @@ def test_generate_explanation_end_to_end(fake_llm):
     cache = LLMModelCache()
     explainer = TextExplainerLLM(language="fr", model_cache=cache)
 
-    text = explainer.generate_explanation(0.78, CONTRIBUTIONS, VALUES, top_n=2)
-    explainer.generate_explanation(0.78, CONTRIBUTIONS, VALUES, top_n=2)
+    text = explainer.generate_explanation(
+        0.78, contributions=CONTRIBUTIONS, values=VALUES, top_n=2
+    )
+    explainer.generate_explanation(
+        0.78, contributions=CONTRIBUTIONS, values=VALUES, top_n=2
+    )
 
     assert text == "La probabilité de churn est de 78%."
     assert fake_llm.from_pretrained.call_count == 1
@@ -608,7 +613,7 @@ def test_generate_temperature_zero_is_greedy(fake_llm):
     """temperature=0 means deterministic decoding, without a temperature arg."""
     explainer = TextExplainerLLM(model_cache=LLMModelCache())
     explainer.generate_explanation(
-        0.5, {"a": 0.1}, {"a": 1}, temperature=0, max_new_tokens=50
+        0.5, contributions={"a": 0.1}, values={"a": 1}, temperature=0, max_new_tokens=50
     )
     kwargs = fake_llm.model.generate.call_args.kwargs
     assert kwargs["do_sample"] is False
@@ -620,7 +625,9 @@ def test_generate_rejects_negative_temperature_override(fake_llm):
     """A negative per-call temperature is rejected before loading anything."""
     explainer = TextExplainerLLM(model_cache=LLMModelCache())
     with pytest.raises(ValueError):
-        explainer.generate_explanation(0.5, {"a": 0.1}, {"a": 1}, temperature=-1)
+        explainer.generate_explanation(
+            0.5, contributions={"a": 0.1}, values={"a": 1}, temperature=-1
+        )
     fake_llm.from_pretrained.assert_not_called()
 
 
@@ -629,7 +636,7 @@ def test_generate_failure_is_wrapped(fake_llm):
     fake_llm.model.generate.side_effect = OSError("CUDA out of memory")
     explainer = TextExplainerLLM(model_cache=LLMModelCache())
     with pytest.raises(RuntimeError, match="LLM generation failed") as exc:
-        explainer.generate_explanation(0.5, {"a": 0.1}, {"a": 1})
+        explainer.generate_explanation(0.5, contributions={"a": 0.1}, values={"a": 1})
     assert isinstance(exc.value.__cause__, OSError)
 
 
@@ -638,7 +645,7 @@ def test_generate_passes_loading_parameters(fake_llm):
     explainer = TextExplainerLLM(
         trust_remote_code=True, revision="v1", model_cache=LLMModelCache()
     )
-    explainer.generate_explanation(0.5, {"a": 0.1}, {"a": 1})
+    explainer.generate_explanation(0.5, contributions={"a": 0.1}, values={"a": 1})
     kwargs = fake_llm.from_pretrained.call_args.kwargs
     assert kwargs["trust_remote_code"] is True
     assert kwargs["revision"] == "v1"

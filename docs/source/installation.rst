@@ -56,7 +56,8 @@ Optional extras
      - transformers, torch, accelerate, and bitsandbytes on Linux
      - ``predict_with_text_explanation(mode="llm")`` and
        :class:`~mlexplainer.interpretation.TextExplainerLLM`, which write
-       explanations with a local Hugging Face model
+       explanations with a local Hugging Face model (experimental, see
+       :doc:`interpretation`)
 
 .. code-block:: bash
 

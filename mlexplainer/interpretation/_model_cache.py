@@ -82,7 +82,7 @@ class LLMModelCache:
         maxsize (Optional[int]): Maximum number of cached models (None: no limit).
     """
 
-    def __init__(self, maxsize: int | None = 2):
+    def __init__(self, maxsize: int | None = 2) -> None:
         """Create an empty cache.
 
         Args:
@@ -115,8 +115,8 @@ class LLMModelCache:
     def get_model(
         self,
         model_name: str,
-        quantization: str | None = "4bit",
         *,
+        quantization: str | None = "4bit",
         trust_remote_code: bool = False,
         revision: str | None = None,
         device_map: Any = "auto",
