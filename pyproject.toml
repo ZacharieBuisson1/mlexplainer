@@ -42,7 +42,7 @@ llm = [
 
 [project.urls]
 Homepage = "https://github.com/ZacharieBuisson1/mlexplainer"
-Documentation = "https://mlexplainer.readthedocs.io/en/latest/"
+Documentation = "https://mlexplainer.readthedocs.io/en/stable/"
 Repository = "https://github.com/ZacharieBuisson1/mlexplainer"
 Issues = "https://github.com/ZacharieBuisson1/mlexplainer/issues"
 Changelog = "https://github.com/ZacharieBuisson1/mlexplainer/releases"
