@@ -270,51 +270,67 @@ d'intégration `dev`), commits conventionnels (`feat:`, `fix:`, `docs:`, `test:`
 
 ```
 mlexplainer/
-├── __init__.py                 API publique : les 4 classes ci-dessous, ShapWrapper, les bases
+├── __init__.py                 API publique : les 4 classes ci-dessous, ShapWrapper, les bases,
+│                               __version__ (importlib.metadata)
 ├── core/
 │   ├── base_explainer.py       BaseMLExplainer : validation des entrées, types de features
 │   ├── base_predictor.py       BaseMLPredictor : features lues sur le modèle, pipeline,
 │   │                           préparation d'une observation (dict ou DataFrame d'une ligne)
-│   └── base_text_explainer.py  BaseTextExplainer : tri des contributions, top N
-│                               (à déplacer dans interpretation/, avec ré-export : #58)
-├── explainers/
-│   ├── shap/wrapper.py         ShapWrapper : TreeExplainer(model_output="raw").calculate()
-│   ├── shap/binary.py          BinaryMLExplainer
-│   └── shap/multilabel.py      MultilabelMLExplainer (multiclasse en réalité)
+│   ├── base_text_explainer.py  BaseTextExplainer : tri des contributions, top N, format
+│   │                           des valeurs (à déplacer dans interpretation/ : #58)
+│   └── model.py                ClassifierModel : Protocol qui n'exige que predict_proba
+├── explainers/shap/
+│   ├── result.py               compute_shap() → ShapResult : point unique de normalisation SHAP
+│   ├── wrapper.py              ShapWrapper : façade de compatibilité (calculate, compute)
+│   ├── binary.py               BinaryMLExplainer
+│   └── multilabel.py           MultilabelMLExplainer (multiclasse en réalité)
 ├── predictors/
 │   ├── binary_predictor.py     BinaryMLPredictor
 │   └── multilabel_predictor.py MultilabelMLPredictor (multiclasse en réalité)
 ├── interpretation/             explications en langage naturel
 │   ├── text_explainer_template.py  TextExplainerTemplate : phrase fixe, fr/en, sans extra
 │   ├── text_explainer_llm.py       TextExplainerLLM : LLM Hugging Face local, extra [llm]
-│   └── model_cache.py              LLMModelCache : singleton, import paresseux de transformers/torch
+│   └── model_cache.py              LLMModelCache : cache borné, import paresseux de transformers/torch
 ├── validation/feature_interpretation.py   cœur de correctness_features()
-├── visualization/              shap_plots.py, target_plots.py : SHAP superposée au taux cible
-└── utils/                      data_processing.py, quantiles.py
+├── visualization/              shap_plots.py, target_plots.py : SHAP superposée au taux cible ;
+│                               _classes.py (alignement des classes) ; streamlit_display.py
+│                               (import paresseux de streamlit, demo_mode)
+└── utils/                      feature_types.py (split_feature_types), data_processing.py,
+                                quantiles.py (assign_groups, group_values)
 ```
 
 Ce qu'il faut savoir avant de modifier le code :
 
-- **Explainers** (analyse globale) : SHAP calculée à l'init sur tout `x_train` ;
-  `explain()` trace, appelle `plt.show()` et renvoie `None` ; `demo_mode=True` envoie les
-  figures à streamlit. `correctness_features(q)` renvoie `{feature: [tuples]}`, avec un
-  niveau `{classe: ...}` de plus en multiclasse.
+- **SHAP** : tout passe par `compute_shap()` (`explainers/shap/result.py`), qui renvoie
+  un `ShapResult` de forme `(n, features, sorties)` et ne garde par défaut que la classe
+  positive `model.classes_[1]` en binaire. Ne jamais réinterpréter la sortie brute de
+  `TreeExplainer` ailleurs.
+- **Explainers** (analyse globale) : copie défensive de `x_train`, SHAP calculée à
+  l'init sur `x_train[features]` ; les colonnes SHAP suivent `features`, pas les
+  colonnes de `x_train`. `features` doit contenir toutes les entrées du modèle.
+  `explain()` trace, appelle `plt.show()` et renvoie `None` (#60) ; `demo_mode=True`
+  envoie les figures à streamlit. `correctness_features(q)` renvoie
+  `{feature: [tuples]}`, avec un niveau `{classe: ...}` de plus en multiclasse ;
+  `q=None` groupe valeur par valeur (#59). En multiclasse, chaque classe de `y_train`
+  est alignée sur la classe du modèle (`visualization/_classes.py`).
 - **Predictors** (une observation) : renvoient `prediction`, `contributions`,
-  `values_before_processing`, `values_after_processing`. **Pas** de `base_value`, de
-  `contributions_pct` ni de `contributions_cumsum` (retirés : `docs/predictors_architecture.md`,
-  réintroduction discutée en D7). Contributions dans l'espace brut du modèle : log-odds pour
-  XGBoost et LightGBM, probabilité pour scikit-learn. En multiclasse, un dict par label et
-  les `values_*` à la racine. `predict_with_text_explanation()` vaut `mode="llm"` par défaut.
-- `ShapWrapper` n'a **ni cache ni `calculate_single()`**.
-- **Types de features** : numérique si dtype `int64` ou `float64`, catégorielle si
-  `category`. `string_features` est calculé puis ignoré : le texte n'est jamais expliqué.
-  Correction via `pandas.api.types` en #45.
-- **Trois normalisations SHAP divergentes** (explainer binaire, predictor binaire, predictor
-  multiclasse) : c'est la source des bugs critiques. Elles convergent vers
-  `compute_shap`/`ShapResult` en #53 ; ne pas en écrire une quatrième.
-- **Binaire et multiclasse sont dupliqués** (~150 lignes) : un correctif s'applique des deux
-  côtés, en attendant la base commune de #60.
-- « Multilabel » signifie multiclasse : le vrai multilabel échoue (renommage en #62).
+  `values_before_processing`, `values_after_processing`. **Pas** de `base_value` (#61,
+  D7). Contributions : valeurs SHAP brutes de `model.classes_[1]`, en log-odds pour le
+  boosting (XGBoost, LightGBM, CatBoost, gradient boosting scikit-learn), en probabilité
+  pour les forêts scikit-learn. En multiclasse, un dict par label et les `values_*` à la
+  racine. `predict_with_text_explanation()` vaut `mode="template"` par défaut.
+- **Texte** : les contributions sont citées en valeurs SHAP brutes signées
+  (`+0.53`), jamais en pourcentage ; `output_space` ajoute l'unité.
+  `TextExplainerLLM` a `trust_remote_code=False` par défaut.
+- **Types de features** (`utils/feature_types.py`, `pandas.api.types`) : numérique pour
+  tout dtype numérique non booléen (nullable compris, converti en `float64`) ;
+  catégorielle pour `category`, booléen et texte (`object`, `string`, `str` de pandas 3) ;
+  tout autre dtype est ignoré avec un `UserWarning`. Explainers et predictors partagent
+  cette détection.
+- **Binaire et multiclasse restent dupliqués** (explainers, plots) : un correctif
+  s'applique des deux côtés, en attendant la base commune de #60.
+- « Multilabel » signifie multiclasse : le vrai multilabel n'est pas supporté
+  (renommage en #62).
 - Il n'y a ni Strategy ni Factory pattern ; le Template Method se limite à deux méthodes
   abstraites. Ne pas documenter de motif qui n'existe pas.
 

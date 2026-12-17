@@ -4,8 +4,14 @@ Installation
 Requirements
 ------------
 
-MLExplainer requires **Python 3.12 or later**. Its runtime dependencies are numpy,
-pandas, matplotlib, scikit-learn and shap; they are installed automatically.
+MLExplainer requires **Python 3.12 or later**. Its runtime dependencies are
+installed automatically:
+
+* numpy ≥ 2.0
+* pandas ≥ 2.2 (pandas 3 is supported)
+* scikit-learn ≥ 1.4
+* matplotlib ≥ 3.8
+* shap ≥ 0.50 (the first version that reads models trained with xgboost ≥ 3.1)
 
 Install from PyPI
 -----------------

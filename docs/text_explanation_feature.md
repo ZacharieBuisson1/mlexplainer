@@ -6,7 +6,7 @@ MLExplainer now supports **automatic natural language generation** to explain mo
 
 ## Two Modes Available
 
-### 1. Template Mode (Recommended for Production)
+### 1. Template Mode (Default, Recommended for Production)
 
 **Fast, deterministic, no heavy dependencies**
 
@@ -29,10 +29,19 @@ result = predictor.predict_with_text_explanation(
 )
 
 print(result['explanation_text'])
-# Output: "La probabilité de Customer Churn est de 38%. Cette prédiction s'explique
-# principalement par nombre de produits (valeur: 1, contribution: +53%), statut de
-# membre actif (valeur: 1, contribution: -48%) et âge du client (valeur: 42, contribution: +24%)."
+# Output: "La probabilité de Customer Churn est de 38.0%. Cette prédiction s'explique
+# principalement par nombre de produits (valeur: 1, contribution: +0.53), statut de
+# membre actif (valeur: 1, contribution: -0.48) et âge du client (valeur: 42, contribution: +0.24)."
 ```
+
+`mode='template'` is the default of `predict_with_text_explanation()`.
+
+**Contributions are raw SHAP values, never percentages.** Their sign gives the
+direction of the impact and their absolute value its relative weight. For boosting
+models (XGBoost, LightGBM, CatBoost) they are log-odds: a contribution of +0.53 does
+not mean "+53 percentage points". Pass `output_space='log_odds'` or
+`output_space='probability'` to print the unit next to each value, e.g.
+`contribution: +0.53 (log-odds)`.
 
 **Advantages:**
 - ⚡ Instant generation (<50ms)
@@ -55,9 +64,12 @@ result = predictor.predict_with_text_explanation(
 
 print(result['explanation_text'])
 # Output: "La probabilité de sortie du client est de 38%. Le nombre de produits
-# souscrits augmente la probabilité (+53%), tandis que le statut de membre actif
-# la réduit (-48%). L'âge du client contribue également positivement (+24%)."
+# souscrits augmente la probabilité, tandis que le statut de membre actif la réduit.
+# L'âge du client contribue également à l'augmenter."
 ```
+
+The prompt gives the LLM the raw SHAP values and forbids it to express a contribution
+as a percentage: only the predicted probability is one.
 
 **Advantages:**
 - 🧠 Intelligent variable name reformulation
@@ -67,8 +79,11 @@ print(result['explanation_text'])
 
 **Requirements:**
 ```bash
-poetry install --with llm
+pip install "mlexplainer[llm]"
 ```
+
+The model's own Python code is never run unless you pass `trust_remote_code=True` to
+`TextExplainerLLM`.
 
 **Note:** First run downloads the model (~1.5GB). Subsequent runs are fast (~2-5s) thanks to caching.
 
@@ -93,7 +108,7 @@ mlexplainer/
 
 - **Template Method Pattern**: `BaseTextExplainer` defines the explanation interface
 - **Singleton Pattern**: `LLMModelCache` ensures models are loaded only once
-- **Strategy Pattern**: Swap between template and LLM modes seamlessly
+- **Mode switch**: `predict_with_text_explanation(mode=...)` picks the template or the LLM explainer
 
 ## LLM Configuration
 
@@ -133,6 +148,7 @@ explanation = custom_explainer.generate_explanation(
 
 The LLM mode uses **highly structured prompts** to ensure:
 - Consistent format: Always starts with "La probabilité de X est de Y%"
+- No percentages for contributions: only the predicted probability is a percentage
 - Smart reformulation: Only reformulates obvious technical names
 - Ambiguous names preserved: `Geography_France` stays as-is if unclear
 - Professional tone: Balanced between technical accuracy and accessibility
@@ -142,7 +158,8 @@ Example prompt structure:
 System: You are an expert in predictive analysis...
 Rules:
 - Always start with "The probability of [target] is X%."
-- Mention EXACTLY the 3 factors listed
+- Mention EXACTLY the {n_factors} factors listed, in order
+- NEVER express a contribution as a percentage
 - Reformulate ONLY if obvious (NumOfProducts → number of products)
 - Keep ambiguous names AS IS (feature_x123 → feature_x123)
 ...
@@ -193,11 +210,12 @@ result = predictor.predict_with_contributions(observation)
 ```python
 result = predictor.predict_with_text_explanation(
     observation,
-    mode='template',  # or 'llm'
+    mode='template',  # default; or 'llm'
     top_n=3,
     language='fr'
 )
 # Returns: {'prediction': 0.78, 'contributions': {...},
+#           'values_before_processing': {...}, 'values_after_processing': {...},
 #           'explanation_text': "...", 'top_features': [...]}
 ```
 

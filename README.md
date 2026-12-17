@@ -24,7 +24,9 @@ scikit-learn forests and boosting) and offers two complementary tools:
 
 ## Installation
 
-MLExplainer requires **Python 3.12 or later**.
+MLExplainer requires **Python 3.12 or later**, with numpy ≥ 2.0, pandas ≥ 2.2 (pandas 3
+is supported), scikit-learn ≥ 1.4, matplotlib ≥ 3.8 and shap ≥ 0.50. These are
+installed automatically.
 
 ```bash
 pip install mlexplainer
@@ -72,31 +74,31 @@ explainer = BinaryMLExplainer(
 # One global importance chart, then one chart per feature (target rate vs SHAP values).
 explainer.explain(q=10)
 
-# For each feature, a list of (lower_bound, upper_bound, is_consistent) per quantile.
+# For each feature, a list of (lower_bound, upper_bound, is_consistent) per quantile:
+# is_consistent is True when the SHAP values and the observed target rate agree.
 checks = explainer.correctness_features(q=10)
 ```
 
 `explain()` draws matplotlib figures and calls `plt.show()`: run it in a notebook or
 with an interactive backend. It returns `None`.
 
-Known limitations in this version, each tracked by an issue:
+`features` lists the model's input columns, in any order; `x_train` may hold other
+columns. Numeric columns of any width (including nullable `Int64` and `Float64`) are
+explained by quantiles. `category`, boolean and text columns (`object`, `string`, and
+the pandas 3 `str` dtype) are explained category by category, with missing values as
+a category of their own. Features of any other dtype, such as datetimes, are skipped
+with a warning. The explainer works on a copy and never modifies your DataFrame.
 
-- Pass **all the columns of `x_train`, in the same order**, as `features`. A subset
-  can attribute SHAP values to the wrong feature
-  ([#46](https://github.com/ZacharieBuisson1/mlexplainer/issues/46)).
-- Only numeric columns (`int64`, `float64`) and `category` columns are explained.
-  Other dtypes, including text columns, are skipped silently
-  ([#45](https://github.com/ZacharieBuisson1/mlexplainer/issues/45)).
-- `explain()` converts the `category` columns of `x_train` to strings in place: pass
-  a copy (`x_train.copy()`) if you reuse the DataFrame with the model afterwards
-  ([#48](https://github.com/ZacharieBuisson1/mlexplainer/issues/48)).
-- Give `y_train` a name and numeric values
-  ([#49](https://github.com/ZacharieBuisson1/mlexplainer/issues/49)).
+Known limitations in this version, tracked for 2.0.0:
+
+- `explain()` calls `plt.show()` and returns `None` instead of the figures
+  ([#60](https://github.com/ZacharieBuisson1/mlexplainer/issues/60)).
+- `features` must contain every input of the model: a subset makes the model raise
+  an error. The explainers do not read the feature names from the model yet
+  ([#62](https://github.com/ZacharieBuisson1/mlexplainer/issues/62)).
 - Pass an explicit `q` to `correctness_features()`: the default `q=None` creates one
-  group per distinct value
-  ([#59](https://github.com/ZacharieBuisson1/mlexplainer/issues/59)), and missing
-  values distort the result
-  ([#52](https://github.com/ZacharieBuisson1/mlexplainer/issues/52)).
+  group per distinct value. The result is a dict of tuples, not a DataFrame
+  ([#59](https://github.com/ZacharieBuisson1/mlexplainer/issues/59)).
 
 ## Explain a single prediction
 
@@ -118,18 +120,36 @@ The result also contains `values_before_processing` and `values_after_processing
 from the model; `x_train` is the data the model was trained on, **after**
 preprocessing.
 
-Contributions are in the model's raw output space: **log-odds** for XGBoost and
-LightGBM, so they add up to `logit(prediction)` minus the SHAP base value, not to the
-probability. They are not percentages. With scikit-learn models,
-`BinaryMLPredictor` currently returns the contributions of class 0, so their sign is
-inverted ([#54](https://github.com/ZacharieBuisson1/mlexplainer/issues/54)).
+Contributions are raw SHAP values for the positive class (`model.classes_[1]`), in
+the space the model's trees work in: **log-odds** for XGBoost, LightGBM, CatBoost and
+scikit-learn gradient boosting, **probability** for scikit-learn random forests.
+Added to the SHAP base value, they give `logit(prediction)` in the first case and
+`prediction` in the second. They are not percentages. The base value is not part of
+the result yet ([#61](https://github.com/ZacharieBuisson1/mlexplainer/issues/61)).
 
-For a short sentence instead of numbers, `predict_with_text_explanation()` accepts
-`mode="template"` (no extra needed) or `mode="llm"` (the default, which requires
-`mlexplainer[llm]` and downloads a model on first use).
+For a short sentence instead of numbers, use `predict_with_text_explanation()`. The
+default `mode="template"` fills a fixed sentence in French or English (`language=`)
+and needs no extra; `mode="llm"` asks a local Hugging Face model to write it, which
+requires `mlexplainer[llm]` and downloads the model on first use. In both modes the
+sentence quotes the raw SHAP values, e.g. `contribution: -0.38`.
+
+```python
+result = predictor.predict_with_text_explanation(
+    {"age": 0.5, "income": -1.2, "tenure": 0.3, "balance": 2.0},
+    language="en",
+    target_name="churn",
+)
+print(result["explanation_text"])
+# e.g. The probability of churn is 27.7%. This prediction is mainly explained by ...
+```
 
 `MultilabelMLPredictor(model, x_train, label_names=[...])` does the same for
-multiclass models and returns one entry per class.
+multiclass models and returns one entry per class, in the order of
+`model.classes_`. Despite their name, the `Multilabel*` classes handle multiclass
+targets (one label among several per row); true multilabel models are not supported
+([#62](https://github.com/ZacharieBuisson1/mlexplainer/issues/62)). Categories unseen
+during training are not reported yet
+([#61](https://github.com/ZacharieBuisson1/mlexplainer/issues/61)).
 
 ## Contributing
 
