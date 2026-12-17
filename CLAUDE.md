@@ -132,7 +132,7 @@ Remember: Your role is to orchestrate, not implement. You ensure the right speci
 `mlexplainer` est une **bibliothèque publiée sur PyPI**, pas une application :
 interprétabilité de modèles tabulaires à base d'arbres (XGBoost, LightGBM, CatBoost,
 forêts et boosting scikit-learn) par les valeurs de Shapley (`shap.TreeExplainer`).
-Licence MIT, Python ≥ 3.12, version cible 1.1.0.
+Licence MIT, Python ≥ 3.12, version cible 1.2.0.
 
 Chaque choix se juge du point de vue de l'utilisateur qui fait `pip install mlexplainer`
 dans son propre environnement : ses versions de pandas et de shap, sans nos outils de
@@ -236,7 +236,7 @@ uv run ruff check .               # PAS `ruff check mlexplainer/` : tests/ et do
 uv run ruff format --check .
 uv run ty check                   # sans chemin, donc tests/ inclus (bloquant)
 uv audit --locked --preview-features audit-command
-uv run pytest --cov --cov-report=term-missing --cov-fail-under=60
+uv run pytest --cov --cov-report=term-missing --cov-fail-under=63
 # Le wheel s'importe seul, sans groupes de dev ni extras.
 # Ce test aurait détecté les 1.0.x cassées par `import streamlit`.
 uv build --no-sources
