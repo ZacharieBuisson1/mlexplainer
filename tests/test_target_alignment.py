@@ -87,7 +87,7 @@ def test_binary_explainer_with_unnamed_or_homonym_target(name):
     )
     results = explainer.correctness_features(q=5)
     with patch("matplotlib.pyplot.show"):
-        explainer.explain()
+        explainer.explain(show=True)
 
     # modality "a" always has the positive class: above the mean, and the model
     # learnt it

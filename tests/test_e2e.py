@@ -125,7 +125,7 @@ def test_binary_shap_follow_features_not_x_train_columns(shown_figures):
     assert consistent(correctness["a"])
     assert consistent(correctness["b"])
 
-    explainer.explain()
+    explainer.explain(show=True)
 
     for j, feature in enumerate(features):
         (points,) = scatter_points(figure_of(shown_figures, feature))
@@ -183,7 +183,7 @@ def test_multiclass_shap_follow_features_not_x_train_columns(shown_figures):
     correctness = explainer.correctness_features(q=5)
     assert set(correctness) == set(features)
 
-    explainer.explain()
+    explainer.explain(show=True)
 
     points = scatter_points(figure_of(shown_figures, "a"))
     assert len(points) == 3
@@ -220,7 +220,7 @@ def test_multiclass_classes_follow_model_classes(shown_figures):
         model=model,
         global_explainer=False,
     )
-    explainer.explain(["a"])
+    explainer.explain(["a"], show=True)
 
     assert list(explainer.modalities) == list(model.classes_) == [0, 1, 2]
     figure = figure_of(shown_figures, "a")
@@ -280,7 +280,7 @@ def test_binary_non_numeric_labels_use_positive_class(shown_figures):
     assert explainer.ymean_train == pytest.approx((y == "yes").mean())
     # Same answers as with 0/1 labels (it raised TypeError on y.mean() before)
     assert explainer.correctness_features(q=5) == reference.correctness_features(q=5)
-    explainer.explain()
+    explainer.explain(show=True)
 
 
 # --- #51 (B12): global importance and title ------------------------------------
@@ -304,7 +304,7 @@ def test_multiclass_global_importance_abs_then_mean(shown_figures):
 
     MulticlassMLExplainer(
         x_train=x, y_train=y, features=features, model=model, local_explainer=False
-    ).explain()
+    ).explain(show=True)
 
     title, bars = global_bars(shown_figures[0])
     assert title == (
@@ -324,7 +324,7 @@ def test_binary_global_importance(shown_figures):
 
     BinaryMLExplainer(
         x_train=x, y_train=y, features=features, model=model, local_explainer=False
-    ).explain()
+    ).explain(show=True)
 
     _, bars = global_bars(shown_figures[0])
     assert bars == pytest.approx(expected, rel=1e-5)
@@ -364,7 +364,7 @@ def test_explain_does_not_modify_user_dataframe(shown_figures, explainer_class):
     snapshot = x.copy()
 
     explainer = explainer_class(x_train=x, y_train=y, features=features, model=model)
-    explainer.explain()
+    explainer.explain(show=True)
     explainer.correctness_features(q=5)
 
     pd.testing.assert_frame_equal(x, snapshot)  # values and dtypes
@@ -384,7 +384,7 @@ def test_categorical_plot_shap_values(shown_figures):
 
     BinaryMLExplainer(
         x_train=x, y_train=y, features=features, model=model, global_explainer=False
-    ).explain()
+    ).explain(show=True)
 
     (points,) = scatter_points(figure_of(shown_figures, "color"))
     np.testing.assert_allclose(points[:, 1], expected[:, 1], rtol=1e-6)
@@ -408,7 +408,7 @@ def test_multiclass_text_labels(shown_figures):
         x_train=x, y_train=y, features=features, model=model, global_explainer=False
     )
     correctness = explainer.correctness_features(q=5)
-    explainer.explain(["a"])
+    explainer.explain(["a"], show=True)
 
     assert list(explainer.modalities) == ["high", "low", "mid"]  # model.classes_
     assert consistent(correctness["a"]["high"])

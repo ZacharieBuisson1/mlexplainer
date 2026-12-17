@@ -229,7 +229,7 @@ def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
         patch("matplotlib.pyplot.show"),
         patch("matplotlib.pyplot.subplots", wraps=plt.subplots) as spy,
     ):
-        explainer.explain()
+        explainer.explain(show=True)
     # one figure for the global importance, one per explained feature
     assert spy.call_count == 3
 

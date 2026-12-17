@@ -93,7 +93,8 @@ class TestBinaryMLExplainer(unittest.TestCase):
 
     @patch("mlexplainer.explainers.shap.binary.compute_shap")
     @patch("mlexplainer.explainers.shap.binary.plt")
-    def test_explain_global_only(self, mock_plt, mock_compute_shap):
+    @patch("mlexplainer.core.base_explainer.plt")
+    def test_explain_global_only(self, mock_display_plt, mock_plt, mock_compute_shap):
         """Test explain method with global explainer only."""
         mock_compute_shap.return_value = self.mock_shap_result
 
@@ -111,10 +112,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
             local_explainer=False,
         )
 
-        explainer.explain()
+        explainer.explain(show=True)
 
         # Should call plotting functions
-        self.assertTrue(mock_plt.show.called)
+        self.assertTrue(mock_display_plt.show.called)
         self.assertTrue(mock_plt.subplots.called)
 
     @patch("mlexplainer.explainers.shap.binary.compute_shap")
@@ -153,7 +154,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
             local_explainer=True,
         )
 
-        explainer.explain()
+        explainer.explain(show=True)
 
         # Should call numerical plotting functions
         self.assertTrue(mock_target_plot.called)
@@ -195,7 +196,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
             local_explainer=True,
         )
 
-        explainer.explain()
+        explainer.explain(show=True)
 
         # Should call categorical plotting functions
         self.assertTrue(mock_target_plot.called)

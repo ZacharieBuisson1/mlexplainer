@@ -8,9 +8,11 @@ methods to explain numerical and categorical features using SHAP values.
 """
 
 import warnings
+from typing import Any, Literal, overload
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.figure import Figure
 from pandas import DataFrame, Index, Series
 
 from mlexplainer._deprecation import deprecate_positional_args, warn_deprecated
@@ -27,7 +29,6 @@ from mlexplainer.visualization import (
     plot_shap_values_numerical_multilabel,
 )
 from mlexplainer.visualization._classes import iter_targets, sorted_labels
-from mlexplainer.visualization.streamlit_display import show_in_streamlit
 
 
 class MulticlassMLExplainer(BaseMLExplainer):
@@ -126,31 +127,86 @@ class MulticlassMLExplainer(BaseMLExplainer):
             return np.asarray(classes)
         return labels
 
-    def explain(self, features_to_explain: list[str] | None = None, **kwargs):
+    @overload
+    def explain(
+        self,
+        features_to_explain: list[str] | None = None,
+        *,
+        show: Literal[False],
+        **kwargs: Any,
+    ) -> dict[str, Figure]: ...
+
+    @overload
+    def explain(
+        self,
+        features_to_explain: list[str] | None = None,
+        *,
+        show: Literal[True] | None = None,
+        **kwargs: Any,
+    ) -> None: ...
+
+    @overload
+    def explain(
+        self,
+        features_to_explain: list[str] | None = None,
+        *,
+        show: bool | None = None,
+        **kwargs: Any,
+    ) -> dict[str, Figure] | None: ...
+
+    def explain(
+        self,
+        features_to_explain: list[str] | None = None,
+        *,
+        show: bool | None = None,
+        **kwargs: Any,
+    ) -> dict[str, Figure] | None:
         """Explain the features for multiclass classification.
         This method interprets the features based on the training data and SHAP values.
 
         Args:
+            features_to_explain (list[str] | None): List of feature names to
+                explain. Defaults to all the features of the explainer.
+            show (bool | None): ``False`` returns the figures without displaying
+                them (the 2.0 behaviour). ``True`` displays each figure with
+                ``plt.show()`` and returns None. ``None`` (default) does the same
+                as ``True`` with a ``FutureWarning``: the default becomes
+                ``False`` in 2.0.0.
             **kwargs: Additional keyword arguments for customization, such as:
+
                 - figsize: Tuple for figure size (default: (15, 8))
                 - dpi: Dots per inch for the plot (default: 100)
                 - q: Number of quantiles for plotting (default: 20)
                 - threshold_nb_values: Threshold for number of values in categorical
                   features (default: 15)
+                - demo_mode: Deprecated, also render each figure in Streamlit.
+
+        Returns:
+            dict[str, Figure] | None: With ``show=False``, the figures: key
+            ``"global"`` for the global importance (if ``global_explainer``),
+            then one key per explained feature, in the order of
+            ``features_to_explain``. None otherwise.
         """
+        show = self._resolve_show(show, kwargs)
         if features_to_explain is None:
             features_to_explain = self.features
 
+        figures: dict[str, Figure] = {}
         if self.global_explainer:
             # plot a global features importance
-            self._explain_global_features(**kwargs)
+            figures["global"] = self._explain_global_features(show=show, **kwargs)
 
         if self.local_explainer:
             # check if num features are corrects
-            self._explain_numerical(features_to_explain, **kwargs)
+            local = self._explain_numerical(features_to_explain, show=show, **kwargs)
 
             # check if cat features are corrects
-            self._explain_categorical(features_to_explain, **kwargs)
+            local.update(
+                self._explain_categorical(features_to_explain, show=show, **kwargs)
+            )
+            figures.update({f: local[f] for f in features_to_explain if f in local})
+
+        return None if show else figures
 
     def correctness_features(
         self,
@@ -199,7 +255,7 @@ class MulticlassMLExplainer(BaseMLExplainer):
             results[feature] = feature_results
         return results
 
-    def _explain_global_features(self, **kwargs):
+    def _explain_global_features(self, show: bool, **kwargs: Any) -> Figure:
         """Interpret global features for multiclass classification.
         This method calculates and plots the global feature importance based on
         SHAP values.
@@ -245,13 +301,12 @@ class MulticlassMLExplainer(BaseMLExplainer):
                 va="center",
             )
 
-        demo_mode = kwargs.get("demo_mode", False)
-        if demo_mode:
-            show_in_streamlit(fig)
+        self._display_figure(fig, show=show, close=False, **kwargs)
+        return fig
 
-        plt.show()
-
-    def _explain_numerical(self, features_to_explain: list[str], **kwargs):
+    def _explain_numerical(
+        self, features_to_explain: list[str], show: bool, **kwargs: Any
+    ) -> dict[str, Figure]:
         """Interpret numerical features for multiclass classification.
         This method calculates and plots the relationship between numerical features,
         target values, and SHAP values.
@@ -269,6 +324,7 @@ class MulticlassMLExplainer(BaseMLExplainer):
             if feature in self.numerical_features
         ]
 
+        figures: dict[str, Figure] = {}
         for feature in numerical_features_to_explain:
             min_value_train, max_value_train = calculate_min_max_value(
                 self.x_train, feature
@@ -307,14 +363,13 @@ class MulticlassMLExplainer(BaseMLExplainer):
                 modalities=self.modalities,
             )
 
-            demo_mode = kwargs.get("demo_mode", False)
-            if demo_mode:
-                show_in_streamlit(fig)
+            self._display_figure(fig, show=show, close=True, **kwargs)
+            figures[feature] = fig
+        return figures
 
-            plt.show()
-            plt.close()
-
-    def _explain_categorical(self, features_to_explain: list[str], **kwargs):
+    def _explain_categorical(
+        self, features_to_explain: list[str], show: bool, **kwargs: Any
+    ) -> dict[str, Figure]:
         """Interpret categorical features for multiclass classification.
         This method calculates and plots the relationship between categorical features,
         target values, and SHAP values.
@@ -331,6 +386,7 @@ class MulticlassMLExplainer(BaseMLExplainer):
             if feature in self.categorical_features
         ]
 
+        figures: dict[str, Figure] = {}
         for feature in categorical_features_to_explain:
             # Plot feature-target relationship with SHAP values
             figsize = kwargs.get("figsize", (15, 8))
@@ -365,12 +421,9 @@ class MulticlassMLExplainer(BaseMLExplainer):
                 modalities=self.modalities,
             )
 
-            demo_mode = kwargs.get("demo_mode", False)
-            if demo_mode:
-                show_in_streamlit(fig)
-
-            plt.show()
-            plt.close()
+            self._display_figure(fig, show=show, close=True, **kwargs)
+            figures[feature] = fig
+        return figures
 
 
 class MultilabelMLExplainer(MulticlassMLExplainer):

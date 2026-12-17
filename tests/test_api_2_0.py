@@ -8,12 +8,22 @@ Each opt-in runs without any warning under ``warnings.simplefilter("error")``.
 
 import importlib
 import inspect
+import sys
+import types
 import warnings
 from typing import Any
 
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
+import shap
+from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
 from sklearn.ensemble import RandomForestClassifier
 from xgboost import XGBClassifier
 
@@ -212,3 +222,122 @@ def test_depr_positional_decorator_keeps_signature(cls):
     assert parameters[0] == "self"
     assert "x_train" in parameters
     assert "args" not in parameters
+
+
+# --- explain(show=...) and demo_mode (#60) -----------------------------------
+
+
+@pytest.fixture
+def shown(monkeypatch):
+    """Record the figures passed to plt.show() instead of displaying them."""
+    figures = []
+    monkeypatch.setattr(plt, "show", lambda *a, **k: figures.append(plt.gcf()))
+    yield figures
+    plt.close("all")
+
+
+@pytest.fixture
+def no_show(monkeypatch):
+    """plt.show() must not be called at all."""
+
+    def fail(*args, **kwargs):
+        raise AssertionError("plt.show() called")
+
+    monkeypatch.setattr(plt, "show", fail)
+    yield
+    plt.close("all")
+
+
+def make_explainer(
+    kind: str, **kwargs: Any
+) -> BinaryMLExplainer | MulticlassMLExplainer:
+    x, y_binary, y_multi = make_data()
+    if kind == "binary":
+        return BinaryMLExplainer(
+            x_train=x,
+            y_train=y_binary,
+            features=list(x.columns),
+            model=xgb().fit(x, y_binary),
+            **kwargs,
+        )
+    return MulticlassMLExplainer(
+        x_train=x,
+        y_train=y_multi,
+        features=list(x.columns),
+        model=xgb().fit(x, y_multi),
+        **kwargs,
+    )
+
+
+def global_bars(fig: Figure) -> dict[str, float]:
+    """Bar widths of the global importance figure, by feature."""
+    fig.canvas.draw()
+    (ax,) = fig.axes
+    labels = [t.get_text() for t in ax.get_yticklabels()]
+    widths = [p.get_width() for p in ax.patches if isinstance(p, Rectangle)]
+    return dict(zip(labels, widths, strict=True))
+
+
+@pytest.mark.parametrize("kind", ["binary", "multiclass"])
+def test_depr_explain_show_false(kind, no_show):
+    explainer = make_explainer(kind)
+    n_open = len(plt.get_fignums())
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        figures = explainer.explain(["c", "a"], show=False, q=5)
+
+    # "global" first, then the features in the order asked for
+    assert list(figures) == ["global", "c", "a"]
+    assert all(isinstance(fig, Figure) for fig in figures.values())
+    # none of them is closed: the caller owns them
+    assert all(plt.fignum_exists(fig.number) for fig in figures.values())
+    assert len(plt.get_fignums()) == n_open + 3
+
+    # values: the global bars are the relative mean |SHAP|, computed here with
+    # shap directly (abs, then mean over samples and classes)
+    raw = np.asarray(shap.TreeExplainer(explainer.model).shap_values(explainer.x_train))
+    importance = np.abs(raw).reshape(raw.shape[0], raw.shape[1], -1).mean(axis=(0, 2))
+    expected = dict(
+        zip(explainer.features, 100 * importance / importance.sum(), strict=True)
+    )
+    assert global_bars(figures["global"]) == pytest.approx(expected, rel=1e-5)
+
+
+def test_depr_explain_show_false_without_global(no_show):
+    explainer = make_explainer("binary", global_explainer=False)
+    figures = explainer.explain(show=False)
+    assert list(figures) == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize("kind", ["binary", "multiclass"])
+def test_depr_explain_without_show_warns_and_keeps_1_1_behaviour(kind, shown):
+    explainer = make_explainer(kind)
+    with pytest.warns(FutureWarning, match="show=False") as record:
+        result = explainer.explain(["a", "c"])
+    assert_points_at_this_file(record)
+    assert result is None
+    # one plt.show() per figure, global first: as in 1.1.0
+    assert len(shown) == 3
+    assert shown[0].axes[0].get_title().startswith("Global Feature Importance")
+
+
+def test_depr_explain_show_true_does_not_warn(shown):
+    explainer = make_explainer("binary")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert explainer.explain(["a"], show=True) is None
+    assert len(shown) == 2
+
+
+def test_depr_explain_demo_mode_warns(monkeypatch, no_show):
+    received: list[Figure] = []
+    fake_streamlit: Any = types.ModuleType("streamlit")
+    fake_streamlit.pyplot = received.append
+    monkeypatch.setitem(sys.modules, "streamlit", fake_streamlit)
+    explainer = make_explainer("binary", global_explainer=False)
+
+    with pytest.warns(DeprecationWarning, match="st.pyplot") as record:
+        figures = explainer.explain(["a"], show=False, demo_mode=True)
+    assert_points_at_this_file(record)
+    assert received == [figures["a"]]
