@@ -241,8 +241,8 @@ def test_multiclass_correctness_independent_of_label_order():
 
     assert unsorted_result == sorted_result
     # `a` drives class 2 up and class 0 down: consistent on every slice
-    assert all(ok for *_, ok in unsorted_result["a"][0])
-    assert all(ok for *_, ok in unsorted_result["a"][2])
+    assert consistent(unsorted_result["a"][0])
+    assert consistent(unsorted_result["a"][2])
 
 
 def test_binary_non_numeric_labels_use_positive_class(shown_figures):
