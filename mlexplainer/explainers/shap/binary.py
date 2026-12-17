@@ -7,10 +7,10 @@ from typing import Callable, List, Optional, Union
 
 import matplotlib.pyplot as plt
 from pandas import DataFrame, Series
-from streamlit import pyplot
 
 from mlexplainer.core import BaseMLExplainer
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
+from mlexplainer.visualization.streamlit_display import show_in_streamlit
 from mlexplainer.visualization import (
     plot_feature_target_categorical_binary,
     plot_feature_target_numerical_binary,
@@ -200,7 +200,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
         demo_mode = kwargs.get("demo_mode", False)
         if demo_mode:
-            pyplot(fig)
+            show_in_streamlit(fig)
 
         plt.show()
 
@@ -261,7 +261,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
             demo_mode = kwargs.get("demo_mode", False)
             if demo_mode:
-                pyplot(fig)
+                show_in_streamlit(fig)
 
             plt.show()
             plt.close()
@@ -304,7 +304,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
             demo_mode = kwargs.get("demo_mode", False)
             if demo_mode:
-                pyplot(fig)
+                show_in_streamlit(fig)
 
             plt.show()
             plt.close()

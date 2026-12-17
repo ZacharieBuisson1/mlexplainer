@@ -7,10 +7,10 @@ from typing import Callable, List, Union
 
 import matplotlib.pyplot as plt
 from pandas import DataFrame, Series
-from streamlit import pyplot
 
 from mlexplainer.core import BaseMLExplainer
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
+from mlexplainer.visualization.streamlit_display import show_in_streamlit
 from mlexplainer.visualization import (
     plot_feature_target_numerical_multilabel,
     plot_feature_target_categorical_multilabel,
@@ -222,7 +222,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
 
         demo_mode = kwargs.get("demo_mode", False)
         if demo_mode:
-            pyplot(fig)
+            show_in_streamlit(fig)
 
         plt.show()
 
@@ -282,7 +282,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
 
             demo_mode = kwargs.get("demo_mode", False)
             if demo_mode:
-                pyplot(fig)
+                show_in_streamlit(fig)
 
             plt.show()
             plt.close()
@@ -334,7 +334,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
 
             demo_mode = kwargs.get("demo_mode", False)
             if demo_mode:
-                pyplot(fig)
+                show_in_streamlit(fig)
 
             plt.show()
             plt.close()
