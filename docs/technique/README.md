@@ -2,10 +2,16 @@
 
 > Date : 2026-12-17 · Branche auditée : `dev` (commit `3075d63`, même contenu que la 1.0.2 publiée)
 
+> **État au 2026-12-17 : les jalons 0 et 1 sont livrés.** La 1.0.3 (hotfix) et la 1.1.0 sont publiées sur PyPI. La suite (audit des anciens tickets de 2025, 1.2.0 de transition, 2.0.0, 2.1.0 et 2.2.0) est décrite dans [03-evolutions.md](03-evolutions.md).
+
 Cette synthèse s'appuie sur deux documents détaillés :
 
 - [01-modernisation.md](01-modernisation.md) : packaging, dépendances, outillage qualité, CI/CD, docs.
 - [02-audit-code.md](02-audit-code.md) : bugs, redondance, complexité, tests.
+
+Un troisième document prend le relais après la 1.1.0 :
+
+- [03-evolutions.md](03-evolutions.md) : audit des tickets ouverts en 2025, dette de dépréciation, feuille de route 1.2.0 → 2.2.0.
 
 Les identifiants de ce document renvoient à ces deux fichiers. Par exemple, `01-B1` est le constat B1 de `01-modernisation.md`, et `02-C2` le constat C2 de `02-audit-code.md`.
 
@@ -49,11 +55,15 @@ Les identifiants de ce document renvoient à ces deux fichiers. Par exemple, `01
 
 **Ordre retenu : l'outillage d'abord, les correctifs ensuite.** La CI actuelle ne valide rien. On remet donc d'abord en place uv, une CI minimale et ruff, en quelques heures. Chaque correctif de bug arrive ensuite avec son test de non-régression, sur une base déjà formatée et sans conflit de diff massif. La seule exception est le bug streamlit (01-B1, 02-B1), corrigé dans la PR de migration elle-même, car le smoke test du wheel l'exige.
 
-### Jalon 0 : hotfix 1.0.3 (facultatif, environ 1 h)
+### Jalon 0 : hotfix 1.0.3 (facultatif, environ 1 h) : ✅ livré
+
+> Publiée sur PyPI le 2026-12-17 (#40).
 
 À partir du tag `1.0.2` : import paresseux de streamlit et retrait de `coverage` des dépendances. On garde Python 3.11 et la publication manuelle. Cette version rend une release importable aux utilisateurs restés en 3.11 (01 §4, PR 0).
 
-### Jalon 1 : 1.1.0, sans rupture d'API (environ 6 à 8 jours)
+### Jalon 1 : 1.1.0, sans rupture d'API (environ 6 à 8 jours) : ✅ livré
+
+> Publiée sur PyPI le 2026-12-17 (#41 à #57). Restent #58, dont l'inventaire est fait, et #86, tous deux reportés en 1.2.0. Les `DeprecationWarning` prévus pour la 2.0.0 n'ont pas été livrés : voir [03-evolutions.md](03-evolutions.md) §3.
 
 | # | PR | Contenu | Source | Effort |
 |---|---|---|---|---|
@@ -74,6 +84,8 @@ Les PR 2 à 7 forment le chemin critique. Les PR 9 et 11 peuvent avancer en para
 
 ### Jalon 2 : 2.0.0, ruptures d'API (environ 4 à 6 jours)
 
+> Précédé d'une 1.2.0 de transition, qui livre les avertissements et l'opt-in de chaque rupture, puis suivi des 2.1.0 et 2.2.0 : voir [03-evolutions.md](03-evolutions.md) §4.
+
 | # | PR | Contenu | Source | Effort |
 |---|---|---|---|---|
 | 12 | Validation | Réécriture par `groupby` (02-C5, ≈190 → ≈40 lignes), retour en DataFrame, `q=None` adaptatif (D8) | 02 PR 5 | M |
@@ -81,7 +93,7 @@ Les PR 2 à 7 forment le chemin critique. Les PR 9 et 11 peuvent avancer en para
 | 14 | Predictors | Hiérarchie unifiée (02-C6, C7), `base_value` et `output_space` (02-B9), catégories inconnues (02-B11), sortie multiclasse restructurée | 02 PR 7 | M |
 | — | Renommages et signatures | Multilabel → Multiclass avec alias dépréciés, ordre des arguments harmonisé, auto-détection des features (D6, D9) | 02 §5 | S |
 
-Les `DeprecationWarning` posés en 1.1.0 annoncent chacune de ces ruptures.
+Les avertissements posés en 1.2.0 (ticket des dépréciations, [03-evolutions.md](03-evolutions.md) §3) annoncent chacune de ces ruptures.
 
 ---
 
@@ -102,6 +114,8 @@ Les `DeprecationWarning` posés en 1.1.0 annoncent chacune de ces ruptures.
 | D11 | Préfixe des tags | **Garder `1.1.0` sans `v`** | Continuité avec les tags existants ; le `release.yml` proposé (01 §3.3) filtre déjà ce motif |
 | D12 | Notebooks | **Les supprimer, sans réécrire l'historique** | 10,5 Mo inutiles ; réécrire l'historique ne vaut le coût que si la taille du clone gêne |
 | D13 | Typage : ty ou mypy | **ty**, avec un job mypy non bloquant si un utilisateur le demande | Cohérent avec feedwren, ty détecte au moins autant que mypy (29 diagnostics contre 19). ty 1.x est jeune, d'où l'épinglage par le lock |
+
+Les décisions D14 à D16 (catégorie des avertissements, métrique de drift SHAP, choix automatique de `q`) sont proposées dans [03-evolutions.md](03-evolutions.md) §5.
 
 ---
 
