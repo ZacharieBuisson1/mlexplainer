@@ -67,6 +67,10 @@ class BinaryMLExplainer(BaseMLExplainer):
                 "values."
             )
 
+        # Defensive copy: the explainer never modifies the user's DataFrame
+        if x_train is not None:
+            x_train = x_train.copy()
+
         super().__init__(
             x_train,
             y_train,
@@ -300,17 +304,21 @@ class BinaryMLExplainer(BaseMLExplainer):
 
             color = kwargs.get("color", (0.28, 0.18, 0.71))
 
-            # little refactorization for missing values and interpretability
-            self.x_train[feature] = self.x_train[feature].astype(str)
-            self.x_train[feature] = self.x_train[feature].fillna("missing_value")
-
-            ax = plot_feature_target_categorical_binary(
-                self.x_train, self._y_binary, feature, ax, color
+            # Local copy, never the user's DataFrame: labels as strings, missing
+            # values as an explicit category (fillna before the cast, else NaN
+            # would become the string "nan").
+            x_plot = self.x_train[self.features].copy()
+            x_plot[feature] = (
+                x_plot[feature].astype("string").fillna("missing_value").astype(str)
             )
 
-            # x_train restricted to `features`: its columns match the SHAP columns
+            ax = plot_feature_target_categorical_binary(
+                x_plot, self._y_binary, feature, ax, color
+            )
+
+            # x_plot is restricted to `features`: its columns match the SHAP ones
             ax, _ = plot_shap_values_categorical_binary(
-                self.x_train[self.features], feature, self.shap_values_train, ax
+                x_plot, feature, self.shap_values_train, ax
             )
 
             demo_mode = kwargs.get("demo_mode", False)
