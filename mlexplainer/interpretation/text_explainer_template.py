@@ -34,18 +34,19 @@ class TextExplainerTemplate(BaseTextExplainer):
         ),
     }
 
+    # {contrib} is the signed raw SHAP value, with its unit when known (never a
+    # percentage: log-odds are not probabilities). A zero contribution is
+    # "neutral", not "negative".
     FEATURE_TEMPLATES: ClassVar[dict[str, dict[str, str]]] = {
         "fr": {
-            "positive": (
-                "{feature_name} (valeur: {value}, contribution: +{contrib:.0%})"
-            ),
-            "negative": (
-                "{feature_name} (valeur: {value}, contribution: -{contrib:.0%})"
-            ),
+            "positive": "{feature_name} (valeur: {value}, contribution: {contrib})",
+            "negative": "{feature_name} (valeur: {value}, contribution: {contrib})",
+            "neutral": "{feature_name} (valeur: {value}, contribution nulle)",
         },
         "en": {
-            "positive": "{feature_name} (value: {value}, contribution: +{contrib:.0%})",
-            "negative": "{feature_name} (value: {value}, contribution: -{contrib:.0%})",
+            "positive": "{feature_name} (value: {value}, contribution: {contrib})",
+            "negative": "{feature_name} (value: {value}, contribution: {contrib})",
+            "neutral": "{feature_name} (value: {value}, no contribution)",
         },
     }
 
@@ -73,17 +74,21 @@ class TextExplainerTemplate(BaseTextExplainer):
         values: dict[str, Any],
         top_n: int = 3,
         target_name: str | None = None,
-        **kwargs: Any,  # noqa: ARG002 - part of BaseTextExplainer's interface
+        **kwargs: Any,
     ) -> str:
         """Generate a natural language explanation using templates.
 
         Args:
             prediction (float): The model's prediction (probability).
-            contributions (Dict[str, float]): Feature SHAP contributions.
+            contributions (Dict[str, float]): Feature SHAP contributions, in the
+                model's raw output space (log-odds or probability).
             values (Dict[str, Any]): Feature values (after preprocessing).
             top_n (int): Number of top contributing features to include. Default: 3.
             target_name (Optional[str]): Human-readable name for the target variable.
-            **kwargs (Any): Additional parameters (unused for template mode).
+            **kwargs (Any): Additional parameters:
+                - output_space (str): 'log_odds', 'probability' or None (default).
+                    Unit shown next to each contribution; None shows the raw
+                    signed value without a unit. Other keys are ignored.
 
         Returns:
             str: Natural language explanation of the prediction.
@@ -97,11 +102,13 @@ class TextExplainerTemplate(BaseTextExplainer):
                 "positive class" if self.language == "en" else "classe positive"
             )
 
+        output_space = self._validate_output_space(kwargs.get("output_space"))
+
         # Extract top features
         top_features = self._extract_top_features(contributions, values, top_n)
 
         # Format features list
-        features_list = self._format_features_list(top_features)
+        features_list = self._format_features_list(top_features, output_space)
 
         # Build explanation from template
         template = self.TEMPLATES[self.language]
@@ -111,11 +118,14 @@ class TextExplainerTemplate(BaseTextExplainer):
 
         return explanation
 
-    def _format_features_list(self, top_features: list) -> str:
+    def _format_features_list(
+        self, top_features: list, output_space: str | None = None
+    ) -> str:
         """Format the features list for the template.
 
         Args:
             top_features (list): List of feature dictionaries.
+            output_space (Optional[str]): Unit of the contributions, or None.
 
         Returns:
             str: Formatted features list with proper conjunction.
@@ -138,7 +148,9 @@ class TextExplainerTemplate(BaseTextExplainer):
             # Format feature string
             template = feature_template[impact]
             feature_str = template.format(
-                feature_name=display_name, value=value, contrib=abs(contrib)
+                feature_name=display_name,
+                value=value,
+                contrib=self._format_contribution(contrib, output_space),
             )
             feature_strings.append(feature_str)
 

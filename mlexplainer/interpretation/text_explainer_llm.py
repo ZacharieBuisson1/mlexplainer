@@ -3,63 +3,82 @@
 from typing import Any, ClassVar
 
 from mlexplainer.core.base_text_explainer import BaseTextExplainer
-from mlexplainer.interpretation.model_cache import LLMModelCache
+from mlexplainer.interpretation.model_cache import (
+    LLMModelCache,
+    require_llm_extra,
+    validate_quantization,
+)
 
 
 class TextExplainerLLM(BaseTextExplainer):
     """LLM-based text explanation generator.
 
-    Uses Qwen2.5-1.5B-Instruct to generate fluent, natural language explanations
-    of model predictions with feature contributions.
+    Uses Qwen2.5-1.5B-Instruct (by default) to generate fluent, natural language
+    explanations of model predictions with feature contributions.
+
+    Requires the ``[llm]`` extra: ``pip install 'mlexplainer[llm]'``. Without it,
+    the constructor raises an ImportError that says so; TextExplainerTemplate
+    needs no extra dependency.
 
     Features:
     - Intelligent variable name reformulation (NumOfProducts → "nombre de produits")
-    - Concise explanations (2-4 lines)
+    - Concise explanations (one sentence per factor)
     - Context-aware interpretation of feature impacts
     - Multi-language support (French and English)
 
+    The model is loaded on the first explanation and kept in a shared, bounded
+    cache (:meth:`LLMModelCache.default`).
+
     Attributes:
         model_name (str): HuggingFace model identifier.
-        quantization (str): Quantization strategy ('4bit', '8bit', or None).
+        quantization (Optional[str]): Quantization strategy ('4bit', '8bit', or
+            None).
         max_new_tokens (int): Maximum tokens to generate.
-        temperature (float): Sampling temperature for generation.
-        model_cache (LLMModelCache): Singleton cache for model instances.
+        temperature (float): Sampling temperature for generation (0: greedy).
+        trust_remote_code (bool): Whether the model repository's own code may run.
+        revision (Optional[str]): Git revision of the model repository.
+        model_cache (LLMModelCache): Cache the model is loaded into.
     """
 
-    # System prompts per language
+    # System prompts per language. {n_factors} is the number of factors listed.
     SYSTEM_PROMPTS: ClassVar[dict[str, str]] = {
         "fr": """Tu es un expert en analyse prédictive. Ta mission : expliquer les prédictions d'un modèle de machine learning de manière claire et professionnelle.
 
 Règles strictes :
 - Commence TOUJOURS par "La probabilité de [cible] est de X%."
-- Mentionne EXACTEMENT les 3 facteurs listés ci-dessous
+- Mentionne EXACTEMENT les {n_factors} facteurs listés, dans l'ordre
 - Reformule les noms techniques en français courant SEULEMENT si c'est évident (ex: NumOfProducts → nombre de produits)
 - Si le nom est ambigu ou déjà clair, garde-le TEL QUEL (ex: Geography_France → Geography_France)
-- Indique clairement l'impact de chaque facteur (augmente/réduit)
-- Maximum 3 phrases au total
+- Indique clairement le sens de l'impact de chaque facteur (augmente/réduit la probabilité)
+- N'exprime JAMAIS une contribution en pourcentage : seule la probabilité prédite est un pourcentage
+- Une phrase d'introduction, puis au plus une phrase par facteur
 - Ton professionnel mais accessible""",  # noqa: E501 - prompt text, wrapping would change what the LLM receives
         "en": """You are an expert in predictive analysis. Your mission: explain machine learning model predictions clearly and professionally.
 
 Strict rules:
 - ALWAYS start with "The probability of [target] is X%."
-- Mention EXACTLY the 3 factors listed below
+- Mention EXACTLY the {n_factors} factors listed, in order
 - Reformulate technical names into plain English ONLY if obvious (e.g., NumOfProducts → number of products)
 - If name is ambiguous or already clear, keep it AS IS (e.g., Geography_France → Geography_France)
-- Clearly indicate each factor's impact (increases/decreases)
-- Maximum 3 sentences total
+- Clearly indicate the direction of each factor's impact (increases/decreases the probability)
+- NEVER express a contribution as a percentage: only the predicted probability is a percentage
+- One introductory sentence, then at most one sentence per factor
 - Professional but accessible tone""",  # noqa: E501 - prompt text, wrapping would change what the LLM receives
     }
 
-    # User prompt templates per language
+    # User prompt templates per language. Placeholders: prediction, target_name,
+    # n_factors (= top_n kept for compatibility), features_section.
     USER_PROMPT_TEMPLATES: ClassVar[dict[str, str]] = {
         "fr": """Probabilité prédite : {prediction:.0%} pour "{target_name}"
 
 Facteurs explicatifs (par ordre d'importance) :
 {features_section}
 
-Génère l'explication en suivant CE FORMAT EXACT :
+Les contributions sont des valeurs SHAP brutes : leur signe donne le sens de l'impact, leur valeur absolue son importance relative. Ce ne sont PAS des pourcentages.
 
-"La probabilité de [reformuler target_name] est de {prediction:.0%}. [Expliquer facteur 1 avec reformulation + impact]. [Expliquer facteurs 2 et 3 avec reformulations + impacts]."
+Génère l'explication en suivant CE FORMAT :
+
+La probabilité de [reformuler target_name] est de {prediction:.0%}. [Puis, dans l'ordre, une phrase pour chacun des {n_factors} facteurs : reformulation + sens de l'impact.]
 
 Exemples de reformulations (REFORMULE UNIQUEMENT SI ÉVIDENT) :
 - NumOfProducts → le nombre de produits souscrits (REFORMULER)
@@ -72,9 +91,11 @@ Exemples de reformulations (REFORMULE UNIQUEMENT SI ÉVIDENT) :
 Explanatory factors (by importance):
 {features_section}
 
-Generate the explanation following THIS EXACT FORMAT:
+Contributions are raw SHAP values: their sign gives the direction of the impact, their absolute value its relative importance. They are NOT percentages.
 
-"The probability of [reformulate target_name] is {prediction:.0%}. [Explain factor 1 with reformulation + impact]. [Explain factors 2 and 3 with reformulations + impacts]."
+Generate the explanation following THIS FORMAT:
+
+The probability of [reformulate target_name] is {prediction:.0%}. [Then, in order, one sentence for each of the {n_factors} factors: reformulation + direction of the impact.]
 
 Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
 - NumOfProducts → the number of subscribed products (REFORMULATE)
@@ -84,6 +105,20 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
 - feature_x123 → feature_x123 (KEEP AS IS - cryptic)""",  # noqa: E501 - prompt text, wrapping would change what the LLM receives
     }
 
+    # Direction of each impact, as written in the prompt's factor list.
+    IMPACT_LABELS: ClassVar[dict[str, dict[str, str]]] = {
+        "fr": {
+            "positive": "augmente la probabilité",
+            "negative": "réduit la probabilité",
+            "neutral": "sans effet",
+        },
+        "en": {
+            "positive": "increases the probability",
+            "negative": "decreases the probability",
+            "neutral": "no effect",
+        },
+    }
+
     def __init__(
         self,
         language: str = "fr",
@@ -91,31 +126,57 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
         quantization: str | None = None,  # Default None for Mac compatibility
         max_new_tokens: int = 300,
         temperature: float = 0.5,  # Balanced between coherence and creativity
+        *,
+        trust_remote_code: bool = False,
+        revision: str | None = None,
+        model_cache: LLMModelCache | None = None,
     ):
         """Initialize the LLM-based text explainer.
+
+        No model is loaded here: loading happens on the first explanation.
 
         Args:
             language (str): Language for explanations ('fr' or 'en'). Default: 'fr'.
             model_name (str): HuggingFace model identifier. Default:
                 'Qwen/Qwen2.5-1.5B-Instruct'.
-            quantization (str): Quantization strategy ('4bit', '8bit', or None).
-                Default: '4bit'.
+            quantization (Optional[str]): Quantization strategy ('4bit', '8bit',
+                or None for full precision). Default: None. '4bit' and '8bit'
+                need bitsandbytes, available on Linux only.
             max_new_tokens (int): Maximum tokens to generate. Default: 300.
-            temperature (float): Sampling temperature (0.0-1.0). Default: 0.3.
+            temperature (float): Sampling temperature (>= 0). Default: 0.5.
+                0 switches to greedy decoding: the same input then always gives
+                the same explanation.
+            trust_remote_code (bool): Let transformers run the Python code shipped
+                in the model repository. Default: False. **Security risk**: with
+                True, loading ``model_name`` executes arbitrary code from the
+                HuggingFace Hub with your privileges. Only enable it for a
+                repository you trust, ideally pinned with ``revision``. The
+                default model does not need it.
+            revision (Optional[str]): Git revision (branch, tag or commit hash) of
+                the model repository. Default: None (latest).
+            model_cache (Optional[LLMModelCache]): Cache to load the model into.
+                Default: None, the process-wide shared cache.
 
         Raises:
-            ImportError: If transformers or torch are not installed.
-            ValueError: If language is invalid.
+            ImportError: If the [llm] extra (transformers, torch) is not
+                installed. The message gives ``pip install 'mlexplainer[llm]'``.
+            ValueError: If language, quantization or temperature is invalid.
         """
         super().__init__(language)
+        validate_quantization(quantization)
+        if temperature < 0:
+            raise ValueError(f"temperature must be >= 0, got: {temperature}")
+        require_llm_extra()
 
         self.model_name = model_name
         self.quantization = quantization
         self.max_new_tokens = max_new_tokens
         self.temperature = temperature
-
-        # Get cached model and tokenizer (lazy-loaded)
-        self.model_cache = LLMModelCache()
+        self.trust_remote_code = trust_remote_code
+        self.revision = revision
+        self.model_cache = (
+            model_cache if model_cache is not None else LLMModelCache.default()
+        )
 
     def generate_explanation(
         self,
@@ -130,130 +191,157 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
 
         Args:
             prediction (float): The model's prediction (probability).
-            contributions (Dict[str, float]): Feature SHAP contributions.
+            contributions (Dict[str, float]): Feature SHAP contributions, in the
+                model's raw output space (log-odds or probability).
             values (Dict[str, Any]): Feature values (after preprocessing).
             top_n (int): Number of top contributing features to include. Default: 3.
+                The prompt asks for exactly that many factors.
             target_name (Optional[str]): Human-readable name for the target variable.
             **kwargs (Any): Additional parameters:
                 - max_new_tokens (int): Override default max tokens.
-                - temperature (float): Override default temperature.
+                - temperature (float): Override default temperature (0: greedy).
+                - output_space (str): 'log_odds', 'probability' or None (default).
+                    Unit given to the LLM next to each contribution.
+                Other keys are ignored.
 
         Returns:
             str: Natural language explanation of the prediction.
 
         Raises:
             ValueError: If inputs are invalid.
-            RuntimeError: If LLM generation fails.
+            ImportError: If the model needs a dependency that is not installed.
+            RuntimeError: If model loading or LLM generation fails.
         """
-        # Set default target name
-        if target_name is None:
-            target_name = (
-                "positive class" if self.language == "en" else "classe positive"
-            )
+        output_space = self._validate_output_space(kwargs.get("output_space"))
+        max_tokens = kwargs.get("max_new_tokens", self.max_new_tokens)
+        temperature = kwargs.get("temperature", self.temperature)
+        if temperature < 0:
+            raise ValueError(f"temperature must be >= 0, got: {temperature}")
 
-        # Extract top features
-        top_features = self._extract_top_features(contributions, values, top_n)
-
-        # Build features section for prompt
-        features_section = self._format_features_section(top_features)
-
-        # Build prompts
-        system_prompt = self.SYSTEM_PROMPTS[self.language]
-        user_prompt = self.USER_PROMPT_TEMPLATES[self.language].format(
-            prediction=prediction,
-            target_name=target_name,
-            top_n=top_n,
-            features_section=features_section,
+        system_prompt, user_prompt = self._build_prompts(
+            prediction, contributions, values, top_n, target_name, output_space
         )
 
-        # Get model and tokenizer
         model, tokenizer = self.model_cache.get_model(
-            self.model_name, self.quantization
+            self.model_name,
+            self.quantization,
+            trust_remote_code=self.trust_remote_code,
+            revision=self.revision,
         )
 
-        # Generate explanation
         try:
             messages = [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ]
-
             text = tokenizer.apply_chat_template(
                 messages, tokenize=False, add_generation_prompt=True
             )
-
             inputs = tokenizer([text], return_tensors="pt").to(model.device)
 
-            # Override generation parameters if provided
-            max_tokens = kwargs.get("max_new_tokens", self.max_new_tokens)
-            temp = kwargs.get("temperature", self.temperature)
-
+            # temperature=0 means greedy decoding; transformers warns when a
+            # temperature is passed without sampling, so it is only sent then.
+            sampling: dict[str, Any] = (
+                {"do_sample": True, "temperature": temperature}
+                if temperature > 0
+                else {"do_sample": False}
+            )
             outputs = model.generate(
                 **inputs,
                 max_new_tokens=max_tokens,
-                temperature=temp,
-                do_sample=True,
                 pad_token_id=tokenizer.pad_token_id,
                 eos_token_id=tokenizer.eos_token_id,
+                **sampling,
             )
 
             # Decode only the NEW tokens (excluding the input prompt)
             input_length = inputs.input_ids.shape[1]
             generated_tokens = outputs[0][input_length:]
-            explanation = tokenizer.decode(generated_tokens, skip_special_tokens=True)
-
-            # Clean up any remaining chat template artifacts
-            explanation = explanation.strip()
-
-            # Remove common artifacts at the start
-            if explanation.startswith("assistant"):
-                explanation = explanation[len("assistant") :].strip()
-            if explanation.startswith("\n"):
-                explanation = explanation.strip()
-
-            # Remove incomplete sentences at the start (if starts with lowercase or
-            # special char)
-            while explanation and (
-                explanation[0].islower() or explanation[0] in '"),.\'"'
-            ):
-                # Find first sentence start (capital letter after period or start)
-                first_capital = -1
-                for i, char in enumerate(explanation):
-                    if char.isupper() and (i == 0 or explanation[i - 1] in ".!?"):
-                        first_capital = i
-                        break
-
-                if first_capital > 0:
-                    explanation = explanation[first_capital:].strip()
-                else:
-                    break  # No cleanup needed
-
-            return explanation
-
+            raw = tokenizer.decode(generated_tokens, skip_special_tokens=True)
         except Exception as e:
             raise RuntimeError(f"LLM generation failed: {e!s}") from e
 
-    def _format_features_section(self, top_features: list) -> str:
+        return self._clean_output(raw)
+
+    def _build_prompts(
+        self,
+        prediction: float,
+        contributions: dict[str, float],
+        values: dict[str, Any],
+        top_n: int,
+        target_name: str | None,
+        output_space: str | None = None,
+    ) -> tuple[str, str]:
+        """Build the (system, user) prompts sent to the LLM.
+
+        The number of factors announced in both prompts is the number actually
+        listed: ``top_n``, or fewer if there are fewer features.
+        """
+        if target_name is None:
+            target_name = (
+                "positive class" if self.language == "en" else "classe positive"
+            )
+
+        top_features = self._extract_top_features(contributions, values, top_n)
+        n_factors = len(top_features)
+        features_section = self._format_features_section(top_features, output_space)
+
+        system_prompt = self.SYSTEM_PROMPTS[self.language].format(n_factors=n_factors)
+        user_prompt = self.USER_PROMPT_TEMPLATES[self.language].format(
+            prediction=prediction,
+            target_name=target_name,
+            top_n=n_factors,
+            n_factors=n_factors,
+            features_section=features_section,
+        )
+        return system_prompt, user_prompt
+
+    def _format_features_section(
+        self, top_features: list, output_space: str | None = None
+    ) -> str:
         """Format the features section for the LLM prompt.
+
+        Contributions are given as signed raw SHAP values (with their unit when
+        known) and an explicit direction, never as percentages.
 
         Args:
             top_features (list): List of feature dictionaries.
+            output_space (Optional[str]): Unit of the contributions, or None.
 
         Returns:
             str: Formatted features section.
         """
+        labels = self.IMPACT_LABELS[self.language]
+        sep = " : " if self.language == "fr" else ": "
         lines = []
         for i, feature in enumerate(top_features, 1):
-            name = feature["name"]
-            value = feature["value"]
-            contrib = feature["contribution"]
-            impact = feature["impact"]
-
-            # Format contribution as percentage
-            contrib_pct = abs(contrib) * 100
-            sign = "+" if impact == "positive" else "-"
-
-            line = f"{i}. {name} = {value} → contribution: {sign}{contrib_pct:.1f}%"
-            lines.append(line)
-
+            contrib = self._format_contribution(feature["contribution"], output_space)
+            lines.append(
+                f"{i}. {feature['name']} = {feature['value']} → contribution SHAP"
+                f"{sep}{contrib} ({labels[feature['impact']]})"
+            )
         return "\n".join(lines)
+
+    @staticmethod
+    def _clean_output(text: str) -> str:
+        """Remove chat-template leftovers from the generated text.
+
+        - a leading 'assistant' role marker;
+        - quotes wrapping the whole answer (the prompt shows the expected format);
+        - a sentence fragment before the first full sentence, when the text
+          starts in the middle of a sentence (lowercase first letter).
+        """
+        text = text.strip()
+        if text.lower().startswith("assistant"):
+            text = text[len("assistant") :].lstrip(" :\n").strip()
+
+        quotes = "\"'“”«» "
+        if len(text) >= 2 and text[0] in quotes and text[-1] in quotes:
+            text = text.strip(quotes)
+
+        if text and text[0].islower():
+            for i in range(1, len(text)):
+                if text[i].isupper() and text[:i].rstrip().endswith((".", "!", "?")):
+                    text = text[i:]
+                    break
+        return text.strip()
