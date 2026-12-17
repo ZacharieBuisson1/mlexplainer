@@ -3,6 +3,8 @@ This module provides functions to visualize SHAP values for both numerical and
 categorical features, as well as for binary and multilabel classification tasks.
 """
 
+from collections.abc import Hashable, Sequence
+
 import matplotlib.colors as mcolors
 from matplotlib.axes import Axes
 from numpy import ndarray
@@ -11,6 +13,7 @@ from pandas import DataFrame, Series
 from mlexplainer.utils.data_processing import (
     get_index_of_features,
 )
+from mlexplainer.visualization._classes import iter_targets
 
 # Matplotlib renders negative tick labels with U+2212 (MINUS SIGN), not "-".
 MPL_MINUS = "\u2212"
@@ -302,6 +305,7 @@ def plot_shap_values_numerical_multilabel(
     alpha: float = 1.0,
     s: float = 2.0,
     annotate: bool = True,
+    modalities: Sequence[Hashable] | None = None,
 ) -> ndarray:
     """
     Plot SHAP values for a numerical feature in a multilabel classification task.
@@ -328,26 +332,26 @@ def plot_shap_values_numerical_multilabel(
         alpha (float, optional): Alpha transparency of the points. Defaults to 1.0.
         s (float, optional): Size of the points in the scatter plot. Defaults to 2.0.
         annotate (bool, optional): Whether to annotate the plot with text labels.
+        modalities (Sequence, optional): Labels of the SHAP outputs, in the order
+            of the last axis of ``shap_values_train`` (``model.classes_``).
+            Defaults to the sorted labels of ``y_train``, the order of shap.
 
     Returns:
         ndarray: Array of Matplotlib axes with the scatter plots for each modality.
     """
 
-    modalities = y_train.unique()
-
-    for i, modality in enumerate(modalities):
+    # SHAP output i is the class modalities[i] (model.classes_ order)
+    for i, (_, y_binary, shap_2d) in enumerate(
+        iter_targets(y_train, shap_values_train, modalities)
+    ):
         ax = axes[i]
-
-        # Create a temporary binary target for the current modality
-        y_binary = (y_train == modality).astype(int)
-        ymean_binary = y_binary.mean()
 
         ax, ax2 = plot_shap_values_numerical_binary(
             x_train=x_train,
             feature=feature,
-            shap_values_train=shap_values_train[:, :, i],
+            shap_values_train=shap_2d,
             delta=delta,
-            ymean_train=ymean_binary,
+            ymean_train=y_binary.mean(),
             ax=ax,
             color_positive=color_positive,
             color_negative=color_negative,
@@ -379,6 +383,7 @@ def plot_shap_values_categorical_multilabel(
     alpha: float = 1.0,
     s: float = 2.0,
     annotate: bool = True,
+    modalities: Sequence[Hashable] | None = None,
 ) -> ndarray:
     """
     Plot SHAP values for a categorical feature in a multilabel classification task.
@@ -406,20 +411,24 @@ def plot_shap_values_categorical_multilabel(
         alpha (float, optional): Alpha transparency of the points. Defaults to 1.0.
         s (float, optional): Size of the points in the scatter plot. Defaults to 2.0.
         annotate (bool, optional): Whether to annotate the plot with text labels.
+        modalities (Sequence, optional): Labels of the SHAP outputs, in the order
+            of the last axis of ``shap_values_train`` (``model.classes_``).
+            Defaults to the sorted labels of ``y_train``, the order of shap.
 
     Returns:
         ndarray: Array of Matplotlib axes with the scatter plots for each modality.
     """
 
-    modalities = y_train.unique()
-
-    for i, _ in enumerate(modalities):
+    # SHAP output i is the class modalities[i] (model.classes_ order)
+    for i, (_, _, shap_2d) in enumerate(
+        iter_targets(y_train, shap_values_train, modalities)
+    ):
         ax = axes[i]
 
         ax, ax2 = plot_shap_values_categorical_binary(
             x_train=x_train,
             feature=feature,
-            shap_values_train=shap_values_train[:, :, i],
+            shap_values_train=shap_2d,
             ax=ax,
             color_positive=color_positive,
             color_negative=color_negative,

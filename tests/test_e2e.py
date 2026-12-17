@@ -175,3 +175,127 @@ def test_multiclass_shap_follow_features_not_x_train_columns(shown_figures):
     for i in range(3):  # SHAP column of `a` (position 1 in features)
         np.testing.assert_allclose(points[i][:, 0], x["a"])
         np.testing.assert_allclose(points[i][:, 1], expected[:, 1, i], rtol=1e-6)
+
+
+# --- #47 (B3): classes aligned on model.classes_, not on y.unique() -----------
+
+
+def with_first_labels(x: pd.DataFrame, y: pd.Series, first: list):
+    """Same rows, reordered so that y.unique() == first."""
+    heads = [int(np.flatnonzero(y.to_numpy() == label)[0]) for label in first]
+    order = heads + [i for i in range(len(y)) if i not in heads]
+    x_perm = x.iloc[order].reset_index(drop=True)
+    y_perm = y.iloc[order].reset_index(drop=True)
+    assert list(y_perm.unique()) == first
+    return x_perm, y_perm
+
+
+def test_multiclass_classes_follow_model_classes(shown_figures):
+    x = make_data()
+    y = multiclass_target(x)
+    features = ["a", "b"]
+    model = fit(xgb(), x[features], y)
+    x_perm, y_perm = with_first_labels(x, y, [1, 2, 0])
+    expected = raw_shap(model, x_perm[features])  # last axis: model.classes_
+
+    explainer = MultilabelMLExplainer(
+        x_perm, y_perm, features, model, global_explainer=False
+    )
+    explainer.explain(["a"])
+
+    assert list(explainer.modalities) == list(model.classes_) == [0, 1, 2]
+    figure = figure_of(shown_figures, "a")
+    points = scatter_points(figure)
+    labels = [ax.get_xlabel() for ax in figure.axes if ax.get_xlabel()]
+    for k, label in enumerate(model.classes_):
+        # subplot k: target rate of class `label` and SHAP of the same class
+        assert f"binary target={label} VS all." in labels[k]
+        np.testing.assert_allclose(points[k][:, 1], expected[:, 0, k], rtol=1e-6)
+
+
+def test_multiclass_correctness_independent_of_label_order():
+    """Before #47, y.unique() = [1, 2, 0] paired the SHAP of a class with the
+    target rate of another one."""
+    x = make_data()
+    y = multiclass_target(x)
+    features = ["a", "b"]
+    model = fit(xgb(), x[features], y)
+    x_sorted, y_sorted = with_first_labels(x, y, [0, 1, 2])
+    x_perm, y_perm = with_first_labels(x, y, [1, 2, 0])
+
+    sorted_result = MultilabelMLExplainer(
+        x_sorted, y_sorted, features, model
+    ).correctness_features(q=5)
+    unsorted_result = MultilabelMLExplainer(
+        x_perm, y_perm, features, model
+    ).correctness_features(q=5)
+
+    assert unsorted_result == sorted_result
+    # `a` drives class 2 up and class 0 down: consistent on every slice
+    assert all(ok for *_, ok in unsorted_result["a"][0])
+    assert all(ok for *_, ok in unsorted_result["a"][2])
+
+
+def test_binary_non_numeric_labels_use_positive_class(shown_figures):
+    """Labels "no"/"yes": the SHAP explain model.classes_[1] == "yes"."""
+    x = make_data()
+    y_num = binary_target(x)
+    y = y_num.map({0: "no", 1: "yes"})
+    features = ["a", "b"]
+
+    def rf():
+        return RandomForestClassifier(n_estimators=30, max_depth=5, random_state=0)
+
+    explainer = BinaryMLExplainer(
+        x, y, features, fit(rf(), x[features], y), global_explainer=False
+    )
+    reference = BinaryMLExplainer(x, y_num, features, fit(rf(), x[features], y_num))
+
+    assert explainer.positive_class == "yes"
+    assert explainer.ymean_train == pytest.approx((y == "yes").mean())
+    # Same answers as with 0/1 labels (it raised TypeError on y.mean() before)
+    assert explainer.correctness_features(q=5) == reference.correctness_features(q=5)
+    explainer.explain()
+
+
+# --- #51 (B12): global importance and title ------------------------------------
+
+
+def global_bars(figure) -> tuple[str, dict[str, float]]:
+    figure.canvas.draw()
+    (ax,) = figure.axes
+    names = [t.get_text() for t in ax.get_yticklabels()]
+    widths = [patch.get_width() for patch in ax.patches]
+    return ax.get_title(), dict(zip(names, widths, strict=True))
+
+
+def test_multiclass_global_importance_abs_then_mean(shown_figures):
+    x = make_data()
+    y = multiclass_target(x)
+    features = ["a", "b", "c"]
+    model = fit(xgb(), x[features], y)
+    importance = np.abs(raw_shap(model, x[features])).mean(axis=(0, 2))
+    expected = dict(zip(features, 100 * importance / importance.sum(), strict=True))
+
+    MultilabelMLExplainer(x, y, features, model, local_explainer=False).explain()
+
+    title, bars = global_bars(shown_figures[0])
+    assert title == (
+        "Global Feature Importance for Multilabel Classification "
+        "(Mean of the absolute SHAP values)"
+    )
+    assert bars == pytest.approx(expected, rel=1e-5)
+
+
+def test_binary_global_importance(shown_figures):
+    x = make_data()
+    y = binary_target(x)
+    features = ["a", "b", "c"]
+    model = fit(xgb(), x[features], y)
+    importance = np.abs(raw_shap(model, x[features])).mean(axis=0)
+    expected = dict(zip(features, 100 * importance / importance.sum(), strict=True))
+
+    BinaryMLExplainer(x, y, features, model, local_explainer=False).explain()
+
+    _, bars = global_bars(shown_figures[0])
+    assert bars == pytest.approx(expected, rel=1e-5)
