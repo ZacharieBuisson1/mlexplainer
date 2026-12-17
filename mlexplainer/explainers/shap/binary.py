@@ -7,6 +7,7 @@ features using SHAP values.
 import matplotlib.pyplot as plt
 from pandas import DataFrame, Index, Series
 
+from mlexplainer._deprecation import deprecate_positional_args
 from mlexplainer.core import BaseMLExplainer, ClassifierModel
 from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
@@ -31,6 +32,8 @@ class BinaryMLExplainer(BaseMLExplainer):
     validate feature interpretations, and visualize global feature importance.
     """
 
+    # 2.0.0 puts model first (D9): x_train by position would then break too.
+    @deprecate_positional_args(0)
     def __init__(
         self,
         x_train: DataFrame,
@@ -39,7 +42,7 @@ class BinaryMLExplainer(BaseMLExplainer):
         model: ClassifierModel,
         global_explainer: bool = True,
         local_explainer: bool = True,
-    ):
+    ) -> None:
         """
         Initialize the BinaryMLExplainer with training data, features, and model.
 

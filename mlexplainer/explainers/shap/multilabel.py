@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from pandas import DataFrame, Index, Series
 
-from mlexplainer._deprecation import warn_deprecated
+from mlexplainer._deprecation import deprecate_positional_args, warn_deprecated
 from mlexplainer.core import BaseMLExplainer, ClassifierModel
 from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
@@ -37,6 +37,8 @@ class MulticlassMLExplainer(BaseMLExplainer):
     the rate of that class in ``y_train``.
     """
 
+    # 2.0.0 puts model first (D9): x_train by position would then break too.
+    @deprecate_positional_args(0)
     def __init__(
         self,
         x_train: DataFrame,
@@ -45,7 +47,7 @@ class MulticlassMLExplainer(BaseMLExplainer):
         model: ClassifierModel,
         global_explainer: bool = True,
         local_explainer: bool = True,
-    ):
+    ) -> None:
         """
         Initialize the MulticlassMLExplainer with training data, features, and model.
 
@@ -379,6 +381,7 @@ class MultilabelMLExplainer(MulticlassMLExplainer):
     results as :class:`MulticlassMLExplainer`, with a ``DeprecationWarning``.
     """
 
+    @deprecate_positional_args(0)
     def __init__(
         self,
         x_train: DataFrame,

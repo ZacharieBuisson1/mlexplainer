@@ -7,6 +7,7 @@ Each opt-in runs without any warning under ``warnings.simplefilter("error")``.
 """
 
 import importlib
+import inspect
 import warnings
 from typing import Any
 
@@ -16,7 +17,12 @@ import pytest
 from sklearn.ensemble import RandomForestClassifier
 from xgboost import XGBClassifier
 
-from mlexplainer import MulticlassMLExplainer, MulticlassMLPredictor
+from mlexplainer import (
+    BinaryMLExplainer,
+    BinaryMLPredictor,
+    MulticlassMLExplainer,
+    MulticlassMLPredictor,
+)
 
 
 def make_data(n: int = 300) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
@@ -118,3 +124,91 @@ def test_depr_multilabel_predictor_warns():
         predictor = MultilabelMLPredictor(model, x_train=x[["a", "b"]])
     assert_points_at_this_file(record)
     assert isinstance(predictor, MulticlassMLPredictor)
+
+
+# --- Positional arguments (#62) ----------------------------------------------
+
+
+def test_depr_explainer_positional_args_warn():
+    x, y, _ = make_data()
+    model = xgb().fit(x, y)
+    features = list(x.columns)
+
+    with pytest.warns(
+        DeprecationWarning, match=r"Passing x_train, y_train, features, model to"
+    ) as record:
+        legacy = BinaryMLExplainer(x, y, features, model)
+    assert_points_at_this_file(record)
+    assert "BinaryMLExplainer" in str(record[0].message)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        explainer = BinaryMLExplainer(
+            x_train=x, y_train=y, features=features, model=model
+        )
+    np.testing.assert_array_equal(legacy.shap_values_train, explainer.shap_values_train)
+
+
+def test_depr_explainer_keyword_after_first_positional_still_warns():
+    """2.0.0 puts model first (D9): x_train by position would break, it warns."""
+    x, y, _ = make_data()
+    model = xgb().fit(x, y)
+    with pytest.warns(DeprecationWarning, match=r"Passing x_train to") as record:
+        BinaryMLExplainer(x, y_train=y, features=list(x.columns), model=model)
+    assert_points_at_this_file(record)
+
+
+@pytest.mark.parametrize(
+    ("predictor_class", "extra_args", "expected"),
+    [
+        (BinaryMLPredictor, (), "x_train"),
+        (BinaryMLPredictor, (None,), "x_train, pipeline"),
+        (MulticlassMLPredictor, (), "x_train"),
+        (MulticlassMLPredictor, (["c0", "c1"],), "x_train, label_names"),
+    ],
+)
+def test_depr_predictor_positional_args_warn(predictor_class, extra_args, expected):
+    x, y, _ = make_data()
+    model = RandomForestClassifier(n_estimators=10, random_state=0)
+    model.fit(x[["a", "b"]], y)
+
+    with pytest.warns(DeprecationWarning, match=f"Passing {expected} to") as record:
+        predictor_class(model, x[["a", "b"]], *extra_args)
+    assert_points_at_this_file(record)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        predictor_class(model, x_train=x[["a", "b"]])
+        predictor_class(model=model, x_train=x[["a", "b"]])
+
+
+def test_depr_multilabel_alias_positional_warns_twice():
+    from mlexplainer.predictors.multilabel_predictor import MultilabelMLPredictor
+
+    x, _, y = make_data()
+    model = RandomForestClassifier(n_estimators=10, random_state=0)
+    model.fit(x[["a", "b"]], y)
+    with pytest.warns(DeprecationWarning) as record:
+        MultilabelMLPredictor(model, x[["a", "b"]])
+    messages = sorted(str(w.message) for w in record)
+    assert len(messages) == 2
+    assert messages[0].startswith("MultilabelMLPredictor is deprecated")
+    assert messages[1].startswith("Passing x_train to MultilabelMLPredictor")
+    assert_points_at_this_file(record)
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        BinaryMLExplainer,
+        MulticlassMLExplainer,
+        BinaryMLPredictor,
+        MulticlassMLPredictor,
+    ],
+)
+def test_depr_positional_decorator_keeps_signature(cls):
+    """Sphinx and IDEs still see the real parameters, not (*args, **kwargs)."""
+    parameters = list(inspect.signature(cls.__init__).parameters)
+    assert parameters[0] == "self"
+    assert "x_train" in parameters
+    assert "args" not in parameters

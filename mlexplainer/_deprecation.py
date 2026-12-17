@@ -12,9 +12,15 @@ Categories (decision D14):
 - ``FutureWarning`` for a call that stays valid but whose behaviour changes.
 """
 
+import functools
+import inspect
 import os
 import warnings
 from collections.abc import Callable
+from typing import ParamSpec, TypeVar
+
+P = ParamSpec("P")
+R = TypeVar("R")
 
 _PACKAGE_DIR = os.path.dirname(__file__) + os.sep
 # Frames of the import system: `from mlexplainer import X` first probes the name
@@ -68,3 +74,46 @@ def deprecated_aliases(
         raise AttributeError(f"module {module_name!r} has no attribute {name!r}")
 
     return __getattr__
+
+
+def deprecate_positional_args(
+    n_allowed: int,
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Warn when a method receives more than ``n_allowed`` positional arguments.
+
+    Inspired by ``_deprecate_positional_args`` of scikit-learn 0.23, but the
+    signature is left unchanged: positional calls keep working in 1.x, with a
+    ``DeprecationWarning``, and raise a ``TypeError`` in 2.0.0.
+
+    Args:
+        n_allowed: Number of arguments, ``self`` excluded, that may still be
+            passed by position in 2.0.0.
+
+    Returns:
+        A decorator for methods, ``__init__`` included.
+    """
+
+    def decorator(func: Callable[P, R]) -> Callable[P, R]:
+        names = [
+            p.name
+            for p in inspect.signature(func).parameters.values()
+            if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+        ]
+        n_max = n_allowed + 1  # self
+        owner = getattr(func, "__qualname__", repr(func)).rsplit(".", 1)[0]
+
+        @functools.wraps(func)
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+            extra = names[n_max : len(args)]
+            if extra:
+                passed = ", ".join(f"{name}=..." for name in extra)
+                warn_deprecated(
+                    f"Passing {', '.join(extra)} to {owner} by position is "
+                    "deprecated and will raise a TypeError in mlexplainer 2.0.0: "
+                    f"pass {passed} by keyword."
+                )
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    return decorator

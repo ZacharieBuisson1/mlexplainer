@@ -219,7 +219,9 @@ def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
     model = xgboost.XGBClassifier(n_estimators=5, max_depth=2).fit(x, y)
     user_dtypes = x.dtypes.copy()
 
-    explainer = BinaryMLExplainer(x, y, ["a", "b"], model)
+    explainer = BinaryMLExplainer(
+        x_train=x, y_train=y, features=["a", "b"], model=model
+    )
     assert explainer.numerical_features == ["a", "b"]
     assert x.dtypes.equals(user_dtypes)
 

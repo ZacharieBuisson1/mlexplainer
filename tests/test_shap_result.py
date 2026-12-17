@@ -178,7 +178,7 @@ def test_random_forest_matches_shap_positive_class():
 def test_binary_predictor_contributions_are_positive_class(factory):
     x, y = _data(2)
     model = _fit(factory, x, y)
-    predictor = BinaryMLPredictor(model, x)
+    predictor = BinaryMLPredictor(model, x_train=x)
     row = x.iloc[[7]]
 
     result = predictor.predict_with_contributions(row, decimals=10)
@@ -196,7 +196,9 @@ def test_binary_explainer_random_forest_not_all_neutral():
     """Before #54, the RF SHAP had shape (n, 2): every group came out False."""
     x, y = _data(2, n=500)
     model = _fit(_random_forest, x, y)
-    explainer = BinaryMLExplainer(x, y, ["a", "b", "c"], model)
+    explainer = BinaryMLExplainer(
+        x_train=x, y_train=y, features=["a", "b", "c"], model=model
+    )
 
     assert explainer.shap_values_train.shape == (500, 3)
     correctness = explainer.correctness_features(q=5)

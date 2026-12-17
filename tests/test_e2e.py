@@ -116,7 +116,9 @@ def test_binary_shap_follow_features_not_x_train_columns(shown_figures):
     model = fit(xgb(), x[features], y)
     expected = raw_shap(model, x[features])
 
-    explainer = BinaryMLExplainer(x, y, features, model, global_explainer=False)
+    explainer = BinaryMLExplainer(
+        x_train=x, y_train=y, features=features, model=model, global_explainer=False
+    )
 
     np.testing.assert_allclose(explainer.shap_values_train, expected, rtol=1e-6)
     correctness = explainer.correctness_features(q=5)
@@ -138,7 +140,7 @@ def test_binary_features_subset_out_of_x_train_order():
     features = ["c", "a"]
     model = fit(xgb(), x[features], y)
 
-    explainer = BinaryMLExplainer(x, y, features, model)
+    explainer = BinaryMLExplainer(x_train=x, y_train=y, features=features, model=model)
     correctness = explainer.correctness_features(q=5)
 
     np.testing.assert_allclose(
@@ -157,7 +159,9 @@ def test_binary_shap_signs_follow_known_effects():
         RandomForestClassifier(n_estimators=30, max_depth=5, random_state=0),
     ):
         fit(model, x[features], y)
-        shap_values = BinaryMLExplainer(x, y, features, model).shap_values_train
+        shap_values = BinaryMLExplainer(
+            x_train=x, y_train=y, features=features, model=model
+        ).shap_values_train
 
         assert np.corrcoef(x["a"], shap_values[:, 0])[0, 1] > 0.8
         assert np.corrcoef(x["b"], shap_values[:, 1])[0, 1] < -0.8
@@ -171,7 +175,9 @@ def test_multiclass_shap_follow_features_not_x_train_columns(shown_figures):
     model = fit(xgb(), x[features], y)
     expected = raw_shap(model, x[features])  # (n, 2, 3), classes 0, 1, 2
 
-    explainer = MulticlassMLExplainer(x, y, features, model, global_explainer=False)
+    explainer = MulticlassMLExplainer(
+        x_train=x, y_train=y, features=features, model=model, global_explainer=False
+    )
 
     np.testing.assert_allclose(explainer.shap_values_train, expected, rtol=1e-6)
     correctness = explainer.correctness_features(q=5)
@@ -208,7 +214,11 @@ def test_multiclass_classes_follow_model_classes(shown_figures):
     expected = raw_shap(model, x_perm[features])  # last axis: model.classes_
 
     explainer = MulticlassMLExplainer(
-        x_perm, y_perm, features, model, global_explainer=False
+        x_train=x_perm,
+        y_train=y_perm,
+        features=features,
+        model=model,
+        global_explainer=False,
     )
     explainer.explain(["a"])
 
@@ -233,10 +243,10 @@ def test_multiclass_correctness_independent_of_label_order():
     x_perm, y_perm = with_first_labels(x, y, [1, 2, 0])
 
     sorted_result = MulticlassMLExplainer(
-        x_sorted, y_sorted, features, model
+        x_train=x_sorted, y_train=y_sorted, features=features, model=model
     ).correctness_features(q=5)
     unsorted_result = MulticlassMLExplainer(
-        x_perm, y_perm, features, model
+        x_train=x_perm, y_train=y_perm, features=features, model=model
     ).correctness_features(q=5)
 
     assert unsorted_result == sorted_result
@@ -256,9 +266,15 @@ def test_binary_non_numeric_labels_use_positive_class(shown_figures):
         return RandomForestClassifier(n_estimators=30, max_depth=5, random_state=0)
 
     explainer = BinaryMLExplainer(
-        x, y, features, fit(rf(), x[features], y), global_explainer=False
+        x_train=x,
+        y_train=y,
+        features=features,
+        model=fit(rf(), x[features], y),
+        global_explainer=False,
     )
-    reference = BinaryMLExplainer(x, y_num, features, fit(rf(), x[features], y_num))
+    reference = BinaryMLExplainer(
+        x_train=x, y_train=y_num, features=features, model=fit(rf(), x[features], y_num)
+    )
 
     assert explainer.positive_class == "yes"
     assert explainer.ymean_train == pytest.approx((y == "yes").mean())
@@ -286,7 +302,9 @@ def test_multiclass_global_importance_abs_then_mean(shown_figures):
     importance = np.abs(raw_shap(model, x[features])).mean(axis=(0, 2))
     expected = dict(zip(features, 100 * importance / importance.sum(), strict=True))
 
-    MulticlassMLExplainer(x, y, features, model, local_explainer=False).explain()
+    MulticlassMLExplainer(
+        x_train=x, y_train=y, features=features, model=model, local_explainer=False
+    ).explain()
 
     title, bars = global_bars(shown_figures[0])
     assert title == (
@@ -304,7 +322,9 @@ def test_binary_global_importance(shown_figures):
     importance = np.abs(raw_shap(model, x[features])).mean(axis=0)
     expected = dict(zip(features, 100 * importance / importance.sum(), strict=True))
 
-    BinaryMLExplainer(x, y, features, model, local_explainer=False).explain()
+    BinaryMLExplainer(
+        x_train=x, y_train=y, features=features, model=model, local_explainer=False
+    ).explain()
 
     _, bars = global_bars(shown_figures[0])
     assert bars == pytest.approx(expected, rel=1e-5)
@@ -343,7 +363,7 @@ def test_explain_does_not_modify_user_dataframe(shown_figures, explainer_class):
     model = fit(xgb_categorical(), x[features], y)
     snapshot = x.copy()
 
-    explainer = explainer_class(x, y, features, model)
+    explainer = explainer_class(x_train=x, y_train=y, features=features, model=model)
     explainer.explain()
     explainer.correctness_features(q=5)
 
@@ -362,7 +382,9 @@ def test_categorical_plot_shap_values(shown_figures):
     model = fit(xgb_categorical(), x[features], y)
     expected = raw_shap(model, x[features])
 
-    BinaryMLExplainer(x, y, features, model, global_explainer=False).explain()
+    BinaryMLExplainer(
+        x_train=x, y_train=y, features=features, model=model, global_explainer=False
+    ).explain()
 
     (points,) = scatter_points(figure_of(shown_figures, "color"))
     np.testing.assert_allclose(points[:, 1], expected[:, 1], rtol=1e-6)
@@ -382,7 +404,9 @@ def test_multiclass_text_labels(shown_figures):
         y,
     )
 
-    explainer = MulticlassMLExplainer(x, y, features, model, global_explainer=False)
+    explainer = MulticlassMLExplainer(
+        x_train=x, y_train=y, features=features, model=model, global_explainer=False
+    )
     correctness = explainer.correctness_features(q=5)
     explainer.explain(["a"])
 

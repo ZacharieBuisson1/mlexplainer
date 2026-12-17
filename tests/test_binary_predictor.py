@@ -38,7 +38,7 @@ class TestBinaryPredictorXGBoost(unittest.TestCase):
 
     def test_xgboost_initialization(self):
         """Test initialization with XGBoost model."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         self.assertIsNotNone(predictor.model)
         self.assertIsNotNone(predictor.features)
@@ -49,7 +49,7 @@ class TestBinaryPredictorXGBoost(unittest.TestCase):
 
     def test_xgboost_predict_with_contributions(self):
         """Test prediction and contributions with XGBoost."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "education": "Bachelor"}
         result = predictor.predict_with_contributions(observation)
@@ -96,7 +96,7 @@ class TestBinaryPredictorLightGBM(unittest.TestCase):
 
     def test_lightgbm_initialization(self):
         """Test initialization with LightGBM model."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         self.assertIsNotNone(predictor.model)
         self.assertIsNotNone(predictor.features)
@@ -105,7 +105,7 @@ class TestBinaryPredictorLightGBM(unittest.TestCase):
 
     def test_lightgbm_predict_with_contributions(self):
         """Test prediction and contributions with LightGBM."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "education": "Bachelor"}
         result = predictor.predict_with_contributions(observation)
@@ -155,7 +155,7 @@ class TestBinaryPredictorCatBoost(unittest.TestCase):
 
     def test_catboost_initialization(self):
         """Test initialization with CatBoost model."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         self.assertIsNotNone(predictor.model)
         self.assertIsNotNone(predictor.features)
@@ -164,7 +164,7 @@ class TestBinaryPredictorCatBoost(unittest.TestCase):
 
     def test_catboost_predict_with_contributions(self):
         """Test prediction and contributions with CatBoost."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "education": "Bachelor"}
         result = predictor.predict_with_contributions(observation)
@@ -205,14 +205,14 @@ class TestBinaryPredictorRandomForest(unittest.TestCase):
 
     def test_randomforest_initialization(self):
         """Test initialization with Random Forest model."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         self.assertIsNotNone(predictor.model)
         self.assertEqual(len(predictor.features), 3)
 
     def test_randomforest_predict_with_contributions(self):
         """Test prediction and contributions with Random Forest."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "score": 0.75}
         result = predictor.predict_with_contributions(observation)
@@ -253,14 +253,14 @@ class TestBinaryPredictorGradientBoosting(unittest.TestCase):
 
     def test_gradientboosting_initialization(self):
         """Test initialization with Gradient Boosting model."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         self.assertIsNotNone(predictor.model)
         self.assertEqual(len(predictor.features), 3)
 
     def test_gradientboosting_predict_with_contributions(self):
         """Test prediction and contributions with Gradient Boosting."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"feature1": 0.5, "feature2": -0.3, "feature3": 1.2}
         result = predictor.predict_with_contributions(observation)
@@ -295,7 +295,7 @@ class TestBinaryPredictorInputValidation(unittest.TestCase):
 
     def test_dict_input(self):
         """Test prediction with dictionary input."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000}
         result = predictor.predict_with_contributions(observation)
@@ -304,7 +304,7 @@ class TestBinaryPredictorInputValidation(unittest.TestCase):
 
     def test_dataframe_input(self):
         """Test prediction with DataFrame input."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = pd.DataFrame([{"age": 35, "income": 50000}])
         result = predictor.predict_with_contributions(observation)
@@ -313,7 +313,7 @@ class TestBinaryPredictorInputValidation(unittest.TestCase):
 
     def test_multiple_rows_error(self):
         """Test that multiple rows raise ValueError."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = pd.DataFrame(
             [{"age": 35, "income": 50000}, {"age": 40, "income": 60000}]
@@ -326,7 +326,7 @@ class TestBinaryPredictorInputValidation(unittest.TestCase):
 
     def test_missing_features_error(self):
         """Test that missing features raise ValueError."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35}  # Missing 'income'
 
@@ -356,7 +356,7 @@ class TestBinaryPredictorTextExplanation(unittest.TestCase):
 
     def test_predict_with_text_explanation_template_mode(self):
         """Test prediction with template-based text explanation."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "NumOfProducts": 2}
         result = predictor.predict_with_text_explanation(
@@ -390,7 +390,7 @@ class TestBinaryPredictorTextExplanation(unittest.TestCase):
 
     def test_predict_with_text_explanation_english(self):
         """Test prediction with English template explanation."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 45, "income": 70000, "NumOfProducts": 3}
         result = predictor.predict_with_text_explanation(
@@ -406,7 +406,7 @@ class TestBinaryPredictorTextExplanation(unittest.TestCase):
 
     def test_predict_with_text_explanation_with_feature_mapping(self):
         """Test prediction with feature name mapping."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "NumOfProducts": 2}
         feature_mapping = {"NumOfProducts": "nombre de produits", "age": "âge"}
@@ -425,7 +425,7 @@ class TestBinaryPredictorTextExplanation(unittest.TestCase):
 
     def test_predict_with_text_explanation_invalid_mode(self):
         """Test that invalid mode raises ValueError."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "NumOfProducts": 2}
 
@@ -439,7 +439,7 @@ class TestBinaryPredictorTextExplanation(unittest.TestCase):
 
     def test_predict_with_text_explanation_default_parameters(self):
         """Test prediction with default parameters (template mode, CI-friendly)."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "NumOfProducts": 2}
         # Default mode is "template": no LLM, no [llm] extra needed
@@ -452,7 +452,7 @@ class TestBinaryPredictorTextExplanation(unittest.TestCase):
 
     def test_predict_with_text_explanation_top_n_variation(self):
         """Test prediction with different top_n values."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "NumOfProducts": 2}
 
@@ -474,7 +474,7 @@ class TestBinaryPredictorTextExplanation(unittest.TestCase):
 
     def test_predict_with_text_explanation_preserves_base_result(self):
         """Test that text explanation preserves base prediction result."""
-        predictor = BinaryMLPredictor(self.model, self.x_train)
+        predictor = BinaryMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "NumOfProducts": 2}
 

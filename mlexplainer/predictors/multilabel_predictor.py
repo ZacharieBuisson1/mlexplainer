@@ -14,7 +14,7 @@ import numpy as np
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
-from mlexplainer._deprecation import warn_deprecated
+from mlexplainer._deprecation import deprecate_positional_args, warn_deprecated
 from mlexplainer.core import BaseMLPredictor, ClassifierModel
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
 from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
@@ -37,13 +37,14 @@ class MulticlassMLPredictor(BaseMLPredictor):
         >>> print(result['label_B']['contributions'])  # {'age': 0.15, ...}
     """
 
+    @deprecate_positional_args(1)
     def __init__(
         self,
         model: ClassifierModel,
         x_train: DataFrame,
         label_names: list[str] | None = None,
         pipeline: Pipeline | None = None,
-    ):
+    ) -> None:
         """Initialize the MulticlassMLPredictor.
 
         Args:
@@ -58,7 +59,7 @@ class MulticlassMLPredictor(BaseMLPredictor):
         Raises:
             ValueError: If x_train is None or features cannot be extracted.
         """
-        super().__init__(model, x_train, pipeline)
+        super().__init__(model, x_train=x_train, pipeline=pipeline)
 
         # Initialize SHAP wrapper
         self.shap_wrapper = ShapWrapper(self.model, model_output="raw")
@@ -295,6 +296,7 @@ class MultilabelMLPredictor(MulticlassMLPredictor):
     :class:`MulticlassMLPredictor`, with a ``DeprecationWarning``.
     """
 
+    @deprecate_positional_args(1)
     def __init__(
         self,
         model: ClassifierModel,

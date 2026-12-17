@@ -46,7 +46,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MulticlassMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         self.assertIsInstance(explainer, MulticlassMLExplainer)
@@ -64,7 +67,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
 
         with self.assertRaises(ValueError) as context:
             MulticlassMLExplainer(
-                self.x_train, y_single_class, self.features, self.model
+                x_train=self.x_train,
+                y_train=y_single_class,
+                features=self.features,
+                model=self.model,
             )
 
         self.assertIn("at least two unique values", str(context.exception))
@@ -81,10 +87,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_plt.subplots.return_value = (mock_fig, mock_ax)
 
         explainer = MulticlassMLExplainer(
-            self.x_train,
-            self.y_train,
-            self.features,
-            self.model,
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
             global_explainer=True,
             local_explainer=False,
         )
@@ -131,10 +137,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_cat_shap_plot.return_value = mock_ax
 
         explainer = MulticlassMLExplainer(
-            self.x_train,
-            self.y_train,
-            self.features,
-            self.model,
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
             global_explainer=False,
             local_explainer=True,
         )
@@ -181,10 +187,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_num_shap_plot.return_value = mock_ax
 
         explainer = MulticlassMLExplainer(
-            self.x_train,
-            self.y_train,
-            self.features,
-            self.model,
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
             global_explainer=False,
             local_explainer=True,
         )
@@ -201,7 +207,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MulticlassMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         result = explainer.correctness_features()
@@ -222,7 +231,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MulticlassMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         result = explainer.correctness_features()
@@ -237,7 +249,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MulticlassMLExplainer(
-            self.x_train, self.y_train, ["numerical_feature"], self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=["numerical_feature"],
+            model=self.model,
         )
 
         result = explainer.correctness_features()
@@ -255,7 +270,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MulticlassMLExplainer(
-            self.x_train, self.y_train, ["categorical_feature"], self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=["categorical_feature"],
+            model=self.model,
         )
 
         result = explainer.correctness_features()
@@ -273,7 +291,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MulticlassMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
         # Override shap_values_train to None: a state the type rules out, on purpose
         explainer.shap_values_train = None  # ty: ignore[invalid-assignment]
@@ -293,7 +314,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MulticlassMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         expected_modalities = self.y_train.unique()
@@ -307,7 +331,10 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MulticlassMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         self.assertIn("numerical_feature", explainer.numerical_features)

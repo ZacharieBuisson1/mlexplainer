@@ -45,7 +45,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         self.assertIsInstance(explainer, BinaryMLExplainer)
@@ -59,7 +62,12 @@ class TestBinaryMLExplainer(unittest.TestCase):
         y_non_binary = Series([0, 1, 2])  # Three classes
 
         with self.assertRaises(ValueError) as context:
-            BinaryMLExplainer(self.x_train, y_non_binary, self.features, self.model)
+            BinaryMLExplainer(
+                x_train=self.x_train,
+                y_train=y_non_binary,
+                features=self.features,
+                model=self.model,
+            )
 
         self.assertIn(
             "binary target variable with exactly two unique values",
@@ -71,7 +79,12 @@ class TestBinaryMLExplainer(unittest.TestCase):
         y_single_class = Series([0, 0, 0, 0])
 
         with self.assertRaises(ValueError) as context:
-            BinaryMLExplainer(self.x_train, y_single_class, self.features, self.model)
+            BinaryMLExplainer(
+                x_train=self.x_train,
+                y_train=y_single_class,
+                features=self.features,
+                model=self.model,
+            )
 
         self.assertIn(
             "binary target variable with exactly two unique values",
@@ -90,10 +103,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_plt.subplots.return_value = (mock_fig, mock_ax)
 
         explainer = BinaryMLExplainer(
-            self.x_train,
-            self.y_train,
-            self.features,
-            self.model,
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
             global_explainer=True,
             local_explainer=False,
         )
@@ -132,10 +145,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_cat_shap_plot.return_value = (mock_ax, Mock())
 
         explainer = BinaryMLExplainer(
-            self.x_train,
-            self.y_train,
-            self.features,
-            self.model,
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
             global_explainer=False,
             local_explainer=True,
         )
@@ -174,10 +187,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_num_shap_plot.return_value = (mock_ax, Mock())
 
         explainer = BinaryMLExplainer(
-            self.x_train,
-            self.y_train,
-            self.features,
-            self.model,
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
             global_explainer=False,
             local_explainer=True,
         )
@@ -194,7 +207,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         result = explainer.correctness_features()
@@ -212,7 +228,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         # This should work since all features in self.features exist in x_train
@@ -225,7 +244,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, ["numerical_feature"], self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=["numerical_feature"],
+            model=self.model,
         )
 
         result = explainer.correctness_features()
@@ -242,7 +264,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, ["categorical_feature"], self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=["categorical_feature"],
+            model=self.model,
         )
 
         result = explainer.correctness_features()
@@ -259,7 +284,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         self.assertIn("numerical_feature", explainer.numerical_features)

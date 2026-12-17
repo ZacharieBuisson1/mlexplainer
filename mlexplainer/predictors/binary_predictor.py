@@ -10,6 +10,7 @@ from typing import Any
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
+from mlexplainer._deprecation import deprecate_positional_args
 from mlexplainer.core import BaseMLPredictor, ClassifierModel
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
 from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
@@ -30,12 +31,13 @@ class BinaryMLPredictor(BaseMLPredictor):
         >>> print(result['contributions'])  # {'age': 0.15, 'income': 0.21, ...}
     """
 
+    @deprecate_positional_args(1)
     def __init__(
         self,
         model: ClassifierModel,
         x_train: DataFrame,
         pipeline: Pipeline | None = None,
-    ):
+    ) -> None:
         """Initialize the BinaryMLPredictor.
 
         Args:
@@ -47,7 +49,7 @@ class BinaryMLPredictor(BaseMLPredictor):
         Raises:
             ValueError: If x_train is None or features cannot be extracted.
         """
-        super().__init__(model, x_train, pipeline)
+        super().__init__(model, x_train=x_train, pipeline=pipeline)
 
         # Initialize SHAP wrapper
         self.shap_wrapper = ShapWrapper(self.model, model_output="raw")
