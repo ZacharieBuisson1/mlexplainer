@@ -15,6 +15,11 @@ several per row). Multilabel models (several labels per row, one output per labe
 such as a ``MultiOutputClassifier``) are not supported: the constructor raises a
 ``ValueError``.
 
+To check what the model learnt on data it has not seen, ``compare_correctness()`` and
+``compare_explain()`` compare the training data with other labeled datasets (a test
+set, a later period), cut into the groups of the training data; ``shap_on()`` gives
+the SHAP values of any dataset. See :ref:`validate-on-a-test-set`.
+
 ``BaseMLExplainer`` is exported for subclassing: a subclass implements
 ``_compute_shap``, ``_targets`` and ``_layout``.
 
