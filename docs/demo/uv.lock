@@ -775,7 +775,6 @@ dev = [
     { name = "catboost", marker = "python_full_version < '3.15'", specifier = ">=1.2.8" },
     { name = "ipykernel", specifier = ">=6.29" },
     { name = "lightgbm", specifier = ">=4.6" },
-    { name = "pandas", specifier = "<3" },
     { name = "pytest", specifier = ">=9.0" },
     { name = "pytest-cov", specifier = ">=7.0" },
     { name = "ruff", specifier = ">=0.17" },
@@ -794,7 +793,6 @@ lint = [
 test = [
     { name = "catboost", marker = "python_full_version < '3.15'", specifier = ">=1.2.8" },
     { name = "lightgbm", specifier = ">=4.6" },
-    { name = "pandas", specifier = "<3" },
     { name = "pytest", specifier = ">=9.0" },
     { name = "pytest-cov", specifier = ">=7.0" },
     { name = "xgboost", specifier = ">=3.0" },
