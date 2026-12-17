@@ -108,8 +108,10 @@ class MultilabelMLPredictor(BaseMLPredictor):
             observation
         )
 
-        # Calculate SHAP values using standard calculate method
-        shap_values = self.shap_wrapper.calculate(observation_processed, self.features)
+        # SHAP values, one output per class (both classes for a binary model)
+        shap_result = self.shap_wrapper.compute(
+            observation_processed, self.features, positive_class_only=False
+        )
 
         # Get model predictions for all labels
         predictions = self.model.predict_proba(observation_processed[self.features])
@@ -142,38 +144,12 @@ class MultilabelMLPredictor(BaseMLPredictor):
                 )
             label_names = self.label_names
 
-        # Handle SHAP values format
-        # For multiclass: either list of matrices or 2D array
-        # List format: one matrix per class, each with shape (1, n_features) or
-        # (n_features,)
-        # Array format: shape (1, n_features, n_classes) or (n_features, n_classes)
-        if isinstance(shap_values, list):
-            # List format: one matrix per class, take [0] for first observation
-            shap_values_per_label = [shap_class[0] for shap_class in shap_values]
-        elif isinstance(shap_values, np.ndarray):
-            # Array format: take first observation [0] and transpose to get per-label
-            # arrays
-            if len(shap_values.shape) == 2:
-                # Shape: (1, n_features) for single class or (n_features, n_classes) for
-                # multiclass
-                if shap_values.shape[0] == 1:
-                    # Single observation, multiple features: (1, n_features)
-                    # This is actually single-class binary, not multiclass
-                    shap_values_per_label = [shap_values[0]]
-                else:
-                    # Multiple features, multiple classes: (n_features, n_classes)
-                    shap_values_per_label = [shap_values[:, i] for i in range(n_labels)]
-            elif len(shap_values.shape) == 3:
-                # Shape: (1, n_features, n_classes)
-                shap_values_per_label = [shap_values[0, :, i] for i in range(n_labels)]
-            else:
-                # Shape: (n_features,) - single class
-                shap_values_per_label = [shap_values]
-        else:
+        if shap_result.n_outputs != n_labels:
             raise ValueError(
-                f"Unexpected SHAP values format for multilabel: {type(shap_values)}. "
-                "Expected list or numpy array."
+                f"The model has {n_labels} outputs but SHAP explains "
+                f"{shap_result.n_outputs}: unsupported model."
             )
+        shap_values_per_label = [shap_result.output(k)[0] for k in range(n_labels)]
 
         # Build result dictionary for each label
         results = {}

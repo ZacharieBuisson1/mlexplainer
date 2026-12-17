@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 from pandas import DataFrame, Series
 
 from mlexplainer.core import BaseMLExplainer
-from mlexplainer.explainers.shap.wrapper import ShapWrapper
+from mlexplainer.explainers.shap.result import compute_shap
 from mlexplainer.utils.data_processing import (
     calculate_min_max_value,
     get_index_of_features,
@@ -78,9 +78,9 @@ class BinaryMLExplainer(BaseMLExplainer):
             local_explainer,
         )
 
-        self.shap_values_train = ShapWrapper(self.model).calculate(
-            dataframe=self.x_train, features=self.features
-        )
+        # SHAP values of the positive class (model.classes_[1]), (n, features)
+        self.shap_result = compute_shap(self.model, self.x_train[self.features])
+        self.shap_values_train = self.shap_result.output(0)
         self.ymean_train = self.y_train.mean()
 
     def explain(self, features_to_explain: list[str] | None = None, **kwargs):
