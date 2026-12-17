@@ -183,7 +183,10 @@ class TestTextExplainerTemplate(unittest.TestCase):
 
     def test_generate_explanation_with_feature_mapping(self):
         """Test explanation with feature name mapping."""
-        mapping = {"NumOfProducts": "nombre de produits", "IsActiveMember": "statut actif"}
+        mapping = {
+            "NumOfProducts": "nombre de produits",
+            "IsActiveMember": "statut actif",
+        }
         explainer = TextExplainerTemplate(language="fr", feature_name_mapping=mapping)
 
         prediction = 0.55
@@ -369,6 +372,7 @@ class TestLLMModelCacheLoading(unittest.TestCase):
             mock_model_class.from_pretrained.call_args.kwargs["quantization_config"],
             mock_bnb_config.return_value,
         )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -96,12 +96,12 @@ class MultilabelMLPredictor(BaseMLPredictor):
         decimals = kwargs.get("decimals", 4)
 
         # Prepare observation (handle dict/DataFrame, apply pipeline, convert types)
-        observation_processed, values_before, values_after = self._prepare_observation(observation)
+        observation_processed, values_before, values_after = self._prepare_observation(
+            observation
+        )
 
         # Calculate SHAP values using standard calculate method
-        shap_values = self.shap_wrapper.calculate(
-            observation_processed, self.features
-        )
+        shap_values = self.shap_wrapper.calculate(observation_processed, self.features)
 
         # Get model predictions for all labels
         predictions = self.model.predict_proba(observation_processed[self.features])
@@ -199,7 +199,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
         top_n: int = 3,
         language: str = "fr",
         feature_name_mapping: dict[str, str] | None = None,
-        **kwargs: Any
+        **kwargs: Any,
     ) -> dict[str, dict[str, Any]]:
         """Make predictions with SHAP contributions and natural language explanations.
 
@@ -282,7 +282,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
                 values=values_after,
                 top_n=top_n,
                 target_name=label_name,
-                **kwargs
+                **kwargs,
             )
 
             # Add to label data

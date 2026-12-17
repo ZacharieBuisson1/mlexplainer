@@ -103,9 +103,7 @@ class LLMModelCache:
             return model, tokenizer
 
         except Exception as e:
-            raise RuntimeError(
-                f"Failed to load model {model_name}: {e!s}"
-            ) from e
+            raise RuntimeError(f"Failed to load model {model_name}: {e!s}") from e
 
     def clear_cache(self):
         """Clear all cached models to free memory."""

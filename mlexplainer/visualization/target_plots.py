@@ -3,7 +3,6 @@ This module provides functions to visualize the relationship between features an
 including numerical and categorical features, as well as handling missing values.
 """
 
-
 import matplotlib.pyplot as plt
 from matplotlib import ticker
 from matplotlib.axes import Axes
@@ -40,12 +39,8 @@ def creneau(x: DataFrame, xmin: float, xmax: float) -> DataFrame:
     double_x = double_x.drop(columns=["ranking"])
 
     # Applying min and max
-    double_x["group"] = double_x["group"].replace(
-        double_x["group"].min(), xmin
-    )
-    double_x["group"] = double_x["group"].replace(
-        double_x["group"].max(), xmax
-    )
+    double_x["group"] = double_x["group"].replace(double_x["group"].min(), xmin)
+    double_x["group"] = double_x["group"].replace(double_x["group"].max(), xmax)
 
     return double_x
 
@@ -69,9 +64,7 @@ def add_nans(
         nan_observation = nan_observation.fillna(xmin - delta / 2)
 
         # Plot missing values impact
-        ax.scatter(
-            nan_observation["group"], nan_observation["target"], color=color
-        )
+        ax.scatter(nan_observation["group"], nan_observation["target"], color=color)
 
         # Separation with rest of the graph
         ax.axvline(xmin - delta / 4, color="black", lw=1)
@@ -153,9 +146,7 @@ def plot_feature_numerical_target(
 
     xmin, xmax = x.min(), x.max()  # Define observed min and max
 
-    stats, used_q = group_values(
-        x, y, q, threshold_nb_values
-    )  # Creation of stats
+    stats, used_q = group_values(x, y, q, threshold_nb_values)  # Creation of stats
     nan_observation = stats.query("group != group")  # Gather missing values
     stats = stats.query("group == group")  # Select only non-missing values
 
@@ -169,9 +160,7 @@ def plot_feature_numerical_target(
         )  # Create square wave with them
 
     # Plot purple curves
-    ax.plot(
-        stats_to_plot["group"], stats_to_plot["target"], color=color, alpha=0.8
-    )
+    ax.plot(stats_to_plot["group"], stats_to_plot["target"], color=color, alpha=0.8)
 
     # Plot mean of the observed target
     ax.hlines(
@@ -345,7 +334,6 @@ def plot_feature_target_numerical_multilabel(
         axes = [axes]
 
     for i, modality in enumerate(modalities):
-
         ax = axes[i]
 
         # Create binary target for this modality
@@ -392,9 +380,7 @@ def plot_feature_target_categorical_multilabel(
     # Calculate subplot layout
     rows = (len(modalities) + 2) // 3  # 3 plots per row
     adjusted_figsize = (figsize[0], figsize[1] * rows / 2)
-    fig, axes = plt.subplots(
-        rows, 3, figsize=adjusted_figsize, dpi=dpi, sharex=True
-    )
+    fig, axes = plt.subplots(rows, 3, figsize=adjusted_figsize, dpi=dpi, sharex=True)
     axes = axes.flatten()
 
     if len(modalities) == 1:

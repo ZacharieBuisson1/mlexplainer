@@ -81,9 +81,7 @@ class BinaryMLExplainer(BaseMLExplainer):
         )
         self.ymean_train = self.y_train.mean()
 
-    def explain(
-        self, features_to_explain: list[str] | None = None, **kwargs
-    ):
+    def explain(self, features_to_explain: list[str] | None = None, **kwargs):
         """Explain the features for binary classification.
         This method interprets the features based on the training data and SHAP values.
         It visualizes global feature importance and interprets numerical
@@ -166,10 +164,7 @@ class BinaryMLExplainer(BaseMLExplainer):
         mean_absolute_shap_values = absolute_shap_values.mean().sum()
 
         relative_importance = (
-            (
-                absolute_shap_values.mean().divide(mean_absolute_shap_values)
-                * 100
-            )
+            (absolute_shap_values.mean().divide(mean_absolute_shap_values) * 100)
             .reset_index(drop=False)
             .rename(columns={"index": "features", 0: "importances"})
             .sort_values(by="importances", ascending=True)
@@ -179,9 +174,7 @@ class BinaryMLExplainer(BaseMLExplainer):
         fig, ax = plt.subplots(1, 1, figsize=figsize)
 
         # plot with horizontal bar chart
-        ax.barh(
-            relative_importance["features"], relative_importance["importances"]
-        )
+        ax.barh(relative_importance["features"], relative_importance["importances"])
 
         # set the title and labels
         ax.set_title(

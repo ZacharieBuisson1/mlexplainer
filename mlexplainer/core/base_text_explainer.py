@@ -35,7 +35,7 @@ class BaseTextExplainer(ABC):
         values: dict[str, Any],
         top_n: int = 3,
         target_name: str | None = None,
-        **kwargs: Any
+        **kwargs: Any,
     ) -> str:
         """Generate a natural language explanation for a prediction.
 
@@ -81,9 +81,7 @@ class BaseTextExplainer(ABC):
             )
 
         # Sort by absolute contribution (descending)
-        return sorted(
-            feature_info, key=lambda x: x["abs_contribution"], reverse=True
-        )
+        return sorted(feature_info, key=lambda x: x["abs_contribution"], reverse=True)
 
     def _extract_top_features(
         self, contributions: dict[str, float], values: dict[str, Any], top_n: int = 3

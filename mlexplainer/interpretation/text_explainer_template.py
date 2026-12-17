@@ -63,7 +63,7 @@ class TextExplainerTemplate(BaseTextExplainer):
         values: dict[str, Any],
         top_n: int = 3,
         target_name: str | None = None,
-        **kwargs: Any
+        **kwargs: Any,
     ) -> str:
         """Generate a natural language explanation using templates.
 
@@ -141,6 +141,5 @@ class TextExplainerTemplate(BaseTextExplainer):
         else:
             conjunction = " et " if self.language == "fr" else " and "
             return (
-                ", ".join(feature_strings[:-1])
-                + f"{conjunction}{feature_strings[-1]}"
+                ", ".join(feature_strings[:-1]) + f"{conjunction}{feature_strings[-1]}"
             )

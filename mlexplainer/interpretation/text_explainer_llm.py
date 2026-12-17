@@ -122,7 +122,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
         values: dict[str, Any],
         top_n: int = 3,
         target_name: str | None = None,
-        **kwargs: Any
+        **kwargs: Any,
     ) -> str:
         """Generate a natural language explanation using LLM.
 
@@ -205,16 +205,18 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
 
             # Remove common artifacts at the start
             if explanation.startswith("assistant"):
-                explanation = explanation[len("assistant"):].strip()
+                explanation = explanation[len("assistant") :].strip()
             if explanation.startswith("\n"):
                 explanation = explanation.strip()
 
             # Remove incomplete sentences at the start (if starts with lowercase or special char)
-            while explanation and (explanation[0].islower() or explanation[0] in '"),.\'"'):
+            while explanation and (
+                explanation[0].islower() or explanation[0] in '"),.\'"'
+            ):
                 # Find first sentence start (capital letter after period or start)
                 first_capital = -1
                 for i, char in enumerate(explanation):
-                    if char.isupper() and (i == 0 or explanation[i-1] in '.!?'):
+                    if char.isupper() and (i == 0 or explanation[i - 1] in ".!?"):
                         first_capital = i
                         break
 

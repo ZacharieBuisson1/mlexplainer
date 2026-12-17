@@ -70,9 +70,7 @@ class BaseMLExplainer(ABC):
             col for col in x_train.columns if x_train[col].dtype == "category"
         ]
         self.numerical_features: list[str] = [
-            col
-            for col in x_train.columns
-            if x_train[col].dtype in [int, float]
+            col for col in x_train.columns if x_train[col].dtype in [int, float]
         ]
         self.string_features: list[str] = [
             col for col in x_train.columns if x_train[col].dtype == "object"
@@ -84,9 +82,7 @@ class BaseMLExplainer(ABC):
         if not self.features:
             raise ValueError("At least one feature must be provided.")
 
-        if not all(
-            feature in self.x_train.columns for feature in self.features
-        ):
+        if not all(feature in self.x_train.columns for feature in self.features):
             raise ValueError(
                 "All features must be present in x_train. Missing features: "
                 f"{set(self.features) - set(self.x_train.columns)}"

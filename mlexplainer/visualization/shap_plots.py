@@ -50,9 +50,7 @@ def plot_shap_scatter(
     """
 
     colors = [color_positive if v > 0 else color_negative for v in shap_values]
-    ax.scatter(
-        feature_values, shap_values, c=colors, s=s, alpha=alpha, marker=marker
-    )
+    ax.scatter(feature_values, shap_values, c=colors, s=s, alpha=alpha, marker=marker)
     ax.tick_params(axis="y", labelsize="large")
 
     if annotate:
@@ -153,9 +151,7 @@ def plot_shap_values_numerical_binary(
     ax2 = ax.twinx()
     index_feature = get_index_of_features(x_train, feature)
 
-    feature_values = x_train[feature].fillna(
-        x_train[feature].min() - delta / 2
-    )
+    feature_values = x_train[feature].fillna(x_train[feature].min() - delta / 2)
 
     ax2 = plot_shap_scatter(
         feature_values,

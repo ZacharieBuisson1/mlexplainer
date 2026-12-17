@@ -82,12 +82,12 @@ class BinaryMLPredictor(BaseMLPredictor):
         decimals = kwargs.get("decimals", 4)
 
         # Prepare observation (handle dict/DataFrame, apply pipeline, convert types)
-        observation_processed, values_before, values_after = self._prepare_observation(observation)
+        observation_processed, values_before, values_after = self._prepare_observation(
+            observation
+        )
 
         # Calculate SHAP values using standard calculate method
-        shap_values = self.shap_wrapper.calculate(
-            observation_processed, self.features
-        )
+        shap_values = self.shap_wrapper.calculate(observation_processed, self.features)
 
         # Get model prediction
         prediction = self.model.predict_proba(observation_processed[self.features])[
@@ -134,7 +134,7 @@ class BinaryMLPredictor(BaseMLPredictor):
         language: str = "fr",
         target_name: str | None = None,
         feature_name_mapping: dict[str, str] | None = None,
-        **kwargs: Any
+        **kwargs: Any,
     ) -> dict[str, Any]:
         """Make a prediction with SHAP contributions and natural language explanation.
 
@@ -215,7 +215,7 @@ class BinaryMLPredictor(BaseMLPredictor):
             values=result["values_after_processing"],
             top_n=top_n,
             target_name=target_name,
-            **kwargs
+            **kwargs,
         )
 
         # Add text explanation and top features to result

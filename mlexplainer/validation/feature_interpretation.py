@@ -61,17 +61,13 @@ def validate_single_feature_interpretation(
 
         # First, process all groups to get interpretations
         quantiles_values: list[int | float] = []
-        if not (
-            q is None or x_train[feature].nunique() <= threshold_nb_values
-        ):
+        if not (q is None or x_train[feature].nunique() <= threshold_nb_values):
             # Prepare quantile boundaries for later use
             quantiles = arange(1 / len(grouped_data), 1, 1 / len(grouped_data))
             quantiles = quantiles[
                 [not isclose(quant, 1) for quant in quantiles]
             ].flatten()
-            quantiles_values = list(x_train[feature].quantile(quantiles)) + [
-                inf
-            ]
+            quantiles_values = list(x_train[feature].quantile(quantiles)) + [inf]
 
         for _, row in grouped_data.iterrows():
             group_val = row["group"]
@@ -89,10 +85,7 @@ def validate_single_feature_interpretation(
                 group_mask = x_train[feature].isna()
             else:
                 # Find which observations belong to this quantile group
-                if (
-                    q is None
-                    or x_train[feature].nunique() <= threshold_nb_values
-                ):
+                if q is None or x_train[feature].nunique() <= threshold_nb_values:
                     group_mask = x_train[feature] == group_val
                 else:
                     group_mask = (
@@ -110,7 +103,9 @@ def validate_single_feature_interpretation(
             shap_interpretation[group_val] = (
                 "above"
                 if group_shap_mean > 0
-                else "below" if group_shap_mean < 0 else "neutral"
+                else "below"
+                if group_shap_mean < 0
+                else "neutral"
             )
 
         # Now create interval mapping for all processed groups
@@ -187,9 +182,7 @@ def validate_single_feature_interpretation(
             # Calculate mean SHAP value for this category
             shap_mean = feature_shap_values[mask].mean()
             shap_interpretation[value] = (
-                "above"
-                if shap_mean > 0
-                else "below" if shap_mean < 0 else "neutral"
+                "above" if shap_mean > 0 else "below" if shap_mean < 0 else "neutral"
             )
 
         # For discrete features, keep original format

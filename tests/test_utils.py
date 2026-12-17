@@ -91,9 +91,7 @@ class TestDataProcessing(unittest.TestCase):
         df_with_na = self.df.copy()
         df_with_na.loc[0, "categorical"] = None
 
-        result = target_groupby_category(
-            df_with_na, "categorical", self.target
-        )
+        result = target_groupby_category(df_with_na, "categorical", self.target)
 
         self.assertIsInstance(result, DataFrame)
         # Should include NaN group

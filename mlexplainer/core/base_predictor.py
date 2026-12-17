@@ -169,9 +169,7 @@ class BaseMLPredictor(ABC):
                 if cat_features and cat_features != "auto":
                     # Can be indices or names
                     if isinstance(cat_features[0], int):
-                        categorical_features = [
-                            self.features[i] for i in cat_features
-                        ]
+                        categorical_features = [self.features[i] for i in cat_features]
                     else:
                         categorical_features = list(cat_features)
                     return categorical_features
@@ -191,8 +189,7 @@ class BaseMLPredictor(ABC):
             categorical_features = [
                 col
                 for col in self.features
-                if col in self.x_train.columns
-                and self.x_train[col].dtype == "category"
+                if col in self.x_train.columns and self.x_train[col].dtype == "category"
             ]
 
         return categorical_features
@@ -267,7 +264,7 @@ class BaseMLPredictor(ABC):
         # Ensure keys are Python strings (not numpy.str_)
         values_before = {
             str(col): observation[col].iloc[0].item()
-            if hasattr(observation[col].iloc[0], 'item')
+            if hasattr(observation[col].iloc[0], "item")
             else observation[col].iloc[0]
             for col in observation.columns
         }
@@ -283,9 +280,7 @@ class BaseMLPredictor(ABC):
                         observation_processed, columns=self.features
                     )
             except Exception as e:
-                raise ValueError(
-                    f"Pipeline transformation failed: {e!s}"
-                ) from e
+                raise ValueError(f"Pipeline transformation failed: {e!s}") from e
         else:
             observation_processed = observation.copy()
 
@@ -302,7 +297,7 @@ class BaseMLPredictor(ABC):
         # Ensure keys are Python strings (not numpy.str_)
         values_after = {
             str(col): observation_processed[col].iloc[0].item()
-            if hasattr(observation_processed[col].iloc[0], 'item')
+            if hasattr(observation_processed[col].iloc[0], "item")
             else observation_processed[col].iloc[0]
             for col in self.features
             if col in observation_processed.columns
@@ -331,16 +326,12 @@ class BaseMLPredictor(ABC):
                         and self.x_train[feature].dtype == "category"
                     ):
                         categories = self.x_train[feature].cat.categories
-                        observation[feature] = observation[feature].astype(
-                            "category"
-                        )
+                        observation[feature] = observation[feature].astype("category")
                         observation[feature] = observation[feature].cat.set_categories(
                             categories
                         )
                     else:
-                        observation[feature] = observation[feature].astype(
-                            "category"
-                        )
+                        observation[feature] = observation[feature].astype("category")
 
         return observation
 

@@ -117,7 +117,6 @@ class TestNbMinQuantiles(TestCase):
 
 
 class TestGroupValues(TestCase):
-
     def setUp(self):
         # Create a DataFrame with 20 rows of random values between 1 and 20 for testing
         self.dataframe = Series(
@@ -202,9 +201,7 @@ class TestGroupValues(TestCase):
         results, used_q = group_values(x_with_nan, self.target, q=None)
 
         # validate values
-        self.assertTrue(
-            sorted(results["group"])[0] != sorted(results["group"])[0]
-        )
+        self.assertTrue(sorted(results["group"])[0] != sorted(results["group"])[0])
         self.assertEqual(sorted(results["group"])[1:], [1, 2, 3])
         self.assertEqual(
             [round(target, 2) for target in results["target"].tolist()],
@@ -218,9 +215,7 @@ class TestGroupValues(TestCase):
         results, used_q = group_values(x_all_nan, self.target, q=None)
 
         # validate values
-        self.assertTrue(
-            sorted(results["group"])[0] != sorted(results["group"])[0]
-        )
+        self.assertTrue(sorted(results["group"])[0] != sorted(results["group"])[0])
         self.assertEqual(
             [round(target, 2) for target in results["target"].tolist()],
             [0.6],
@@ -232,21 +227,25 @@ class TestBinaryMLExplainerImports(TestCase):
     def test_import_binary_explainer(self):
         """Test that BinaryMLExplainer can be imported from the main package."""
         from mlexplainer import BinaryMLExplainer
+
         self.assertTrue(BinaryMLExplainer)
 
     def test_import_shap_wrapper(self):
         """Test that ShapWrapper can be imported from the main package."""
         from mlexplainer import ShapWrapper
+
         self.assertTrue(ShapWrapper)
 
     def test_import_base_explainer(self):
         """Test that BaseMLExplainer can be imported from the main package."""
         from mlexplainer import BaseMLExplainer
+
         self.assertTrue(BaseMLExplainer)
 
     def test_import_multilabel_functions(self):
         """Test that multilabel explainer can be imported."""
         from mlexplainer.explainers.shap import MultilabelMLExplainer
+
         self.assertTrue(MultilabelMLExplainer)
 
     def test_import_visualization_functions(self):
@@ -255,6 +254,7 @@ class TestBinaryMLExplainerImports(TestCase):
             plot_feature_target_categorical_binary,
             plot_shap_values_numerical_binary,
         )
+
         self.assertTrue(plot_shap_values_numerical_binary)
         self.assertTrue(plot_feature_target_categorical_binary)
 
