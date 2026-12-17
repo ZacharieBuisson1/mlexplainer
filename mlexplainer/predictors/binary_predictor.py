@@ -8,7 +8,6 @@ observations.
 from collections.abc import Callable
 from typing import Any
 
-import numpy as np
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
@@ -92,39 +91,20 @@ class BinaryMLPredictor(BaseMLPredictor):
             observation
         )
 
-        # Calculate SHAP values using standard calculate method
-        shap_values = self.shap_wrapper.calculate(observation_processed, self.features)
+        # SHAP values of the positive class (model.classes_[1]), first observation
+        shap_result = self.shap_wrapper.compute(observation_processed, self.features)
+        shap_values_single = shap_result.shap_values[0, :, 0]
 
-        # Get model prediction
+        # Get model prediction (probability of model.classes_[1])
         prediction = self.model.predict_proba(observation_processed[self.features])[
             0, 1
         ]
 
-        # Handle SHAP values format
-        # Binary case: matrix (n_features, 1) -> take [0] (first observation)
-        # List format (multiclass): list of matrices -> take [-1][0] (positive class,
-        # first obs)
-        if isinstance(shap_values, list):
-            shap_values_single = shap_values[-1][0]  # Positive class, first observation
-        else:
-            shap_values_single = shap_values[0]  # First observation
-
-        # Build contributions dictionary
-        # Ensure feature names are Python strings (not np.str_) and values are rounded
-        contributions = {}
-        for i, feature in enumerate(self.features):
-            # Convert feature name to Python string
-            feature_name = str(feature)
-
-            # Extract scalar value from SHAP values
-            value = shap_values_single[i]
-            if isinstance(value, np.ndarray):
-                value = float(value.item()) if value.size == 1 else float(value.flat[0])
-            else:
-                value = float(value)
-
-            # Round to specified decimals
-            contributions[feature_name] = round(value, decimals)
+        # Feature names as Python strings (not np.str_), values rounded
+        contributions = {
+            str(feature): round(float(value), decimals)
+            for feature, value in zip(self.features, shap_values_single, strict=True)
+        }
 
         return {
             "prediction": float(prediction),
@@ -136,7 +116,7 @@ class BinaryMLPredictor(BaseMLPredictor):
     def predict_with_text_explanation(
         self,
         observation: DataFrame | dict[str, Any],
-        mode: str = "llm",
+        mode: str = "template",
         top_n: int = 3,
         language: str = "fr",
         target_name: str | None = None,
@@ -152,7 +132,8 @@ class BinaryMLPredictor(BaseMLPredictor):
         Args:
             observation (Union[DataFrame, Dict[str, Any]]): A single observation.
                 Can be a dict (e.g., from JSON) or a single-row DataFrame.
-            mode (str): Text generation mode ('llm' or 'template'). Default: 'llm'.
+            mode (str): Text generation mode ('template' or 'llm'). Default:
+                'template' (no extra needed); 'llm' needs the [llm] extra.
             top_n (int): Number of top contributing features to include in explanation.
                 Default: 3.
             language (str): Language for explanation ('fr' or 'en'). Default: 'fr'.
@@ -165,7 +146,7 @@ class BinaryMLPredictor(BaseMLPredictor):
                 - decimals (int): Number of decimal places for SHAP contributions
                     (default: 4)
                 - max_new_tokens (int): LLM max tokens (default: 300, LLM mode only)
-                - temperature (float): LLM sampling temperature (default: 0.3, LLM mode
+                - temperature (float): LLM sampling temperature (default: 0.5, LLM mode
                     only)
 
         Returns:
@@ -187,9 +168,9 @@ class BinaryMLPredictor(BaseMLPredictor):
             ... )
             >>> print(result['explanation_text'])
             La probabilité de sortie (Exited) est de 38%. Cette prédiction s'explique
-            principalement par le nombre de produits (valeur: 1, contribution: +53%),
-            l'âge du client (valeur: 42 ans, contribution: +24%), et le statut de membre
-            actif (valeur: Oui, contribution: -48%).
+            principalement par le nombre de produits (valeur: 1, contribution: +0.53),
+            l'âge du client (valeur: 42 ans, contribution: +0.24), et le statut de
+            membre actif (valeur: Oui, contribution: -0.48).
 
         Raises:
             ValueError: If mode is not 'llm' or 'template'.

@@ -4,6 +4,8 @@ target variables, including numerical and categorical features, as well as handl
 missing values.
 """
 
+from collections.abc import Hashable, Sequence
+
 import matplotlib.pyplot as plt
 from matplotlib import ticker
 from matplotlib.axes import Axes
@@ -11,6 +13,7 @@ from numpy import nan
 from pandas import DataFrame, Series, concat
 
 from mlexplainer.utils import group_values, target_groupby_category
+from mlexplainer.visualization._classes import sorted_labels
 
 
 def creneau(x: DataFrame, xmin: float, xmax: float) -> DataFrame:
@@ -309,6 +312,7 @@ def plot_feature_target_numerical_multilabel(
     figsize: tuple = (15, 8),
     dpi: int = 100,
     threshold_nb_values: float = 15,
+    modalities: Sequence[Hashable] | None = None,
 ):
     """Plot the relationship between a numerical feature and all target modalities with
     SHAP values.
@@ -322,9 +326,12 @@ def plot_feature_target_numerical_multilabel(
         q (int, optional): Number of quantiles. Defaults to 20.
         figsize (tuple, optional): Figure size for the plot. Defaults to (15, 8).
         dpi (int, optional): Dots per inch for the plot. Defaults to 100.
+        modalities (Sequence, optional): Target labels, one subplot each, in this
+            order. Defaults to the sorted labels (order of ``model.classes_``,
+            hence of the SHAP outputs).
     """
-    # Get unique modalities in the target variable
-    modalities = target_serie.unique()
+    if modalities is None:
+        modalities = sorted_labels(target_serie)
 
     # Calculate subplot layout
     rows = (len(modalities) + 2) // 3  # 3 plots per row
