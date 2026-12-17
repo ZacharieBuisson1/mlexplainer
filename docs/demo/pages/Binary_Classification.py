@@ -5,6 +5,7 @@ import os
 import streamlit as st
 from numpy import nan
 from pandas import read_csv
+from pandas.api.types import is_string_dtype
 from xgboost import XGBClassifier
 
 from mlexplainer.explainers.shap.binary import BinaryMLExplainer
@@ -155,7 +156,7 @@ def main():
             train = train.fillna(nan)
             with st.spinner("Training model..."):
                 for feature in st.session_state["selected_features"]:
-                    if train[feature].dtype == "object":
+                    if is_string_dtype(train[feature]):
                         train[feature] = train[feature].astype("category")
 
                     elif str(train[feature].dtype).lower() == "int64":
@@ -269,7 +270,14 @@ def main():
                     default=st.session_state["selected_features"],
                     key="features_to_explain_multiselect",
                 )
-            q = int(st.slider("Select a quantile for SHAP values:", 5, 10, 20))
+            q = int(
+                st.slider(
+                    "Select a quantile for SHAP values:",
+                    min_value=5,
+                    max_value=20,
+                    value=10,
+                )
+            )
 
             if st.button("Explain XGBoost Model"):
                 binary_explainer = BinaryMLExplainer(
