@@ -1,0 +1,36 @@
+version: 2
+updates:
+  # Python dependencies (uv.lock at the root).
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    # A library must not raise its users' lower bounds: only uv.lock moves.
+    # The lower bounds in pyproject.toml are the ones the "test-lowest" CI job
+    # validates; raise them by hand. Supported by the uv ecosystem
+    # (dependabot-core#12162, closed 2026-02).
+    versioning-strategy: lockfile-only
+    # Leave a few days for a compromised or broken release to be yanked.
+    cooldown:
+      default-days: 7
+    groups:
+      python-deps:
+        patterns: ["*"]
+    commit-message:
+      prefix: build
+  # docs/demo is not covered yet: it is still a Poetry project without uv.lock.
+  # Add a "uv" entry with `directory: /docs/demo` once it moves to uv (#58).
+
+  # GitHub Actions, pinned by SHA: Dependabot bumps the SHA and its "# vX.Y.Z"
+  # comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
