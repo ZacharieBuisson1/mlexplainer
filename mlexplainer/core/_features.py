@@ -1,0 +1,241 @@
+"""Feature names, feature types and categorical casting, shared by the bases (#61).
+
+Three questions every explainer and predictor answers the same way:
+
+- **Which features, in which order?** :func:`resolve_feature_names` reads the
+  names recorded by the model, then falls back on the columns of ``x_train``.
+- **Of which type?** :func:`detect_features` splits them with
+  :func:`~mlexplainer.utils.feature_types.split_feature_types` (``pandas.api.types``)
+  and records the ``category`` dtypes of ``x_train``.
+- **How to give a new observation the dtypes of training?**
+  :func:`cast_categories` recodes each ``category`` feature with the categories of
+  ``x_train`` and reports the values it has never seen; :func:`handle_unknown`
+  turns them into a warning, an error or nothing.
+
+Model attributes are probed with ``getattr`` and a default, never with
+``try``/``except Exception``: a model that records no names falls back on
+``x_train``, and any other failure surfaces.
+"""
+
+import os
+import warnings
+from collections.abc import Hashable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Literal, cast, get_args
+
+from pandas import CategoricalDtype, DataFrame
+
+from mlexplainer.utils.feature_types import split_feature_types
+
+OnUnknown = Literal["warn", "raise", "ignore"]
+"""What to do with a category unseen in ``x_train``: warn, raise or stay silent."""
+
+ON_UNKNOWN_VALUES: tuple[str, ...] = get_args(OnUnknown)
+
+# Warnings point at the first frame outside the package: the user's call.
+_PACKAGE_DIR = os.path.dirname(os.path.dirname(__file__)) + os.sep
+
+# Attributes holding the input names of a fitted model, probed in this order:
+# - feature_names_in_: scikit-learn, XGBoost and LightGBM (scikit-learn API),
+#   when fitted on a DataFrame (their property raises AttributeError otherwise,
+#   which getattr() turns into the default);
+# - feature_names_: CatBoost, always set ("0", "1"... when fitted on an array).
+_NAME_ATTRIBUTES = ("feature_names_in_", "feature_names_")
+
+
+def model_feature_names(model: object) -> list[str] | None:
+    """Input names recorded by a fitted model, in the model order.
+
+    Args:
+        model: Fitted model.
+
+    Returns:
+        list[str] | None: ``feature_names_in_`` (scikit-learn, XGBoost, LightGBM)
+        or CatBoost's ``feature_names_``; None when the model records neither.
+    """
+    for attribute in _NAME_ATTRIBUTES:
+        names = getattr(model, attribute, None)
+        if names is not None:
+            return [str(name) for name in names]
+    return None
+
+
+def _generated_names(names: Sequence[str]) -> bool:
+    """Whether ``names`` are the placeholders of a model fitted on an array.
+
+    CatBoost names its inputs ``"0"``, ``"1"``... and LightGBM ``Column_0``,
+    ``Column_1``... when the training data has no column names.
+    """
+    n = len(names)
+    return list(names) in (
+        [str(i) for i in range(n)],
+        [f"Column_{i}" for i in range(n)],
+    )
+
+
+def resolve_feature_names(model: object, x_train: DataFrame) -> list[str]:
+    """Inputs of the model, in the order it expects them.
+
+    The names recorded by the model come first (see :func:`model_feature_names`):
+    they all have to be columns of ``x_train``, which may hold others. A model
+    fitted on an array records no name, or placeholders: the columns of
+    ``x_train`` are then its inputs, in order, provided their number matches
+    ``n_features_in_`` when the model exposes it.
+
+    Args:
+        model: Fitted model.
+        x_train (DataFrame): Training data, as the model receives it.
+
+    Returns:
+        list[str]: Feature names, in the model order.
+
+    Raises:
+        ValueError: If ``x_train`` lacks a feature of the model, or has another
+            number of columns than a model that records no name.
+    """
+    columns = list(x_train.columns)
+    names = model_feature_names(model)
+    if names is not None and not _generated_names(names):
+        missing = [name for name in names if name not in columns]
+        if missing:
+            raise ValueError(
+                f"x_train lacks features of the model: {missing}. Pass the data "
+                "the model was trained on, after preprocessing."
+            )
+        return names
+
+    n_inputs = getattr(model, "n_features_in_", None) if names is None else len(names)
+    if n_inputs is not None and n_inputs != len(columns):
+        raise ValueError(
+            f"The model has {n_inputs} inputs and records no name for them, but "
+            f"x_train has {len(columns)} columns: pass exactly the columns the "
+            "model was trained on, in the same order."
+        )
+    return columns
+
+
+@dataclass(frozen=True)
+class FeatureSet:
+    """The features of a model, split by type.
+
+    Attributes:
+        names (list[str]): Every input of the model, in the model order.
+        numerical (list[str]): Numeric, non-boolean features.
+        categorical (list[str]): ``category``, boolean and text features.
+        string (list[str]): Text features, a subset of ``categorical``.
+        unsupported (list[str]): Features of any other dtype (datetime...).
+        categories (dict[str, CategoricalDtype]): ``category`` dtype of each
+            ``category`` feature of ``x_train``: an observation is cast to it.
+    """
+
+    names: list[str]
+    numerical: list[str] = field(default_factory=list)
+    categorical: list[str] = field(default_factory=list)
+    string: list[str] = field(default_factory=list)
+    unsupported: list[str] = field(default_factory=list)
+    categories: dict[str, CategoricalDtype] = field(default_factory=dict)
+
+
+def detect_features(model: object, x_train: DataFrame) -> FeatureSet:
+    """Names and types of the inputs of ``model``.
+
+    Args:
+        model: Fitted model.
+        x_train (DataFrame): Training data, as the model receives it.
+
+    Returns:
+        FeatureSet: The names (see :func:`resolve_feature_names`) and their
+        types, read from the dtypes of ``x_train``.
+
+    Raises:
+        ValueError: See :func:`resolve_feature_names`.
+    """
+    names = resolve_feature_names(model, x_train)
+    types = split_feature_types(x_train, names)
+    categories: dict[str, CategoricalDtype] = {}
+    for name in names:
+        dtype = x_train[name].dtype
+        if isinstance(dtype, CategoricalDtype):
+            categories[name] = dtype
+    return FeatureSet(
+        names=names,
+        numerical=types.numerical,
+        categorical=types.categorical,
+        string=types.string,
+        unsupported=types.unsupported,
+        categories=categories,
+    )
+
+
+def cast_categories(
+    observation: DataFrame, categories: Mapping[str, CategoricalDtype]
+) -> tuple[DataFrame, dict[str, list[Hashable]]]:
+    """Give each ``category`` feature the dtype it has in ``x_train``.
+
+    The values are recoded with the categories of training, whatever the dtype
+    of the column: text, or ``category`` with other categories or in another
+    order (tree models read the codes, not the labels). A value missing from
+    those categories becomes NaN, the value the model receives for a missing
+    category, and is reported.
+
+    Args:
+        observation (DataFrame): Observations, left unchanged.
+        categories (Mapping[str, CategoricalDtype]): Dtype of each feature, as
+            in :attr:`FeatureSet.categories`. Absent columns are skipped.
+
+    Returns:
+        tuple[DataFrame, dict[str, list]]: A copy of ``observation`` with the
+        recoded columns, and the unseen values of each feature that has some.
+    """
+    result = observation.copy()
+    unknown: dict[str, list[Hashable]] = {}
+    for feature, dtype in categories.items():
+        if feature not in result.columns:
+            continue
+        values = result[feature].astype(object)
+        unseen = values.notna() & ~values.isin(dtype.categories)
+        if unseen.any():
+            unknown[feature] = list(dict.fromkeys(values[unseen]))
+        result[feature] = values.where(~unseen).astype(dtype)
+    return result, unknown
+
+
+def handle_unknown(unknown: Mapping[str, Sequence[Hashable]], on_unknown: str) -> None:
+    """Apply the ``on_unknown`` policy to the unseen categories of an observation.
+
+    Args:
+        unknown (Mapping[str, Sequence]): Unseen values by feature, as returned
+            by :func:`cast_categories`.
+        on_unknown (str): ``"warn"`` emits a ``UserWarning``, ``"raise"``
+            raises a ``ValueError``, ``"ignore"`` does nothing. The values
+            become NaN in every case but ``"raise"``.
+
+    Raises:
+        ValueError: With ``on_unknown="raise"``, if any value is unseen.
+    """
+    if not unknown or on_unknown == "ignore":
+        return
+    details = "; ".join(
+        f"{feature}: {', '.join(repr(value) for value in values)}"
+        for feature, values in unknown.items()
+    )
+    message = (
+        f"Categories unseen in x_train ({details}): the model receives them as "
+        "missing values (NaN)."
+    )
+    if on_unknown == "raise":
+        raise ValueError(message)
+    warnings.warn(message, UserWarning, skip_file_prefixes=(_PACKAGE_DIR,))
+
+
+def check_on_unknown(on_unknown: str) -> OnUnknown:
+    """Validate an ``on_unknown`` argument.
+
+    Raises:
+        ValueError: If it is not ``"warn"``, ``"raise"`` or ``"ignore"``.
+    """
+    if on_unknown not in ON_UNKNOWN_VALUES:
+        raise ValueError(
+            f"on_unknown must be one of {ON_UNKNOWN_VALUES}, got: {on_unknown!r}"
+        )
+    return cast(OnUnknown, on_unknown)

@@ -29,7 +29,8 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         # Multilabel target with multiple numeric classes
         self.y_train = Series(np.random.choice([0, 1, 2], 100))
         self.features = ["numerical_feature", "categorical_feature"]
-        self.model = Mock()
+        # spec: a bare Mock would answer every attribute, feature_names_in_ included
+        self.model = Mock(spec=["predict_proba", "classes_"])
 
         # Mock SHAP values for multilabel (3D array for multi-output)
         self.mock_shap_values = np.random.randn(100, len(self.features), 3)

@@ -285,7 +285,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
                 "positive class" if self.language == "en" else "classe positive"
             )
 
-        top_features = self._extract_top_features(contributions, values, top_n)
+        top_features = self.top_features(contributions, values, top_n)
         n_factors = len(top_features)
         features_section = self._format_features_section(top_features, output_space)
 

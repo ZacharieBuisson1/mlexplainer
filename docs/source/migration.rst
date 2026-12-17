@@ -36,7 +36,7 @@ Summary
      - ``BinaryMLExplainer(model, x_train=..., y_train=...)``; a positional argument
        after ``model`` raises a ``TypeError`` in 2.0.0
    * - ``BinaryMLPredictor(model, x_train, pipeline)``
-     - Deprecation
+     - Deprecation (``TypeError`` in 2.0)
      - ``BinaryMLPredictor(model, x_train=..., pipeline=...)``
    * - ``explainer.explain()``, ``explain(show=...)``
      - Future
@@ -121,10 +121,11 @@ Features read from the model
 ----------------------------
 
 In 2.0.0, ``features`` is optional (#62). By default the explainers explain the
-features the model was trained on: ``model.feature_names_in_`` (scikit-learn, and
-XGBoost or LightGBM trained on a ``DataFrame``), ``get_booster().feature_names``
-(XGBoost), ``feature_name_`` (LightGBM) or ``feature_names_`` (CatBoost). A model that
-exposes no names (trained on a numpy array) falls back on the columns of ``x_train``.
+features the model was trained on, with the rule of the predictors:
+``model.feature_names_in_`` (scikit-learn, XGBoost, LightGBM trained on a
+``DataFrame``), else ``feature_names_`` (CatBoost). A model trained on a numpy array
+records no name, or placeholders (``"0"``, ``"Column_0"``): the columns of
+``x_train`` are then its inputs, and their number must match ``n_features_in_``.
 
 The inputs are also checked earlier:
 
@@ -317,15 +318,114 @@ yourself and render the returned figures:
 Predictor outputs
 -----------------
 
-Both predictors add two keys, without removing any (no change needed):
+Since 1.2, both predictors add two keys, without removing any:
 
 * ``base_value``: the SHAP base value, rounded like the contributions;
 * ``output_space``: ``"log_odds"`` for boosting models (XGBoost, LightGBM, CatBoost,
   scikit-learn gradient boosting), ``"probability"`` for scikit-learn forests.
 
 ``base_value + sum(contributions.values())`` equals the raw output of the model in
-``output_space``. With ``MultilabelMLPredictor``, the two keys are inside each label
-entry, so that the root keeps only the labels and the two ``values_*`` keys.
+``output_space``. With ``MulticlassMLPredictor``, the two keys are inside each entry
+of ``result["labels"]``.
+
+Predictors in 2.0.0
+-------------------
+
+Keyword-only arguments
+~~~~~~~~~~~~~~~~~~~~~~
+
+``model`` is the only positional argument of ``BinaryMLPredictor`` and
+``MulticlassMLPredictor``; any other positional argument raises a ``TypeError``
+(1.2 warned). The same holds for the options of ``predict_with_contributions()`` and
+``predict_with_text_explanation()``: only the observation is positional.
+
+.. code-block:: python
+
+   # 1.x
+   BinaryMLPredictor(model, x_train, pipeline)
+   MulticlassMLPredictor(model, x_train, ["bronze", "silver", "gold"])
+
+   # 2.0
+   BinaryMLPredictor(model, x_train=x_train, pipeline=pipeline)
+   MulticlassMLPredictor(model, x_train=x_train, label_names=["bronze", "silver", "gold"])
+
+Multiclass output
+~~~~~~~~~~~~~~~~~
+
+The 1.x layout, with the labels at the root next to the ``values_*`` keys, is gone:
+``MultilabelMLPredictor`` now returns the same result as ``MulticlassMLPredictor``,
+with the labels under ``result["labels"]``. The name itself is still a deprecated
+alias; use ``MulticlassMLPredictor``.
+
+Text explanations
+~~~~~~~~~~~~~~~~~
+
+``predict_with_text_explanation()`` no longer accepts ``**kwargs``: its options are
+explicit, and an unknown keyword raises a ``TypeError`` instead of being ignored (a
+typo such as ``target_nme="churn"`` used to pass silently).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+
+   * - 1.x
+     - 2.0
+   * - ``output_space="log_odds"`` (unit next to the contributions)
+     - ``show_unit=True``: the predictor knows the unit
+   * - ``max_new_tokens=``, ``temperature=`` with ``mode="template"``, ignored
+     - ``ValueError``: they only apply to ``mode="llm"``
+   * - ``feature_name_mapping=`` with ``mode="llm"``, ignored
+     - applied: the LLM reads the readable names
+   * - ``MulticlassMLPredictor``: ``target_name=`` raised an obscure ``TypeError``
+     - ``ValueError``: each sentence names its class, set ``label_names``
+   * - ``text_explainer._extract_top_features(...)``
+     - ``text_explainer.top_features(...)``, now public
+
+``predict_with_contributions()`` takes only ``decimals`` besides the observation.
+
+Feature detection
+~~~~~~~~~~~~~~~~~
+
+* The feature names come from ``feature_names_in_`` (scikit-learn, XGBoost,
+  LightGBM) or ``feature_names_`` (CatBoost), else from the columns of ``x_train``.
+  If ``x_train`` lacks a feature of the model, the constructor raises a
+  ``ValueError`` (1.x failed at the first prediction). ``x_train`` must be a
+  ``DataFrame`` (``TypeError`` otherwise).
+* The feature types come from the dtypes of ``x_train`` only, as for the explainers.
+  ``categorical_features`` now lists the ``category``, boolean and text features;
+  1.x read XGBoost's ``feature_types``, LightGBM's ``categorical_feature`` or
+  CatBoost's ``cat_features_``, and could force a text column into a one-category
+  ``category``.
+
+Unseen categories
+~~~~~~~~~~~~~~~~~
+
+A value of a ``category`` feature that ``x_train`` does not contain used to become
+``NaN`` silently. It still reaches the model as a missing value, but the new
+``on_unknown`` argument decides what else happens: ``"warn"`` (default,
+``UserWarning``), ``"raise"`` (``ValueError``) or ``"ignore"`` (the 1.x behaviour).
+
+.. code-block:: python
+
+   predictor = BinaryMLPredictor(model, x_train=x_train, on_unknown="raise")
+
+Pipelines that return an array
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1.x assumed that the columns of an array returned by the pipeline followed the order
+of the model. 2.0 reads their names with ``pipeline.get_feature_names_out()``, and
+raises a ``ValueError`` when the pipeline cannot provide them: call
+``pipeline.set_output(transform="pandas")`` so that it returns a ``DataFrame``.
+
+Other changes
+~~~~~~~~~~~~~
+
+* The ``shap_wrapper`` attribute of the predictors is removed: read the unit with the
+  ``output_space`` property.
+* An observation that is neither a dict nor a ``DataFrame`` raises a ``TypeError``
+  (``ValueError`` in 1.x).
+* A model whose ``predict_proba`` returns one array per output (multi-output) raises
+  a ``ValueError``.
 
 Removed helpers
 ---------------

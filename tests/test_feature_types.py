@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from mlexplainer.core.base_predictor import BaseMLPredictor
+from mlexplainer.core._features import detect_features
 from mlexplainer.explainers.shap.binary import BinaryMLExplainer
 from mlexplainer.explainers.shap.result import ShapResult
 from mlexplainer.utils import FeatureTypes, split_feature_types
@@ -160,11 +160,6 @@ def test_explainer_does_not_warn_for_unsupported_columns_not_explained():
         _Explainer(UNUSED_MODEL, x_train=df, y_train=y, features=["float32"])
 
 
-class _Predictor(BaseMLPredictor):
-    def predict_with_contributions(self, observation, **kwargs):
-        return {}
-
-
 class _ModelWithFeatureNames:
     """Bare model exposing only feature_names_in_ (scikit-learn style)."""
 
@@ -176,17 +171,19 @@ class _ModelWithFeatureNames:
 
 
 def test_predictor_feature_lists_by_dtype():
+    """Predictors share the detection of the explainers (core._features, #61)."""
     cases = ["int32", "float32", "Int64 with NA", "default text", "string", "bool"]
     df = _frame(cases)
 
-    predictor = _Predictor(_ModelWithFeatureNames(cases), df)
+    feature_set = detect_features(_ModelWithFeatureNames(cases), df)
 
-    assert predictor.numerical_features == ["int32", "float32", "Int64 with NA"]
-    with pytest.warns(DeprecationWarning, match="string_features"):  # #89
-        assert predictor.string_features == ["default text", "string"]
-    # categorical features of a predictor come from the model metadata, or from
-    # the category dtype only: no dtype is forced onto bool or text columns
-    assert predictor.categorical_features == []
+    assert feature_set.names == cases
+    assert feature_set.numerical == ["int32", "float32", "Int64 with NA"]
+    assert feature_set.string == ["default text", "string"]
+    # text and boolean features are categorical, as for the explainers; only
+    # the category dtype is cast (none here)
+    assert feature_set.categorical == ["default text", "string", "bool"]
+    assert feature_set.categories == {}
 
 
 def test_nullable_numerics_to_float():

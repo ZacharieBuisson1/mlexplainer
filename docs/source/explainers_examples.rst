@@ -97,10 +97,29 @@ Single prediction from raw input
    result["values_before_processing"]  # {'age': '25', 'income': '31000', 'plan': 'basic'}
    result["values_after_processing"]   # {'age': 25, 'income': 31000.0, 'plan': 'basic'}
 
-The predictor reads the feature names and the categorical features from the model
-(XGBoost ``feature_types``, LightGBM ``categorical_feature``, CatBoost
-``cat_features_``), then falls back on the dtypes of ``x_train``. Contributions are
-rounded to 4 decimals; pass ``decimals=`` to change it.
+The predictor reads the feature names from the model (``feature_names_in_``, or
+``feature_names_`` for CatBoost), and recodes the ``category`` features with the
+categories of ``x_train``. Contributions are rounded to 4 decimals; pass
+``decimals=`` to change it.
+
+A category unseen in training reaches the model as a missing value, with a
+``UserWarning``. Pass ``on_unknown="raise"`` to refuse it, or ``"ignore"`` to stay
+silent:
+
+.. code-block:: python
+
+   import warnings
+
+   processed = BinaryMLPredictor(model=model, x_train=x_train)  # processed input
+   with warnings.catch_warnings(record=True) as caught:
+       warnings.simplefilter("always")
+       result = processed.predict_with_contributions(
+           {"age": 25, "income": 31000.0, "plan": "premium"}
+       )
+   result["values_after_processing"]["plan"]  # nan
+   str(caught[-1].message)  # "Categories unseen in x_train (plan: 'premium'): ..."
+
+   strict = BinaryMLPredictor(model=model, x_train=x_train, on_unknown="raise")
 
 Text explanations
 -----------------

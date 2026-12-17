@@ -109,7 +109,7 @@ class TextExplainerTemplate(BaseTextExplainer):
         output_space = self._validate_output_space(kwargs.get("output_space"))
 
         # Extract top features
-        top_features = self._extract_top_features(contributions, values, top_n)
+        top_features = self.top_features(contributions, values, top_n)
 
         # Format features list
         features_list = self._format_features_list(top_features, output_space)

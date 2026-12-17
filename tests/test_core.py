@@ -2,7 +2,6 @@
 
 import warnings
 from typing import Any
-from unittest.mock import Mock
 
 import matplotlib
 
@@ -15,11 +14,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from pandas import DataFrame, Series
 
-from mlexplainer.core.base_explainer import (
-    BaseMLExplainer,
-    Target,
-    model_feature_names,
-)
+from mlexplainer.core.base_explainer import BaseMLExplainer, Target
 from mlexplainer.explainers.shap.result import ShapResult
 from mlexplainer.visualization import PlotStyle
 
@@ -64,7 +59,7 @@ def y_train() -> Series:
 
 def build(x: Any, y: Any, features: Any = FEATURES, **kwargs: Any) -> BaseMLExplainer:
     return ConcreteMLExplainer(
-        Mock(), x_train=x, y_train=y, features=features, **kwargs
+        _Model(), x_train=x, y_train=y, features=features, **kwargs
     )
 
 
@@ -171,27 +166,6 @@ class _Model:
         raise NotImplementedError  # never called
 
 
-class _Booster:
-    def __init__(self, names: list[str] | None) -> None:
-        self.feature_names = names
-
-
-@pytest.mark.parametrize(
-    ("model", "expected"),
-    [
-        (_Model(feature_names_in_=np.array(["b", "a"])), ["b", "a"]),
-        (_Model(get_booster=lambda: _Booster(["b", "a"])), ["b", "a"]),
-        (_Model(get_booster=lambda: _Booster(None)), None),  # xgboost on numpy
-        (_Model(feature_name_=["b", "a"]), ["b", "a"]),  # lightgbm
-        (_Model(feature_names_=["b", "a"]), ["b", "a"]),  # catboost
-        (_Model(), None),
-        (Mock(), None),
-    ],
-)
-def test_62_model_feature_names(model, expected):
-    assert model_feature_names(model) == expected
-
-
 def test_62_features_default_to_the_model_ones(x_train, y_train):
     model = _Model(feature_names_in_=np.array(FEATURES))
     explainer = ConcreteMLExplainer(model, x_train=x_train, y_train=y_train)
@@ -203,9 +177,29 @@ def test_62_features_default_to_x_train_columns(x_train, y_train):
     assert explainer.features == list(x_train.columns)
 
 
+def test_62_catboost_feature_names_are_read(x_train, y_train):
+    model = _Model(feature_names_=FEATURES[::-1])
+    explainer = ConcreteMLExplainer(model, x_train=x_train, y_train=y_train)
+    assert explainer.features == FEATURES[::-1]
+
+
+def test_62_generated_names_fall_back_on_x_train(x_train, y_train):
+    """A model fitted on an array names its inputs "0", "1"...: x_train decides."""
+    model = _Model(feature_names_=["0", "1", "2"])
+    explainer = ConcreteMLExplainer(model, x_train=x_train, y_train=y_train)
+    assert explainer.features == list(x_train.columns)
+
+
+def test_62_unnamed_model_with_another_number_of_inputs(x_train, y_train):
+    with pytest.raises(ValueError, match="records no name"):
+        ConcreteMLExplainer(_Model(n_features_in_=2), x_train=x_train, y_train=y_train)
+
+
 def test_62_model_features_missing_from_x_train(x_train, y_train):
     model = _Model(feature_names_in_=np.array(["numerical_feature", "Column_1"]))
-    with pytest.raises(ValueError, match="x_train lacks: \\['Column_1'\\]"):
+    with pytest.raises(
+        ValueError, match="x_train lacks features of the model: \\['Column_1'\\]"
+    ):
         ConcreteMLExplainer(model, x_train=x_train, y_train=y_train)
 
 

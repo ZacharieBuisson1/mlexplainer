@@ -146,9 +146,13 @@ print(result["explanation_text"])
 multiclass models: `result["labels"]` holds one entry per class, in the order of
 `model.classes_`, each with its `prediction`, `base_value`, `output_space` and
 `contributions`; `values_before_processing` and `values_after_processing` stay at the
-root. True multilabel models (several labels per row) are not supported. Categories
-unseen during training are not reported yet
-([#61](https://github.com/ZacharieBuisson1/mlexplainer/issues/61)).
+root. True multilabel models (several labels per row) are not supported.
+
+Every argument after `model` is keyword-only. A category that `x_train` does not
+contain reaches the model as a missing value with a `UserWarning`; pass
+`on_unknown="raise"` to refuse it, or `"ignore"` to stay silent. With a `pipeline`,
+the predictor reads its output columns by name (`set_output(transform="pandas")` or
+`get_feature_names_out()`), in any order.
 
 ## Monitor a model over time
 

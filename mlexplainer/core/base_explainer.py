@@ -18,6 +18,7 @@ from matplotlib.figure import Figure
 from pandas import DataFrame, Index, Series
 
 from mlexplainer._deprecation import warn_deprecated
+from mlexplainer.core._features import model_feature_names, resolve_feature_names
 from mlexplainer.core.model import ClassifierModel
 from mlexplainer.utils.feature_types import (
     nullable_numerics_to_float,
@@ -91,42 +92,6 @@ class Target(NamedTuple):
     #: SHAP values of this class, ``(n_samples, n_features)``, columns in the
     #: order of ``features``.
     shap_values: np.ndarray
-
-
-def _probe_names(value: Any) -> list[str] | None:
-    """Feature names held by a model attribute, or None if it holds none."""
-    try:
-        names = [str(name) for name in value]
-    except TypeError:  # None, or a stand-in such as a Mock
-        return None
-    return names or None
-
-
-def model_feature_names(model: Any) -> list[str] | None:
-    """Names of the features a model was trained on, in its order, if it knows them.
-
-    Probed at runtime, outside :class:`~mlexplainer.core.model.ClassifierModel`:
-    ``feature_names_in_`` (scikit-learn, and XGBoost or LightGBM trained on a
-    DataFrame), ``get_booster().feature_names`` (XGBoost), ``feature_name_``
-    (LightGBM), ``feature_names_`` (CatBoost).
-
-    Args:
-        model: A fitted model.
-
-    Returns:
-        list[str] | None: The feature names, or None if the model exposes none.
-    """
-    names = _probe_names(getattr(model, "feature_names_in_", None))
-    if names is None and callable(getattr(model, "get_booster", None)):
-        try:
-            booster = model.get_booster()
-        except (AttributeError, ValueError):  # not fitted: no names to read
-            booster = None
-        names = _probe_names(getattr(booster, "feature_names", None))
-    for attribute in ("feature_name_", "feature_names_"):
-        if names is None:
-            names = _probe_names(getattr(model, attribute, None))
-    return names
 
 
 class BaseMLExplainer(ABC):
@@ -251,20 +216,15 @@ class BaseMLExplainer(ABC):
     def _resolve_features(
         model: Any, x_train: DataFrame, features: list[str] | None
     ) -> list[str]:
-        """Check ``features``, or read them from the model, else from ``x_train``."""
-        model_names = model_feature_names(model)
-        if features is None:
-            if model_names is None:
-                return [str(column) for column in x_train.columns]
-            missing = [f for f in model_names if f not in x_train.columns]
-            if missing:
-                raise ValueError(
-                    f"The model was trained on features that x_train lacks: "
-                    f"{missing}. Pass the columns of x_train that feed the "
-                    "model with features=[...]."
-                )
-            return model_names
+        """Check ``features``, or read them from the model, else from ``x_train``.
 
+        The default follows the rule of the predictors
+        (:func:`~mlexplainer.core._features.resolve_feature_names`).
+        """
+        if features is None:
+            return resolve_feature_names(model, x_train)
+
+        model_names = model_feature_names(model)
         features = list(features)
         if not features:
             raise ValueError("At least one feature must be provided.")

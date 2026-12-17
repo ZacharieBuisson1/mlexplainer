@@ -70,13 +70,13 @@ class TestBaseTextExplainer(unittest.TestCase):
         self.assertAlmostEqual(ranked[2]["abs_contribution"], 0.03)
         self.assertEqual(ranked[2]["impact"], "positive")
 
-    def test_extract_top_features(self):
+    def testtop_features(self):
         """Test extraction of top N features."""
         explainer = ConcreteTextExplainer()
         contributions = {"age": 0.15, "income": -0.21, "score": 0.03, "status": 0.05}
         values = {"age": 35, "income": 50000, "score": 0.75, "status": "active"}
 
-        top_features = explainer._extract_top_features(contributions, values, top_n=2)
+        top_features = explainer.top_features(contributions, values, top_n=2)
 
         # Should return top 2 by absolute contribution
         self.assertEqual(len(top_features), 2)
@@ -93,7 +93,7 @@ class TestBaseTextExplainer(unittest.TestCase):
         self.assertAlmostEqual(top_features[1]["contribution"], 0.15)
         self.assertEqual(top_features[1]["impact"], "positive")
 
-    def test_extract_top_features_default_top_n(self):
+    def testtop_features_default_top_n(self):
         """Test extraction with default top_n=3."""
         explainer = ConcreteTextExplainer()
         contributions = {
@@ -105,7 +105,7 @@ class TestBaseTextExplainer(unittest.TestCase):
         }
         values = {k: f"val_{k}" for k in contributions}
 
-        top_features = explainer._extract_top_features(contributions, values)
+        top_features = explainer.top_features(contributions, values)
 
         # Should return top 3
         self.assertEqual(len(top_features), 3)

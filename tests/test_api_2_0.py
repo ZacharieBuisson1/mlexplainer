@@ -160,22 +160,22 @@ def test_62_explainer_model_first_then_keyword_only(cls):
 
 
 @pytest.mark.parametrize(
-    ("predictor_class", "extra_args", "expected"),
+    ("predictor_class", "extra_args"),
     [
-        (BinaryMLPredictor, (), "x_train"),
-        (BinaryMLPredictor, (None,), "x_train, pipeline"),
-        (MulticlassMLPredictor, (), "x_train"),
-        (MulticlassMLPredictor, (["c0", "c1"],), "x_train, label_names"),
+        (BinaryMLPredictor, ()),
+        (BinaryMLPredictor, (None,)),
+        (MulticlassMLPredictor, ()),
+        (MulticlassMLPredictor, (["c0", "c1"],)),
     ],
 )
-def test_depr_predictor_positional_args_warn(predictor_class, extra_args, expected):
+def test_62_predictor_positional_args_raise(predictor_class, extra_args):
+    """2.0.0: model first, every other argument keyword-only (#62, D9)."""
     x, y, _ = make_data()
     model = RandomForestClassifier(n_estimators=10, random_state=0)
     model.fit(x[["a", "b"]], y)
 
-    with pytest.warns(DeprecationWarning, match=f"Passing {expected} to") as record:
+    with pytest.raises(TypeError, match="positional argument"):
         predictor_class(model, x[["a", "b"]], *extra_args)
-    assert_points_at_this_file(record)
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -183,19 +183,15 @@ def test_depr_predictor_positional_args_warn(predictor_class, extra_args, expect
         predictor_class(model=model, x_train=x[["a", "b"]])
 
 
-def test_depr_multilabel_alias_positional_warns_twice():
+def test_62_multilabel_alias_positional_raises():
     from mlexplainer.predictors.multilabel_predictor import MultilabelMLPredictor
 
     x, _, y = make_data()
     model = RandomForestClassifier(n_estimators=10, random_state=0)
     model.fit(x[["a", "b"]], y)
-    with pytest.warns(DeprecationWarning) as record:
+    with pytest.raises(TypeError, match="positional argument"):
+        # ty: ignore[missing-argument, too-many-positional-arguments] - on purpose
         MultilabelMLPredictor(model, x[["a", "b"]])
-    messages = sorted(str(w.message) for w in record)
-    assert len(messages) == 2
-    assert messages[0].startswith("MultilabelMLPredictor is deprecated")
-    assert messages[1].startswith("Passing x_train to MultilabelMLPredictor")
-    assert_points_at_this_file(record)
 
 
 @pytest.mark.parametrize(
@@ -363,7 +359,8 @@ def test_depr_multiclass_predictor_2_0_output(name):
             assert entry["prediction"] == pytest.approx(probabilities[k])
 
 
-def test_depr_multilabel_predictor_keeps_1_x_output():
+def test_61_multilabel_alias_returns_the_2_0_output():
+    """The 1.x layout (labels at the root) is gone, the alias stays until #62."""
     from mlexplainer.predictors.multilabel_predictor import MultilabelMLPredictor
 
     x, y = numeric_data(n_classes=3)
@@ -373,20 +370,12 @@ def test_depr_multilabel_predictor_keeps_1_x_output():
     new = MulticlassMLPredictor(model, x_train=x)
 
     old_result = legacy.predict_with_contributions(x.iloc[[0]])
-    new_result = new.predict_with_contributions(x.iloc[[0]])
-    # 1.x layout: the labels at the root, next to the shared values
+    assert old_result == new.predict_with_contributions(x.iloc[[0]])
     assert list(old_result) == [
-        "label_0",
-        "label_1",
-        "label_2",
+        "labels",
         "values_before_processing",
         "values_after_processing",
     ]
-    for label, entry in new_result["labels"].items():
-        assert old_result[label] == entry  # base_value and output_space included
-    assert (
-        old_result["values_after_processing"] == new_result["values_after_processing"]
-    )
 
 
 def test_depr_multiclass_text_explanation_2_0_output():
