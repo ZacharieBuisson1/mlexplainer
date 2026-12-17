@@ -16,7 +16,7 @@ from sklearn.pipeline import Pipeline
 
 from mlexplainer._deprecation import warn_deprecated
 from mlexplainer.core._features import OnUnknown
-from mlexplainer.core.base_predictor import BaseMLPredictor, PreparedObservation
+from mlexplainer.core.base_predictor import BaseMLPredictor, _PreparedObservation
 from mlexplainer.core.model import ClassifierModel
 from mlexplainer.explainers.shap.result import ShapResult
 
@@ -103,7 +103,7 @@ class MulticlassMLPredictor(BaseMLPredictor):
         return {name: (k, k) for k, name in enumerate(names)}
 
     def _layout(
-        self, entries: dict[str, dict[str, Any]], prepared: PreparedObservation
+        self, entries: dict[str, dict[str, Any]], prepared: _PreparedObservation
     ) -> dict[str, Any]:
         return {
             "labels": entries,

@@ -14,9 +14,10 @@ below can also be used directly.
   the model is first loaded. ``trust_remote_code`` is ``False`` by default.
 
 Both quote the raw SHAP value of each feature (``contribution: -0.38``), never a
-percentage. Pass ``output_space="log_odds"`` or ``"probability"`` to
-``predict_with_text_explanation()`` or ``generate_explanation()`` to print the unit
-next to the value.
+percentage. Pass ``show_unit=True`` to ``predict_with_text_explanation()``, or
+``output_space="log_odds"`` or ``"probability"`` to ``generate_explanation()``, to
+print the unit next to the value. ``top_features()`` gives the features a sentence
+quotes, in the same order.
 
 Base class
 ----------

@@ -285,12 +285,17 @@ mlexplainer/
 ├── _deprecation.py             warn_deprecated (avertissement attribué à l'appelant),
 │                               deprecate_positional_args, deprecated_aliases (#89)
 ├── core/
+│   ├── _features.py            noms des features (feature_names_in_, feature_names_ de
+│   │                           CatBoost, puis x_train.columns), types, cast catégoriel et
+│   │                           catégories inconnues (on_unknown), communs aux deux bases
 │   ├── base_explainer.py       BaseMLExplainer : validation des entrées, types de features
-│   ├── base_predictor.py       BaseMLPredictor : features lues sur le modèle, pipeline,
-│   │                           préparation d'une observation (dict ou DataFrame d'une ligne)
+│   ├── base_predictor.py       BaseMLPredictor : tout le calcul, écrit une fois (préparation,
+│   │                           pipeline, SHAP via compute_shap, texte) ; les sous-classes
+│   │                           ne choisissent que les sorties expliquées et la mise en forme
 │   ├── base_text_explainer.py  ré-export déprécié de BaseTextExplainer (__getattr__ de
 │   │                           module, DeprecationWarning), à supprimer en 2.0.0
-│   └── model.py                ClassifierModel : Protocol qui n'exige que predict_proba
+│   └── model.py                ClassifierModel : Protocol qui n'exige que predict_proba ;
+│                               OutputSpace (log_odds, probability ; identity, log pour #16)
 ├── explainers/shap/
 │   ├── result.py               compute_shap() → ShapResult : point unique de normalisation SHAP
 │   ├── wrapper.py              ShapWrapper : façade de compatibilité (calculate, compute)
@@ -298,8 +303,8 @@ mlexplainer/
 │   └── multilabel.py           MulticlassMLExplainer ; alias déprécié MultilabelMLExplainer
 ├── predictors/
 │   ├── binary_predictor.py     BinaryMLPredictor
-│   └── multilabel_predictor.py MulticlassMLPredictor (sortie 2.0) ; alias déprécié
-│                               MultilabelMLPredictor (sortie 1.x)
+│   └── multilabel_predictor.py MulticlassMLPredictor ; alias déprécié
+│                               MultilabelMLPredictor (même sortie)
 ├── monitoring/drift.py         shap_drift() : drift des SHAP entre deux ShapResult (Wasserstein-1,
 │                               PSI, importance), plot_shap_drift() → Figure hors pyplot
 ├── interpretation/             explications en langage naturel
@@ -340,18 +345,25 @@ Ce qu'il faut savoir avant de modifier le code :
   calculé sur les valeurs présentes (`auto_quantiles`, `utils/quantiles.py`) ;
   `explain(q="auto")` l'accepte aussi. En multiclasse, chaque classe de `y_train`
   est alignée sur la classe du modèle (`visualization/_classes.py`).
-- **Predictors** (une observation) : renvoient `prediction`, `base_value`,
-  `output_space`, `contributions`, `values_before_processing`,
-  `values_after_processing`. Contributions : valeurs SHAP brutes de
-  `model.classes_[1]`, en log-odds pour le boosting (XGBoost, LightGBM, CatBoost,
-  gradient boosting scikit-learn), en probabilité pour les forêts scikit-learn
-  (`output_space`, lu par `explained_output_space()` dans `result.py`) ;
-  `base_value + sum(contributions)` égale la sortie brute. `MulticlassMLPredictor`
-  renvoie la sortie 2.0 `{"labels": {label: {...}}, "values_*": ...}` ;
-  `MultilabelMLPredictor` garde la sortie 1.x (labels à la racine).
-  `predict_with_text_explanation()` vaut `mode="template"` par défaut.
+- **Predictors** (une observation) : `model` en premier, tout le reste keyword-only.
+  Renvoient `prediction`, `base_value`, `output_space`, `contributions`,
+  `values_before_processing`, `values_after_processing`. Contributions : valeurs SHAP
+  brutes de `model.classes_[1]`, en log-odds pour le boosting (XGBoost, LightGBM,
+  CatBoost, gradient boosting scikit-learn), en probabilité pour les forêts
+  scikit-learn (`output_space`, lu par `explained_output_space()` dans `result.py`) ;
+  `base_value + sum(contributions)` égale la sortie brute. En multiclasse :
+  `{"labels": {label: {...}}, "values_*": ...}`, seule structure (l'alias
+  `MultilabelMLPredictor` renvoie la même). Les features viennent du modèle
+  (`core/_features.py`, jamais de cascade `except Exception`) ; les colonnes
+  `category` de `x_train` sont recodées avec ses catégories, une valeur inconnue
+  devient NaN et suit `on_unknown` (`"warn"` par défaut). La sortie d'un pipeline est
+  lue par nom (DataFrame ou `get_feature_names_out()`).
+  `predict_with_text_explanation()` n'a que des mots-clés explicites (un mot-clé
+  inconnu lève `TypeError`), `mode="template"` par défaut ; `top_features()` du
+  générateur de texte est publique.
 - **Texte** : les contributions sont citées en valeurs SHAP brutes signées
-  (`+0.53`), jamais en pourcentage ; `output_space` ajoute l'unité.
+  (`+0.53`), jamais en pourcentage ; `show_unit=True` (predictor) ou `output_space`
+  (générateur) ajoute l'unité.
   `TextExplainerLLM` a `trust_remote_code=False` par défaut.
 - **Monitoring** (`monitoring/drift.py`) : fonctions pures sur deux `ShapResult` de même
   modèle, sans cible. Wasserstein-1 et PSI codés en numpy (pas de scipy à l'exécution ;

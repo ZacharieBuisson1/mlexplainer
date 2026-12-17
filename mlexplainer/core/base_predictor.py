@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import numpy as np
-from pandas import DataFrame, notna
+from pandas import DataFrame
 from shap import TreeExplainer
 from sklearn.pipeline import Pipeline
 
@@ -45,7 +45,7 @@ _TEXT_MODES = ("template", "llm")
 
 
 @dataclass(frozen=True)
-class PreparedObservation:
+class _PreparedObservation:
     """An observation ready for the model.
 
     Attributes:
@@ -126,13 +126,13 @@ class BaseMLPredictor(ABC):
         self.model = model
         self.x_train = x_train
         self.pipeline = pipeline
-        self.on_unknown: OnUnknown = check_on_unknown(on_unknown)
+        self.on_unknown = check_on_unknown(on_unknown)
 
         feature_set = detect_features(model, x_train)
-        self.features: list[str] = feature_set.names
-        self.numerical_features: list[str] = feature_set.numerical
-        self.categorical_features: list[str] = feature_set.categorical
-        self._string_features: list[str] = feature_set.string
+        self.features = feature_set.names
+        self.numerical_features = feature_set.numerical
+        self.categorical_features = feature_set.categorical
+        self._string_features = feature_set.string
         self._categories = feature_set.categories
 
         self._tree_explainer = TreeExplainer(model)
@@ -184,7 +184,7 @@ class BaseMLPredictor(ABC):
 
     @abstractmethod
     def _layout(
-        self, entries: dict[str, dict[str, Any]], prepared: PreparedObservation
+        self, entries: dict[str, dict[str, Any]], prepared: _PreparedObservation
     ) -> dict[str, Any]:
         """Assemble the result from the entry of each explained output."""
 
@@ -334,7 +334,7 @@ class BaseMLPredictor(ABC):
         return TextExplainerLLM(language=language, **options)
 
     def _explain(
-        self, prepared: PreparedObservation, decimals: int
+        self, prepared: _PreparedObservation, decimals: int
     ) -> dict[str, dict[str, Any]]:
         """Prediction, base value and contributions of each explained output."""
         data = prepared.processed
@@ -371,7 +371,7 @@ class BaseMLPredictor(ABC):
 
     def _prepare_observation(
         self, observation: DataFrame | dict[str, Any]
-    ) -> PreparedObservation:
+    ) -> _PreparedObservation:
         """Turn one observation into the row the model expects.
 
         Steps: dict to DataFrame, pipeline, recoding of the ``category``
@@ -409,7 +409,7 @@ class BaseMLPredictor(ABC):
         values_after = {
             str(col): _native(processed[col].iloc[0]) for col in self.features
         }
-        return PreparedObservation(processed, values_before, values_after)
+        return _PreparedObservation(processed, values_before, values_after)
 
     def _apply_pipeline(self, raw: DataFrame) -> DataFrame:
         """Transform a raw observation, keeping the names of the output columns."""
@@ -452,7 +452,6 @@ class BaseMLPredictor(ABC):
         for feature in self._categories:
             if feature not in raw.columns:
                 continue
-            before = raw[feature].iloc[0]
-            if processed[feature].isna().iloc[0] and notna(before):
-                lost[feature] = [_native(before)]
+            if processed[feature].isna().iloc[0] and raw[feature].notna().iloc[0]:
+                lost[feature] = [_native(raw[feature].iloc[0])]
         return lost

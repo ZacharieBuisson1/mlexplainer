@@ -9,7 +9,7 @@ from typing import Any
 
 import numpy as np
 
-from mlexplainer.core.base_predictor import BaseMLPredictor, PreparedObservation
+from mlexplainer.core.base_predictor import BaseMLPredictor, _PreparedObservation
 from mlexplainer.explainers.shap.result import ShapResult
 
 # Name of the single explained output inside the shared computation.
@@ -51,7 +51,7 @@ class BinaryMLPredictor(BaseMLPredictor):
         return {_POSITIVE: (0, 1)}
 
     def _layout(
-        self, entries: dict[str, dict[str, Any]], prepared: PreparedObservation
+        self, entries: dict[str, dict[str, Any]], prepared: _PreparedObservation
     ) -> dict[str, Any]:
         """Flat result: 'prediction', 'base_value', 'output_space',
         'contributions' (plus 'explanation_text' and 'top_features' for a text
