@@ -157,10 +157,13 @@ class BaseTextExplainer(ABC):
             reverse=True,
         )
 
-    def _extract_top_features(
+    def top_features(
         self, contributions: dict[str, float], values: dict[str, Any], top_n: int = 3
     ) -> list[dict[str, Any]]:
-        """Extract top N features with their values and contributions.
+        """Top N features by absolute contribution, with their values.
+
+        These are the features that :meth:`generate_explanation` quotes, in the
+        same order. Public since 2.0.0 (``_extract_top_features`` before).
 
         Args:
             contributions (Dict[str, float]): Feature SHAP contributions.

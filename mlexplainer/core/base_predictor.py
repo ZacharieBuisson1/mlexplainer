@@ -1,111 +1,155 @@
 """Base class for Machine Learning Predictors with SHAP contributions.
 
-This class is designed to be subclassed for specific prediction tasks,
-providing SHAP-based feature contributions for individual observations.
+A predictor explains one observation at a time: its prediction, the SHAP
+contribution of each feature, and the base value they add up from. The whole
+computation lives here, written once for every task; subclasses only choose the
+explained outputs and the layout of the result.
 """
 
 from abc import ABC, abstractmethod
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal
 
-from pandas import DataFrame
+import numpy as np
+from pandas import DataFrame, notna
+from shap import TreeExplainer
 from sklearn.pipeline import Pipeline
 
 from mlexplainer._deprecation import warn_deprecated
-from mlexplainer.core.model import ClassifierModel
-from mlexplainer.utils.feature_types import (
-    is_categorical_dtype,
-    split_feature_types,
+from mlexplainer.core._features import (
+    OnUnknown,
+    cast_categories,
+    check_on_unknown,
+    detect_features,
+    handle_unknown,
+)
+from mlexplainer.core.model import ClassifierModel, OutputSpace
+from mlexplainer.explainers.shap.result import (
+    ShapResult,
+    compute_shap,
+    explained_output_space,
+)
+from mlexplainer.interpretation import (
+    BaseTextExplainer,
+    TextExplainerLLM,
+    TextExplainerTemplate,
 )
 
 _STRING_FEATURES_MESSAGE = (
-    "string_features is deprecated and will be removed in mlexplainer 2.0.0: text "
+    "string_features is deprecated and will be removed in a future release: text "
     "features are explained as categorical ones, use categorical_features (text, "
     "boolean and category features)."
 )
+
+_TEXT_MODES = ("template", "llm")
+
+
+@dataclass(frozen=True)
+class PreparedObservation:
+    """An observation ready for the model.
+
+    Attributes:
+        processed (DataFrame): One row, the model features in the model order,
+            with the dtypes of ``x_train``.
+        values_before (dict[str, Any]): Every input column, before the pipeline.
+        values_after (dict[str, Any]): The model features, as the model gets them.
+    """
+
+    processed: DataFrame
+    values_before: dict[str, Any]
+    values_after: dict[str, Any]
+
+
+def _native(value: Any) -> Any:
+    """A numpy scalar as a Python one, for a JSON-serialisable result."""
+    return value.item() if isinstance(value, np.generic) else value
 
 
 class BaseMLPredictor(ABC):
     """Base class for Machine Learning Predictors with SHAP contributions.
 
-    This class provides a structure for making predictions on individual observations
-    while calculating SHAP-based feature contributions. It automatically detects
-    feature names and types from the model, and handles raw data preprocessing.
+    Subclasses choose which outputs of the model they explain
+    (:meth:`_explained_outputs`) and how the result is laid out
+    (:meth:`_layout`); the preparation of the observation, the SHAP values, the
+    rounding and the text explanations are shared.
 
     Attributes:
-        model (ClassifierModel): The machine learning model to use for predictions.
-        x_train (DataFrame): Training feature values (required for TreeExplainer).
-        pipeline (Optional[Pipeline]): Optional scikit-learn pipeline for preprocessing.
-        features (List[str]): Auto-detected list of feature names from model.
-        categorical_features (List[str]): Auto-detected categorical feature names.
-        numerical_features (List[str]): Auto-detected numerical feature names.
+        model (ClassifierModel): The fitted model.
+        x_train (DataFrame): Training data, after preprocessing: its dtypes and
+            categories are those an observation is given.
+        pipeline (Pipeline | None): Preprocessing applied to raw observations.
+        on_unknown (str): What a category unseen in ``x_train`` triggers:
+            ``"warn"``, ``"raise"`` or ``"ignore"``.
+        features (list[str]): Inputs of the model, in the model order.
+        numerical_features (list[str]): Numeric features.
+        categorical_features (list[str]): ``category``, boolean and text features.
     """
 
     def __init__(
         self,
         model: ClassifierModel,
+        *,
         x_train: DataFrame,
         pipeline: Pipeline | None = None,
-    ):
-        """Initialize the BaseMLPredictor with model, training data, and optional
-        pipeline.
+        on_unknown: OnUnknown = "warn",
+    ) -> None:
+        """Read the features of the model and build its SHAP explainer.
 
-        This class automatically detects:
-
-        - Feature names from the model (``feature_names_in_``,
-          ``get_booster().feature_names``, etc.)
-        - Feature types (categorical vs numerical) from model metadata
-        - Required data transformations based on pipeline
+        Feature names come from the model (``feature_names_in_`` for
+        scikit-learn, XGBoost and LightGBM, ``feature_names_`` for CatBoost),
+        else from the columns of ``x_train``. Their types come from the dtypes
+        of ``x_train``.
 
         Args:
-            model (ClassifierModel): The machine learning model to use for predictions.
-                Supports: XGBoost, LightGBM, CatBoost, scikit-learn models.
-            x_train (DataFrame): Training feature values (required for SHAP
-                TreeExplainer).
-                This should be the PROCESSED data (after pipeline transformation).
-            pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for
-                preprocessing raw input data. If provided, raw observations will be
-                transformed before prediction and SHAP calculation.
+            model (ClassifierModel): Fitted tree model (XGBoost, LightGBM,
+                CatBoost, scikit-learn forest or gradient boosting).
+            x_train (DataFrame): Training data, as the model receives it (after
+                the pipeline). Never modified.
+            pipeline (Pipeline | None): Fitted preprocessing applied to each
+                observation before the model. Its output columns are read from
+                the DataFrame it returns (``set_output(transform="pandas")``),
+                or from ``get_feature_names_out()`` for an array.
+            on_unknown (str): For a ``category`` feature, what a value absent
+                from the categories of ``x_train`` triggers: ``"warn"`` (default,
+                ``UserWarning``), ``"raise"`` (``ValueError``) or ``"ignore"``.
+                The model receives it as a missing value.
 
         Raises:
-            ValueError: If x_train is None.
-            ValueError: If features cannot be extracted from model.
+            TypeError: If ``x_train`` is not a DataFrame.
+            ValueError: If ``x_train`` lacks a feature of the model, or if
+                ``on_unknown`` is invalid.
         """
+        if not isinstance(x_train, DataFrame):
+            raise TypeError(
+                f"x_train must be a pandas DataFrame, got {type(x_train).__name__}."
+            )
         self.model = model
         self.x_train = x_train
         self.pipeline = pipeline
+        self.on_unknown: OnUnknown = check_on_unknown(on_unknown)
 
-        # Validation
-        if self.x_train is None:
-            raise ValueError("x_train must be provided.")
+        feature_set = detect_features(model, x_train)
+        self.features: list[str] = feature_set.names
+        self.numerical_features: list[str] = feature_set.numerical
+        self.categorical_features: list[str] = feature_set.categorical
+        self._string_features: list[str] = feature_set.string
+        self._categories = feature_set.categories
 
-        # Auto-detect features from model
-        self.features = self._extract_feature_names()
+        self._tree_explainer = TreeExplainer(model)
 
-        # Auto-detect categorical features from model
-        self.categorical_features = self._extract_categorical_features()
+    @property
+    def output_space(self) -> OutputSpace:
+        """Unit of the contributions and of ``base_value``.
 
-        # Split the remaining features into numerical and string, from the dtypes
-        # of x_train (pandas.api.types, see split_feature_types). These lists are
-        # informative: every model feature gets a SHAP contribution.
-        feature_types = split_feature_types(
-            self.x_train, [col for col in self.features if col in self.x_train.columns]
-        )
-        self.numerical_features: list[str] = [
-            col
-            for col in feature_types.numerical
-            if col not in self.categorical_features
-        ]
-        self._string_features: list[str] = [
-            col for col in feature_types.string if col not in self.categorical_features
-        ]
+        ``"log_odds"`` for boosting (XGBoost, LightGBM, CatBoost, scikit-learn
+        gradient boosting), ``"probability"`` for scikit-learn forests.
+        """
+        space = explained_output_space(self._tree_explainer)
+        return "probability" if space == "probability" else "log_odds"
 
     @property
     def string_features(self) -> list[str]:
-        """Deprecated: text features, a subset of ``categorical_features``.
-
-        Text features are explained as categorical ones: use
-        ``categorical_features``. Removed in 2.0.0.
-        """
+        """Deprecated: text features, a subset of ``categorical_features``."""
         warn_deprecated(_STRING_FEATURES_MESSAGE)
         return self._string_features
 
@@ -114,283 +158,301 @@ class BaseMLPredictor(ABC):
         warn_deprecated(_STRING_FEATURES_MESSAGE)
         self._string_features = value
 
-    def _extract_feature_names(self) -> list[str]:
-        """Extract feature names from the model.
+    # --- What subclasses decide --------------------------------------------
 
-        Supports multiple model types:
-        - XGBoost: get_booster().feature_names or feature_names_in_
-        - LightGBM: feature_name() or feature_names_in_
-        - CatBoost: feature_names_
-        - Scikit-learn: feature_names_in_
-
-        Returns:
-            List[str]: List of feature names used by the model.
-
-        Raises:
-            ValueError: If feature names cannot be extracted from model.
-        """
-        # Model-specific metadata, outside ClassifierModel: probed at runtime.
-        model: Any = self.model
-        # Try common attributes for feature names
-        if hasattr(model, "feature_names_in_"):
-            return list(model.feature_names_in_)
-
-        # XGBoost specific
-        if hasattr(model, "get_booster"):
-            try:
-                booster = model.get_booster()
-                if hasattr(booster, "feature_names"):
-                    return list(booster.feature_names)
-            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
-                pass
-
-        # LightGBM specific
-        if hasattr(model, "feature_name"):
-            try:
-                return list(model.feature_name())
-            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
-                pass
-
-        # CatBoost specific
-        if hasattr(model, "feature_names_"):
-            return list(model.feature_names_)
-
-        # Fallback: use x_train columns
-        if self.x_train is not None:
-            return list(self.x_train.columns)
-
-        raise ValueError(
-            "Could not extract feature names from model. "
-            "Model must have one of: feature_names_in_, get_booster().feature_names, "
-            "feature_name(), or feature_names_"
-        )
-
-    def _extract_categorical_features(self) -> list[str]:
-        """Extract categorical feature names from the model metadata.
-
-        Detects categorical features from:
-        - XGBoost: feature_types (check for 'c' type)
-        - LightGBM: categorical_feature attribute
-        - CatBoost: cat_features_
-        - x_train: dtype == 'category'
-
-        Returns:
-            List[str]: List of categorical feature names.
-        """
-        # Model-specific metadata, outside ClassifierModel: probed at runtime.
-        model: Any = self.model
-        categorical_features = []
-
-        # XGBoost: check feature_types
-        if hasattr(model, "get_booster"):
-            try:
-                booster = model.get_booster()
-                if hasattr(booster, "feature_types") and booster.feature_types:
-                    categorical_features = [
-                        self.features[i]
-                        for i, ftype in enumerate(booster.feature_types)
-                        if ftype == "c"
-                    ]
-                    return categorical_features
-            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
-                pass
-
-        # LightGBM: categorical_feature
-        if hasattr(model, "categorical_feature"):
-            try:
-                cat_features = model.categorical_feature
-                if cat_features and cat_features != "auto":
-                    # Can be indices or names
-                    if isinstance(cat_features[0], int):
-                        categorical_features = [self.features[i] for i in cat_features]
-                    else:
-                        categorical_features = list(cat_features)
-                    return categorical_features
-            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
-                pass
-
-        # CatBoost: cat_features_
-        if hasattr(model, "cat_features_"):
-            try:
-                categorical_features = list(model.cat_features_)
-                return categorical_features
-            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
-                pass
-
-        # Fallback: detect from x_train dtype
-        if self.x_train is not None:
-            categorical_features = [
-                col
-                for col in self.features
-                if col in self.x_train.columns
-                and is_categorical_dtype(self.x_train[col].dtype)
-            ]
-
-        return categorical_features
+    @property
+    @abstractmethod
+    def _positive_class_only(self) -> bool:
+        """For a binary model, explain only ``model.classes_[1]``."""
 
     @abstractmethod
-    def predict_with_contributions(
-        self, observation: DataFrame | dict[str, Any], **kwargs: Any
-    ) -> dict[str, Any]:
-        """Make a prediction and calculate SHAP contributions for an observation.
-
-        This method should be implemented in subclasses to provide specific prediction
-        logic and contribution calculation for different task types (binary, multilabel,
-        etc.).
+    def _explained_outputs(
+        self, shap_result: ShapResult, probabilities: np.ndarray
+    ) -> dict[str, tuple[int, int]]:
+        """Name of each explained output, with its SHAP output and proba column.
 
         Args:
-            observation (Union[DataFrame, Dict[str, Any]]): A single observation to
-                predict on. Can be:
-
-                - DataFrame with 1 row (raw or processed depending on pipeline)
-                - Dict with feature names as keys (will be converted to DataFrame)
-                - JSON-like dict from API request
-            **kwargs (Any): Additional keyword arguments for customization.
+            shap_result (ShapResult): SHAP values of the observation.
+            probabilities (np.ndarray): ``predict_proba`` of the observation,
+                shape ``(1, n_classes)``.
 
         Returns:
-            Dict[str, Any]: A dictionary containing, for each explained output:
+            dict[str, tuple[int, int]]: For each output, in order, its index on
+            the output axis of ``shap_result`` and its column in
+            ``probabilities``.
+        """
 
-                - 'prediction': The model's prediction (float)
-                - 'base_value': The expected value from SHAP (baseline)
-                - 'output_space': Unit of 'base_value' and 'contributions'
-                  ("log_odds" or "probability")
-                - 'contributions': Dict mapping feature names to their SHAP
-                  contributions
+    @abstractmethod
+    def _layout(
+        self, entries: dict[str, dict[str, Any]], prepared: PreparedObservation
+    ) -> dict[str, Any]:
+        """Assemble the result from the entry of each explained output."""
+
+    def _text_target_names(
+        self, names: list[str], target_name: str | None
+    ) -> dict[str, str | None]:
+        """Name of the target in the sentence of each output."""
+        return dict.fromkeys(names, target_name)
+
+    # --- Shared computation ------------------------------------------------
+
+    def predict_with_contributions(
+        self, observation: DataFrame | dict[str, Any], *, decimals: int = 4
+    ) -> dict[str, Any]:
+        """Predict one observation and give the SHAP contribution of each feature.
+
+        Args:
+            observation (DataFrame | dict[str, Any]): One observation: a dict
+                (e.g. a JSON payload) or a one-row DataFrame, raw if the
+                predictor has a pipeline, processed otherwise.
+            decimals (int): Decimals of the contributions and of ``base_value``.
+                Default: 4.
+
+        Returns:
+            dict[str, Any]: For each explained output, ``prediction`` (its
+            probability), ``base_value``, ``output_space`` and ``contributions``
+            (feature name to SHAP value). ``base_value + sum(contributions)`` is
+            the raw output of the model in ``output_space``. Also
+            ``values_before_processing`` and ``values_after_processing``. See
+            the subclasses for the layout.
 
         Raises:
-            ValueError: If observation format is invalid.
+            TypeError: If the observation is neither a dict nor a DataFrame.
+            ValueError: If it does not hold one row, lacks a feature, holds an
+                unseen category with ``on_unknown="raise"``, or if the pipeline
+                fails.
         """
+        prepared = self._prepare_observation(observation)
+        entries = self._explain(prepared, decimals)
+        return self._layout(entries, prepared)
+
+    def predict_with_text_explanation(
+        self,
+        observation: DataFrame | dict[str, Any],
+        *,
+        mode: Literal["template", "llm"] = "template",
+        top_n: int = 3,
+        language: Literal["fr", "en"] = "fr",
+        target_name: str | None = None,
+        feature_name_mapping: dict[str, str] | None = None,
+        show_unit: bool = False,
+        decimals: int = 4,
+        max_new_tokens: int | None = None,
+        temperature: float | None = None,
+    ) -> dict[str, Any]:
+        """Predict one observation and explain it in a sentence.
+
+        Args:
+            observation (DataFrame | dict[str, Any]): One observation, as for
+                :meth:`predict_with_contributions`.
+            mode (str): ``"template"`` (default) fills a fixed sentence, with no
+                extra dependency; ``"llm"`` asks a local Hugging Face model,
+                which needs ``pip install "mlexplainer[llm]"``.
+            top_n (int): Number of features quoted in each sentence. Default: 3.
+            language (str): ``"fr"`` (default) or ``"en"``.
+            target_name (str | None): Name of the target in the sentence, e.g.
+                ``"churn"``. Default: "positive class" / "classe positive".
+            feature_name_mapping (dict[str, str] | None): Readable name of some
+                features, e.g. ``{"NumOfProducts": "number of products"}``.
+            show_unit (bool): Write the unit of the contributions next to them,
+                e.g. ``+0.53 (log-odds)``. Default: False, the raw value.
+            decimals (int): Decimals of the contributions. Default: 4.
+            max_new_tokens (int | None): Maximum length of the LLM answer, in
+                tokens (``mode="llm"`` only). Default: 300.
+            temperature (float | None): Sampling temperature of the LLM
+                (``mode="llm"`` only). Default: 0.5.
+
+        Returns:
+            dict[str, Any]: The result of :meth:`predict_with_contributions`,
+            each output entry completed with ``explanation_text`` (str) and
+            ``top_features`` (the quoted features: ``name``, ``value``,
+            ``contribution`` and ``impact``).
+
+        Raises:
+            ValueError: If ``mode`` or ``language`` is invalid, or if an LLM
+                option is given with ``mode="template"``.
+            ImportError: With ``mode="llm"``, if the ``[llm]`` extra is missing.
+        """
+        generator = self._text_generator(
+            mode=mode,
+            language=language,
+            feature_name_mapping=feature_name_mapping,
+            max_new_tokens=max_new_tokens,
+            temperature=temperature,
+        )
+        prepared = self._prepare_observation(observation)
+        entries = self._explain(prepared, decimals)
+        targets = self._text_target_names(list(entries), target_name)
+        values = prepared.values_after
+        # The template applies the mapping itself; the LLM reads the readable
+        # names in its prompt.
+        rename = (feature_name_mapping or {}) if mode == "llm" else {}
+        for name, entry in entries.items():
+            contributions = entry["contributions"]
+            entry["explanation_text"] = generator.generate_explanation(
+                prediction=entry["prediction"],
+                contributions={rename.get(f, f): v for f, v in contributions.items()},
+                values={rename.get(f, f): v for f, v in values.items()},
+                top_n=top_n,
+                target_name=targets[name],
+                output_space=entry["output_space"] if show_unit else None,
+            )
+            entry["top_features"] = generator.top_features(contributions, values, top_n)
+        return self._layout(entries, prepared)
+
+    @staticmethod
+    def _text_generator(
+        *,
+        mode: str,
+        language: str,
+        feature_name_mapping: dict[str, str] | None,
+        max_new_tokens: int | None,
+        temperature: float | None,
+    ) -> BaseTextExplainer:
+        """Build the text explainer of ``mode``, checking its options."""
+        if mode not in _TEXT_MODES:
+            raise ValueError(f"mode must be 'llm' or 'template', got: {mode!r}")
+        if mode == "template":
+            llm_options = {
+                "max_new_tokens": max_new_tokens,
+                "temperature": temperature,
+            }
+            given = [key for key, value in llm_options.items() if value is not None]
+            if given:
+                raise ValueError(
+                    f"{', '.join(given)} only apply to mode='llm', not to "
+                    "mode='template'."
+                )
+            return TextExplainerTemplate(
+                language=language, feature_name_mapping=feature_name_mapping
+            )
+        options: dict[str, Any] = {}
+        if max_new_tokens is not None:
+            options["max_new_tokens"] = max_new_tokens
+        if temperature is not None:
+            options["temperature"] = temperature
+        return TextExplainerLLM(language=language, **options)
+
+    def _explain(
+        self, prepared: PreparedObservation, decimals: int
+    ) -> dict[str, dict[str, Any]]:
+        """Prediction, base value and contributions of each explained output."""
+        data = prepared.processed
+        shap_result = compute_shap(
+            self.model,
+            data,
+            positive_class_only=self._positive_class_only,
+            explainer=self._tree_explainer,
+        )
+        probabilities = np.asarray(self.model.predict_proba(data))
+        if probabilities.ndim != 2:
+            raise ValueError(
+                f"predict_proba returned an array of shape {probabilities.shape}, "
+                "expected (n_samples, n_classes): multi-output models are not "
+                "supported."
+            )
+        output_space = self.output_space
+        entries: dict[str, dict[str, Any]] = {}
+        for name, (k, column) in self._explained_outputs(
+            shap_result, probabilities
+        ).items():
+            entries[name] = {
+                "prediction": float(probabilities[0, column]),
+                "base_value": round(float(shap_result.base_values[k]), decimals),
+                "output_space": output_space,
+                "contributions": {
+                    str(feature): round(float(value), decimals)
+                    for feature, value in zip(
+                        self.features, shap_result.output(k)[0], strict=True
+                    )
+                },
+            }
+        return entries
 
     def _prepare_observation(
         self, observation: DataFrame | dict[str, Any]
-    ) -> tuple[DataFrame, dict[str, Any], dict[str, Any]]:
-        """Prepare and validate observation data for prediction.
+    ) -> PreparedObservation:
+        """Turn one observation into the row the model expects.
 
-        This method:
-        1. Converts dict/JSON to DataFrame if needed
-        2. Applies pipeline transformation if pipeline is provided
-        3. Converts categorical features to proper dtype based on model metadata
-        4. Validates the final processed observation
-
-        Args:
-            observation (Union[DataFrame, Dict[str, Any]]): Raw observation data.
-
-        Returns:
-            tuple: A tuple containing:
-                - DataFrame: Processed observation ready for prediction (1 row)
-                - Dict[str, Any]: Values before processing (all input columns)
-                - Dict[str, Any]: Values after processing (only model features used for
-                    prediction)
-
-        Raises:
-            ValueError: If observation format is invalid or transformation fails.
+        Steps: dict to DataFrame, pipeline, recoding of the ``category``
+        features with the categories of ``x_train`` (unseen values handled
+        according to ``on_unknown``), selection of the model features in the
+        model order. The observation itself is never modified.
         """
-        # Convert dict to DataFrame
         if isinstance(observation, dict):
-            observation = DataFrame([observation])
-        elif not isinstance(observation, DataFrame):
-            raise ValueError(
-                "observation must be a pandas DataFrame or a dict. "
-                f"Got {type(observation)}"
-            )
-
-        # Validate single row
-        if len(observation) != 1:
-            raise ValueError(
-                f"observation must contain exactly 1 row, got {len(observation)} rows."
-            )
-
-        # Store values before processing - ALL input columns (convert to regular dict
-        # with Python native types)
-        # Ensure keys are Python strings (not numpy.str_)
-        values_before = {
-            str(col): observation[col].iloc[0].item()
-            if hasattr(observation[col].iloc[0], "item")
-            else observation[col].iloc[0]
-            for col in observation.columns
-        }
-
-        # Apply pipeline transformation if provided
-        if self.pipeline is not None:
-            try:
-                observation_processed = self.pipeline.transform(observation)
-
-                # If pipeline returns numpy array, convert back to DataFrame
-                if not isinstance(observation_processed, DataFrame):
-                    observation_processed = DataFrame(
-                        observation_processed, columns=self.features
-                    )
-            except Exception as e:
-                raise ValueError(f"Pipeline transformation failed: {e!s}") from e
+            raw = DataFrame([observation])
+        elif isinstance(observation, DataFrame):
+            raw = observation.copy()
         else:
-            observation_processed = observation.copy()
-
-        # Convert categorical features to proper dtype
-        observation_processed = self._convert_categorical_features(
-            observation_processed
-        )
-
-        # Validate features in processed observation
-        self._validate_observation(observation_processed)
-
-        # Store values after processing - ONLY model features (convert to regular dict
-        # with Python native types)
-        # This filters out any intermediate columns created during preprocessing
-        # Ensure keys are Python strings (not numpy.str_)
-        values_after = {
-            str(col): observation_processed[col].iloc[0].item()
-            if hasattr(observation_processed[col].iloc[0], "item")
-            else observation_processed[col].iloc[0]
-            for col in self.features
-            if col in observation_processed.columns
-        }
-
-        return observation_processed, values_before, values_after
-
-    def _convert_categorical_features(self, observation: DataFrame) -> DataFrame:
-        """Convert categorical features to proper dtype based on model metadata.
-
-        Args:
-            observation (DataFrame): The observation DataFrame.
-
-        Returns:
-            DataFrame: Observation with categorical features properly typed.
-        """
-        observation = observation.copy()
-
-        for feature in self.categorical_features:
-            # Convert to category dtype if not already
-            if (
-                feature in observation.columns
-                and observation[feature].dtype != "category"
-            ):
-                # Get categories from x_train if available
-                if (
-                    feature in self.x_train.columns
-                    and self.x_train[feature].dtype == "category"
-                ):
-                    categories = self.x_train[feature].cat.categories
-                    observation[feature] = observation[feature].astype("category")
-                    observation[feature] = observation[feature].cat.set_categories(
-                        categories
-                    )
-                else:
-                    observation[feature] = observation[feature].astype("category")
-
-        return observation
-
-    def _validate_observation(self, observation: DataFrame) -> None:
-        """Validate that the observation has required features after processing.
-
-        Args:
-            observation (DataFrame): The processed observation to validate.
-
-        Raises:
-            ValueError: If observation is missing required features.
-        """
-        missing_features = set(self.features) - set(observation.columns)
-        if missing_features:
-            raise ValueError(
-                "Processed observation is missing required features: "
-                f"{missing_features}"
+            raise TypeError(
+                "observation must be a pandas DataFrame or a dict, got "
+                f"{type(observation).__name__}."
             )
+        if len(raw) != 1:
+            raise ValueError(
+                f"observation must contain exactly 1 row, got {len(raw)} rows."
+            )
+        values_before = {str(col): _native(raw[col].iloc[0]) for col in raw.columns}
+
+        processed = raw if self.pipeline is None else self._apply_pipeline(raw)
+
+        missing = [feature for feature in self.features if feature not in processed]
+        if missing:
+            raise ValueError(
+                f"Processed observation is missing required features: {missing}"
+            )
+        processed, unknown = cast_categories(processed[self.features], self._categories)
+        if self.pipeline is not None:
+            unknown = {**self._lost_by_pipeline(raw, processed), **unknown}
+        handle_unknown(unknown, self.on_unknown)
+
+        values_after = {
+            str(col): _native(processed[col].iloc[0]) for col in self.features
+        }
+        return PreparedObservation(processed, values_before, values_after)
+
+    def _apply_pipeline(self, raw: DataFrame) -> DataFrame:
+        """Transform a raw observation, keeping the names of the output columns."""
+        pipeline: Any = self.pipeline
+        try:
+            output = pipeline.transform(raw)
+        except Exception as error:
+            raise ValueError(f"Pipeline transformation failed: {error!s}") from error
+        if isinstance(output, DataFrame):
+            return output
+
+        try:
+            names = [str(name) for name in pipeline.get_feature_names_out()]
+        except AttributeError as error:
+            raise ValueError(
+                "The pipeline returns an array without column names, and does not "
+                "provide get_feature_names_out(): call "
+                "pipeline.set_output(transform='pandas') so that it returns a "
+                "DataFrame."
+            ) from error
+        array = output.toarray() if hasattr(output, "toarray") else np.asarray(output)
+        if array.ndim != 2 or array.shape[1] != len(names):
+            raise ValueError(
+                f"The pipeline returns {array.shape} values for {len(names)} "
+                "feature names (get_feature_names_out())."
+            )
+        return DataFrame(array, columns=names, index=raw.index)
+
+    def _lost_by_pipeline(
+        self, raw: DataFrame, processed: DataFrame
+    ) -> dict[str, list[Any]]:
+        """Categories the pipeline turned into NaN, as unseen values.
+
+        A pipeline that casts to the ``category`` dtype of training turns an
+        unseen value into NaN before :func:`cast_categories` sees it: a
+        ``category`` feature missing after the pipeline but given before it
+        (same column name) held an unseen value.
+        """
+        lost: dict[str, list[Any]] = {}
+        for feature in self._categories:
+            if feature not in raw.columns:
+                continue
+            before = raw[feature].iloc[0]
+            if processed[feature].isna().iloc[0] and notna(before):
+                lost[feature] = [_native(before)]
+        return lost

@@ -5,9 +5,11 @@ from typing import Any
 
 from mlexplainer.interpretation import base as _text_base
 
-from .base_explainer import BaseMLExplainer
-from .base_predictor import BaseMLPredictor
-from .model import ClassifierModel
+# Order matters: base_predictor imports mlexplainer.explainers.shap, whose
+# modules import BaseMLExplainer and ClassifierModel from this package.
+from .model import ClassifierModel  # isort: skip
+from .base_explainer import BaseMLExplainer  # isort: skip
+from .base_predictor import BaseMLPredictor  # isort: skip
 
 __all__ = [
     "BaseMLExplainer",

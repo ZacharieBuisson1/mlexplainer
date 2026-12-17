@@ -432,7 +432,7 @@ class TestBinaryPredictorTextExplanation(unittest.TestCase):
         with self.assertRaises(ValueError) as context:
             predictor.predict_with_text_explanation(
                 observation=observation,
-                mode="invalid_mode",
+                mode="invalid_mode",  # ty: ignore[invalid-argument-type] - on purpose
             )
 
         self.assertIn("mode must be 'llm' or 'template'", str(context.exception))

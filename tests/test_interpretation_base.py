@@ -80,7 +80,7 @@ def test_90_subclass_through_old_path_is_a_base_text_explainer() -> None:
             target_name: str | None = None,
             **kwargs: Any,
         ) -> str:
-            return str(self._extract_top_features(contributions, values, top_n))
+            return str(self.top_features(contributions, values, top_n))
 
     assert isinstance(Custom(), new_base.BaseTextExplainer)
 
