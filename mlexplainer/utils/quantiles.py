@@ -2,6 +2,7 @@
 
 from numpy import (
     arange,
+    array,
     bincount,
     inf,
     isnan,
@@ -131,18 +132,72 @@ def nb_min_quantiles(x: DataFrame, q: int | None = None) -> int:
     return nb_quantile
 
 
+def uses_quantile_groups(
+    x: Series, q: int | None, threshold_nb_values: float = 15
+) -> bool:
+    """Whether x is grouped by quantiles (True) or value by value (False).
+
+    Args:
+        x (Series): Feature values.
+        q (int | None): Number of quantiles. None groups value by value.
+        threshold_nb_values (float): Up to this number of distinct values, the
+            feature is grouped value by value. Defaults to 15.
+
+    Returns:
+        bool: True if x is cut into quantiles.
+    """
+    return q is not None and x.nunique() > threshold_nb_values
+
+
+def assign_groups(
+    x: Series, q: int | None, threshold_nb_values: float = 15
+) -> tuple[Series, int | None]:
+    """Group of every observation of x: the grouping used by group_values.
+
+    Args:
+        x (Series): Feature values.
+        q (int | None): Number of quantiles. None groups value by value.
+        threshold_nb_values (float): Up to this number of distinct values, the
+            feature is grouped value by value. Defaults to 15.
+
+    Returns:
+        Series: Group of each observation, aligned on x. Grouped value by value,
+            the group is the value itself. Cut into quantiles, it is the upper
+            bound of the quantile of the value (``inf`` for the last one). NaN
+            for missing values.
+        int | None: Number of quantiles used (q corrected by nb_min_quantiles),
+            or q unchanged when x is grouped value by value.
+    """
+    if not uses_quantile_groups(x, q, threshold_nb_values):
+        return x.copy(), q
+
+    q = nb_min_quantiles(x, q)
+    upper_bounds = array([*_quantile_values(x, _group_levels(q)), inf])
+
+    # first upper bound >= value, as is_in_quantile (the bounds are sorted)
+    values = x.to_numpy(dtype=float, na_value=nan)
+    groups = upper_bounds[
+        searchsorted(upper_bounds, values, side="left").clip(max=upper_bounds.size - 1)
+    ]
+    groups[isnan(values)] = nan
+    return Series(groups, index=x.index, name=x.name), q
+
+
 def group_values(
     x: Series, y: Series, q: int | None, threshold_nb_values: float = 15
 ) -> tuple[DataFrame, int]:
     """Create a new DataFrame of cut values.
     This function groups the values of a feature into quantiles and computes
     the mean of the target variable for each group. It also counts the number
-    of observations in each group.
+    of observations in each group. The group of each observation is given by
+    assign_groups.
 
     Args:
         x (Series): Feature values.
         y (Series): Target values.
         q (int): Number of quantiles.
+        threshold_nb_values (float): Up to this number of distinct values, the
+            feature is grouped value by value. Defaults to 15.
 
     Returns:
         DataFrame: Grouped values with statistics.
@@ -154,14 +209,7 @@ def group_values(
         return results, 1
 
     df = DataFrame({"value": x, "target": y})
-
-    if q is None or x.nunique() <= threshold_nb_values:
-        df["group"] = df["value"]
-    else:
-        q = nb_min_quantiles(x, q)
-        quantiles_values = [*_quantile_values(df["value"], _group_levels(q)), inf]
-
-        df["group"] = df["value"].apply(lambda u: is_in_quantile(u, quantiles_values))
+    df["group"], q = assign_groups(df["value"], q, threshold_nb_values)
 
     # handle missing value
     replaced_nan_value = df["group"].min() - 10
