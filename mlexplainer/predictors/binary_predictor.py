@@ -68,9 +68,15 @@ class BinaryMLPredictor(BaseMLPredictor):
 
         Returns:
             Dict[str, Any]: Dictionary containing:
+
                 - 'prediction': Predicted probability for positive class (float)
+                - 'base_value': SHAP base value of the positive class, rounded
+                  like the contributions (float)
+                - 'output_space': Unit of 'base_value' and 'contributions':
+                  "log_odds" (boosting) or "probability" (scikit-learn forests).
+                  base_value + sum(contributions) is the model output in it.
                 - 'contributions': Dict mapping feature names to SHAP contributions
-                    (rounded)
+                  (rounded)
                 - 'values_before_processing': Dict with raw input values
                 - 'values_after_processing': Dict with processed values
 
@@ -79,6 +85,8 @@ class BinaryMLPredictor(BaseMLPredictor):
             >>> result = predictor.predict_with_contributions(observation)
             >>> {
             ...     'prediction': 0.78,
+            ...     'base_value': 0.9034,
+            ...     'output_space': 'log_odds',
             ...     'contributions': {'age': 0.1500, 'income': 0.2100, ...},
             ...     'values_before_processing': {'age': 35, 'income': 50000},
             ...     'values_after_processing': {'age': 35, 'income': 50000}
@@ -95,6 +103,7 @@ class BinaryMLPredictor(BaseMLPredictor):
         # SHAP values of the positive class (model.classes_[1]), first observation
         shap_result = self.shap_wrapper.compute(observation_processed, self.features)
         shap_values_single = shap_result.shap_values[0, :, 0]
+        base_value = shap_result.base_values[0]
 
         # Get model prediction (probability of model.classes_[1])
         prediction = self.model.predict_proba(observation_processed[self.features])[
@@ -109,6 +118,8 @@ class BinaryMLPredictor(BaseMLPredictor):
 
         return {
             "prediction": float(prediction),
+            "base_value": round(float(base_value), decimals),
+            "output_space": self.shap_wrapper.output_space,
             "contributions": contributions,
             "values_before_processing": values_before,
             "values_after_processing": values_after,
@@ -151,11 +162,10 @@ class BinaryMLPredictor(BaseMLPredictor):
                     only)
 
         Returns:
-            Dict[str, Any]: Dictionary containing:
-                - 'prediction': Predicted probability for positive class (float)
-                - 'contributions': Dict mapping feature names to SHAP contributions
-                - 'values_before_processing': Dict with raw input values
-                - 'values_after_processing': Dict with processed values
+            Dict[str, Any]: The output of predict_with_contributions() ('prediction',
+            'base_value', 'output_space', 'contributions',
+            'values_before_processing', 'values_after_processing'), plus:
+
                 - 'explanation_text': Natural language explanation (str)
                 - 'top_features': List of top N features with their info (list of dicts)
 

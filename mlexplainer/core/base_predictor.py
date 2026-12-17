@@ -226,13 +226,14 @@ class BaseMLPredictor(ABC):
             **kwargs (Any): Additional keyword arguments for customization.
 
         Returns:
-            Dict[str, Any]: A dictionary containing:
-                - 'prediction': The model's prediction (float or array)
+            Dict[str, Any]: A dictionary containing, for each explained output:
+
+                - 'prediction': The model's prediction (float)
                 - 'base_value': The expected value from SHAP (baseline)
+                - 'output_space': Unit of 'base_value' and 'contributions'
+                  ("log_odds" or "probability")
                 - 'contributions': Dict mapping feature names to their SHAP
-                    contributions
-                - 'contributions_pct': Dict mapping feature names to their relative
-                    contributions (%)
+                  contributions
 
         Raises:
             ValueError: If observation format is invalid.

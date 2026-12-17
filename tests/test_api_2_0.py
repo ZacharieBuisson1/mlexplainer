@@ -24,7 +24,7 @@ import pytest
 import shap
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from xgboost import XGBClassifier
 
 from mlexplainer import (
@@ -341,3 +341,151 @@ def test_depr_explain_demo_mode_warns(monkeypatch, no_show):
         figures = explainer.explain(["a"], show=False, demo_mode=True)
     assert_points_at_this_file(record)
     assert received == [figures["a"]]
+
+
+# --- base_value, output_space and the 2.0 multiclass output (#61) -------------
+
+
+def numeric_data(n_classes: int) -> tuple[pd.DataFrame, pd.Series]:
+    """Seeded numeric data (one float32 column), binary or multiclass target."""
+    x, y_binary, y_multi = make_data()
+    x = x[["a", "b"]].assign(d=np.random.default_rng(7).normal(size=len(x)))
+    return x, (y_binary if n_classes == 2 else y_multi)
+
+
+def fit_model(name: str, x: pd.DataFrame, y: pd.Series) -> Any:
+    """Fit a small model of each family, CatBoost only if installed."""
+    if name == "xgboost":
+        return XGBClassifier(n_estimators=20, max_depth=3).fit(x, y)
+    if name == "lightgbm":
+        lightgbm = pytest.importorskip("lightgbm")
+        return lightgbm.LGBMClassifier(n_estimators=20, verbose=-1).fit(x, y)
+    if name == "catboost":
+        catboost = pytest.importorskip("catboost")
+        model = catboost.CatBoostClassifier(
+            iterations=20, verbose=0, allow_writing_files=False, random_seed=0
+        )
+        return model.fit(x, y)
+    if name == "gradient_boosting":
+        return GradientBoostingClassifier(n_estimators=20, random_state=0).fit(x, y)
+    return RandomForestClassifier(n_estimators=20, random_state=0).fit(x, y)
+
+
+def raw_output(name: str, model: Any, x: pd.DataFrame) -> np.ndarray:
+    """Raw output of the model, computed with its own API (not with shap)."""
+    if name == "xgboost":
+        return model.predict(x, output_margin=True)
+    if name == "lightgbm":
+        return model.predict(x, raw_score=True)
+    if name == "catboost":
+        return model.predict(x, prediction_type="RawFormulaVal")
+    if name == "gradient_boosting":
+        return model.decision_function(x)
+    probabilities = model.predict_proba(x)
+    return probabilities[:, 1] if probabilities.shape[1] == 2 else probabilities
+
+
+EXPECTED_SPACE = {
+    "xgboost": "log_odds",
+    "lightgbm": "log_odds",
+    "catboost": "log_odds",
+    "gradient_boosting": "log_odds",
+    "random_forest": "probability",
+}
+
+
+@pytest.mark.parametrize("name", list(EXPECTED_SPACE))
+def test_depr_base_value_additivite(name):
+    x, y = numeric_data(n_classes=2)
+    model = fit_model(name, x, y)
+    predictor = BinaryMLPredictor(model, x_train=x)
+    expected = raw_output(name, model, x.iloc[:5])
+
+    for i in range(5):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            warnings.simplefilter("error", FutureWarning)
+            result = predictor.predict_with_contributions(x.iloc[[i]], decimals=12)
+        assert result["output_space"] == EXPECTED_SPACE[name]
+        total = result["base_value"] + sum(result["contributions"].values())
+        assert total == pytest.approx(expected[i], abs=1e-6)
+        # the probability is still the one of model.classes_[1]
+        assert result["prediction"] == pytest.approx(
+            model.predict_proba(x.iloc[[i]])[0, 1]
+        )
+
+
+@pytest.mark.parametrize("name", ["xgboost", "lightgbm", "catboost", "random_forest"])
+def test_depr_multiclass_predictor_2_0_output(name):
+    x, y = numeric_data(n_classes=3)
+    model = fit_model(name, x, y)
+    labels = ["low", "mid", "high"]
+    expected = raw_output(name, model, x.iloc[:3])
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
+        predictor = MulticlassMLPredictor(model, x_train=x, label_names=labels)
+        results = [
+            predictor.predict_with_contributions(x.iloc[[i]], decimals=12)
+            for i in range(3)
+        ]
+
+    for i, result in enumerate(results):
+        assert list(result) == [
+            "labels",
+            "values_before_processing",
+            "values_after_processing",
+        ]
+        assert list(result["labels"]) == labels
+        assert result["values_after_processing"] == pytest.approx(x.iloc[i].to_dict())
+        probabilities = model.predict_proba(x.iloc[[i]])[0]
+        for k, label in enumerate(labels):
+            entry = result["labels"][label]
+            assert entry["output_space"] == EXPECTED_SPACE[name]
+            total = entry["base_value"] + sum(entry["contributions"].values())
+            assert total == pytest.approx(expected[i, k], abs=1e-6)
+            assert entry["prediction"] == pytest.approx(probabilities[k])
+
+
+def test_depr_multilabel_predictor_keeps_1_x_output():
+    from mlexplainer.predictors.multilabel_predictor import MultilabelMLPredictor
+
+    x, y = numeric_data(n_classes=3)
+    model = fit_model("xgboost", x, y)
+    with pytest.warns(DeprecationWarning, match="MulticlassMLPredictor"):
+        legacy = MultilabelMLPredictor(model, x_train=x)
+    new = MulticlassMLPredictor(model, x_train=x)
+
+    old_result = legacy.predict_with_contributions(x.iloc[[0]])
+    new_result = new.predict_with_contributions(x.iloc[[0]])
+    # 1.x layout: the labels at the root, next to the shared values
+    assert list(old_result) == [
+        "label_0",
+        "label_1",
+        "label_2",
+        "values_before_processing",
+        "values_after_processing",
+    ]
+    for label, entry in new_result["labels"].items():
+        assert old_result[label] == entry  # base_value and output_space included
+    assert (
+        old_result["values_after_processing"] == new_result["values_after_processing"]
+    )
+
+
+def test_depr_multiclass_text_explanation_2_0_output():
+    x, y = numeric_data(n_classes=3)
+    model = fit_model("random_forest", x, y)
+    predictor = MulticlassMLPredictor(model, x_train=x)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        result = predictor.predict_with_text_explanation(x.iloc[[0]], top_n=2)
+    base = predictor.predict_with_contributions(x.iloc[[0]])
+
+    assert list(result) == list(base)
+    for label, entry in result["labels"].items():
+        assert entry["contributions"] == base["labels"][label]["contributions"]
+        assert entry["explanation_text"]
+        assert len(entry["top_features"]) == 2
