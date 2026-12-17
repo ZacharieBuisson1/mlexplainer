@@ -92,10 +92,13 @@ xgboost and shap:
        "values_after_processing": {"age": 0.5, "income": -1.2, "tenure": 0.3, "balance": 2.0},
    }
 
-The feature names come from the model. ``contributions`` are SHAP values in the
-model's raw output space: log-odds for XGBoost and LightGBM. Their sum plus the SHAP
-base value equals ``logit(prediction)``; they are neither probabilities nor
-percentages. See :doc:`explainers_examples` for preprocessing pipelines and text
+The feature names come from the model. ``contributions`` are raw SHAP values for the
+positive class (``model.classes_[1]``), in the space the model's trees work in:
+log-odds for XGBoost, LightGBM, CatBoost and scikit-learn gradient boosting, so their
+sum plus the SHAP base value equals ``logit(prediction)``; probability for
+scikit-learn random forests, so it equals ``prediction``. They are not percentages,
+and the base value is not part of the result yet
+(`#61 <https://github.com/ZacharieBuisson1/mlexplainer/issues/61>`_). See :doc:`explainers_examples` for preprocessing pipelines and text
 explanations.
 
 Key concepts
@@ -111,23 +114,24 @@ Key concepts
 
 **Feature types**
 
-* Numerical: ``int64`` and ``float64`` columns, analysed by quantiles.
-* Categorical: ``category`` columns, analysed per category.
-* Every other dtype, including text (``object`` or ``str``), is currently skipped
-  without a warning. Convert text columns to ``category`` first.
+* Numerical: numeric columns of any width, including the nullable ``Int64`` and
+  ``Float64`` dtypes, analysed by quantiles.
+* Categorical: ``category``, boolean and text columns (``object``, ``string`` and the
+  pandas 3 ``str`` dtype), analysed category by category. Missing values form a
+  category of their own.
+* Any other dtype, such as datetimes, is skipped with a warning.
 
-**Current limitations**
+``features`` lists the model's input columns, in any order; ``x_train`` may hold
+other columns. The explainers work on a copy and never modify ``x_train``.
 
-* Pass all the columns of ``x_train``, in order, as ``features``: a subset can
-  attribute SHAP values to the wrong feature
-  (`#46 <https://github.com/ZacharieBuisson1/mlexplainer/issues/46>`_).
-* ``explain()`` converts the ``category`` columns of ``x_train`` to strings in place:
-  pass a copy if you reuse the DataFrame
-  (`#48 <https://github.com/ZacharieBuisson1/mlexplainer/issues/48>`_).
-* Name ``y_train`` and keep it numeric
-  (`#49 <https://github.com/ZacharieBuisson1/mlexplainer/issues/49>`_).
+**Current limitations**, tracked for 2.0.0:
+
+* ``explain()`` calls ``plt.show()`` and returns ``None`` instead of the figures
+  (`#60 <https://github.com/ZacharieBuisson1/mlexplainer/issues/60>`_).
+* ``features`` must contain every input of the model: a subset makes the model raise
+  an error (`#62 <https://github.com/ZacharieBuisson1/mlexplainer/issues/62>`_).
 * Always pass ``q`` to ``correctness_features()``: with ``q=None`` every distinct
-  value becomes a group
+  value becomes a group. The result is a dict of tuples, not a DataFrame
   (`#59 <https://github.com/ZacharieBuisson1/mlexplainer/issues/59>`_).
 
 Next steps

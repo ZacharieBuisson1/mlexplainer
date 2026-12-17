@@ -6,11 +6,17 @@ sentence. Predictors use it through ``predict_with_text_explanation()``; the cla
 below can also be used directly.
 
 * :class:`~mlexplainer.interpretation.TextExplainerTemplate` fills a fixed sentence,
-  in French or English. No extra dependency.
+  in French or English. No extra dependency. This is the default mode of
+  ``predict_with_text_explanation()``.
 * :class:`~mlexplainer.interpretation.TextExplainerLLM` asks a local Hugging Face
   model to write the explanation. It requires the ``llm`` extra
   (``pip install "mlexplainer[llm]"``); transformers and torch are imported only when
-  the model is first loaded.
+  the model is first loaded. ``trust_remote_code`` is ``False`` by default.
+
+Both quote the raw SHAP value of each feature (``contribution: -0.38``), never a
+percentage. Pass ``output_space="log_odds"`` or ``"probability"`` to
+``predict_with_text_explanation()`` or ``generate_explanation()`` to print the unit
+next to the value.
 
 Base class
 ----------

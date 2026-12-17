@@ -49,7 +49,7 @@ Validation
    :members:
    :undoc-members:
    :show-inheritance:
-   :exclude-members: isclose
+   :exclude-members: asarray, inf, isna, ndarray, where
 
 Visualization
 -------------
@@ -88,4 +88,4 @@ Quantiles
    :members:
    :undoc-members:
    :show-inheritance:
-   :exclude-members: isclose, isna, notna
+   :exclude-members: arange, inf, isclose, isna, linspace, nan, notna, quantile

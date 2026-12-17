@@ -55,8 +55,9 @@ Data and preprocessing
    model = XGBClassifier(n_estimators=100, max_depth=3, enable_categorical=True)
    model.fit(x_train, y_train)
 
-Text columns must become ``category`` columns: MLExplainer explains ``int64``,
-``float64`` and ``category`` columns, and skips every other dtype.
+Here the model needs ``category`` columns. The explainer itself would also accept the
+raw text column: numeric columns are explained by quantiles, and ``category``,
+boolean and text columns category by category.
 
 Global analysis
 ~~~~~~~~~~~~~~~
@@ -66,7 +67,7 @@ Global analysis
    from mlexplainer import BinaryMLExplainer
 
    explainer = BinaryMLExplainer(
-       x_train=x_train.copy(),  # explain() converts category columns in place (#48)
+       x_train=x_train,
        y_train=y_train,
        features=list(x_train.columns),
        model=model,
@@ -114,23 +115,24 @@ and ``top_features``.
        target_name="churn",
        feature_name_mapping={"plan": "subscription plan"},
    )
+   result["explanation_text"]
+   # The probability of churn is 99.5%. This prediction is mainly explained by
+   # age (value: 25, contribution: +4.66), subscription plan (...) and income (...).
    result["top_features"]
    # [{'name': 'age', 'value': 25, 'contribution': 4.6588, 'impact': 'positive'}, ...]
 
 Two modes are available:
 
-* ``mode="template"`` fills a fixed sentence, in French (``language="fr"``, the
-  default) or English. No extra dependency.
-* ``mode="llm"`` (the default) asks a local Hugging Face model, by default
+* ``mode="template"`` (the default) fills a fixed sentence, in French
+  (``language="fr"``, the default) or English. No extra dependency.
+* ``mode="llm"`` asks a local Hugging Face model, by default
   ``Qwen/Qwen2.5-1.5B-Instruct``, to write the explanation. It requires the ``llm``
-  extra and downloads the model on first use.
+  extra and downloads the model on first use. The model's own Python code never runs
+  unless you pass ``trust_remote_code=True`` to
+  :class:`~mlexplainer.interpretation.TextExplainerLLM`.
 
-.. warning::
-
-   Both modes currently print the raw contributions as percentages (a log-odds
-   contribution of 4.66 becomes "+466%"). Do not show these figures to end users as
-   they are (`#56 <https://github.com/ZacharieBuisson1/mlexplainer/issues/56>`_,
-   `#61 <https://github.com/ZacharieBuisson1/mlexplainer/issues/61>`_).
+Both modes quote the raw SHAP values (``contribution: +4.66``), never percentages:
+a log-odds contribution is not a share of the probability.
 
 Multiclass classification
 -------------------------
@@ -168,17 +170,11 @@ such as a ``MultiOutputClassifier``) are not supported.
    result["gold"]["prediction"]     # probability of class "gold"
    result["gold"]["contributions"]  # SHAP contributions towards "gold"
 
-``label_names`` follows the order of the model's classes; without it, the keys are
+``label_names`` follows the order of ``model.classes_``; without it, the keys are
 ``label_0``, ``label_1``, etc. ``values_before_processing`` and
-``values_after_processing`` sit at the root of the result, next to the labels.
-
-.. warning::
-
-   The multiclass explainer currently compares the SHAP values of one class with the
-   target rate of another when ``y_train.unique()`` is not sorted, so
-   ``correctness_features()`` and the per-class plots can be wrong
-   (`#47 <https://github.com/ZacharieBuisson1/mlexplainer/issues/47>`_,
-   `#51 <https://github.com/ZacharieBuisson1/mlexplainer/issues/51>`_).
+``values_after_processing`` sit at the root of the result, next to the labels. The
+explainer matches each class of ``y_train`` with the SHAP values of the same class of
+the model, whatever the order in which the classes appear in the data.
 
 Streamlit
 ---------

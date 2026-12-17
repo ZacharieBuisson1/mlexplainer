@@ -26,9 +26,10 @@ Features
   one-row DataFrame, with an optional scikit-learn preprocessing ``Pipeline``.
 * **Text explanations**: a short sentence built from a template, or written by a
   local LLM with the ``llm`` extra.
-* **Feature detection**: numerical (``int64``, ``float64``) and categorical
-  (``category``) features are detected from the dtypes; predictors also read the
-  feature names and the categorical features from the model.
+* **Feature detection**: numerical features (any numeric dtype) and categorical
+  features (``category``, boolean and text dtypes) are detected from the dtypes,
+  with pandas 2 and pandas 3; predictors also read the feature names and the
+  categorical features from the model.
 
 Supported tasks
 ---------------
