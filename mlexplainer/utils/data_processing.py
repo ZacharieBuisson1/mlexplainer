@@ -1,6 +1,6 @@
 """Utility functions for data processing in ML Explainer."""
 
-from pandas import concat, DataFrame, Series, merge
+from pandas import DataFrame, Series, concat, merge
 
 
 def calculate_min_max_value(dataframe: DataFrame, feature: str):
@@ -66,9 +66,7 @@ def target_groupby_category(
         DataFrame: DataFrame with mean and volume of the target for each group.
     """
     target = target_serie.name
-    df_feat_target = concat(
-        [dataframe[[feature]], target_serie], axis=1
-    ).copy()
+    df_feat_target = concat([dataframe[[feature]], target_serie], axis=1).copy()
     df_feat_target["group"] = dataframe[feature]
 
     df_feat_target_group_mean = (

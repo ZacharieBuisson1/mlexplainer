@@ -4,11 +4,9 @@ import unittest
 
 import numpy as np
 import pandas as pd
-from xgboost import XGBClassifier
+import pytest
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.multiclass import OneVsRestClassifier
-from lightgbm import LGBMClassifier
-from catboost import CatBoostClassifier
+from xgboost import XGBClassifier
 
 from mlexplainer.predictors import MultilabelMLPredictor
 
@@ -117,7 +115,8 @@ class TestMultilabelPredictorLightGBM(unittest.TestCase):
 
         # Multiclass target (3 classes)
         y_train = np.random.randint(0, 3, 100)
-        self.model = LGBMClassifier(
+        lightgbm = pytest.importorskip("lightgbm")
+        self.model = lightgbm.LGBMClassifier(
             random_state=42,
             n_estimators=10,
             max_depth=3,
@@ -173,7 +172,10 @@ class TestMultilabelPredictorCatBoost(unittest.TestCase):
 
         # Multiclass target (3 classes)
         y_train = np.random.randint(0, 3, 100)
-        self.model = CatBoostClassifier(
+        # No cp315 wheel for catboost (Dec. 2026): skipped there, with a reason.
+        catboost = pytest.importorskip("catboost")
+        self.model = catboost.CatBoostClassifier(
+            allow_writing_files=False,  # no catboost_info/ in the working dir
             random_state=42,
             iterations=10,
             depth=3,
@@ -278,7 +280,8 @@ class TestMultilabelPredictorOneVsRest(unittest.TestCase):
         # True multilabel target (multiple labels can be true simultaneously)
         # Create binary matrix: [has_label_A, has_label_B, has_label_C]
         y_train_label_A = np.random.randint(0, 2, 100)
-        y_train_label_B = np.random.randint(0, 2, 100)
+        # Unused, but drawn to keep the seeded random sequence of this fixture.
+        _y_train_label_b = np.random.randint(0, 2, 100)
 
         # Train separate binary classifiers for each label
         base_classifier = XGBClassifier(random_state=42, n_estimators=10)
@@ -479,7 +482,7 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
         self.assertIn("mode must be 'llm' or 'template'", str(context.exception))
 
     def test_predict_with_text_explanation_default_parameters(self):
-        """Test prediction with default parameters (template mode for CI compatibility)."""
+        """Test prediction with default parameters (template mode, CI-friendly)."""
         predictor = MultilabelMLPredictor(
             self.model, self.x_train, label_names=self.label_names
         )

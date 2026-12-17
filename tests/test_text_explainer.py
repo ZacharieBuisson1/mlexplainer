@@ -3,8 +3,10 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from mlexplainer.core import BaseTextExplainer
-from mlexplainer.interpretation import TextExplainerTemplate, TextExplainerLLM
+from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
 from mlexplainer.interpretation.model_cache import LLMModelCache
 
 
@@ -92,7 +94,7 @@ class TestBaseTextExplainer(unittest.TestCase):
             "d": -0.05,
             "e": 0.15,
         }
-        values = {k: f"val_{k}" for k in contributions.keys()}
+        values = {k: f"val_{k}" for k in contributions}
 
         top_features = explainer._extract_top_features(contributions, values)
 
@@ -181,7 +183,10 @@ class TestTextExplainerTemplate(unittest.TestCase):
 
     def test_generate_explanation_with_feature_mapping(self):
         """Test explanation with feature name mapping."""
-        mapping = {"NumOfProducts": "nombre de produits", "IsActiveMember": "statut actif"}
+        mapping = {
+            "NumOfProducts": "nombre de produits",
+            "IsActiveMember": "statut actif",
+        }
         explainer = TextExplainerTemplate(language="fr", feature_name_mapping=mapping)
 
         prediction = 0.55
@@ -251,8 +256,23 @@ class TestTextExplainerLLM(unittest.TestCase):
         self.assertEqual(explainer.max_new_tokens, 300)
         self.assertEqual(explainer.temperature, 0.5)
 
+    def test_initialization_custom_parameters(self):
+        """Test initialization with custom parameters (no model is loaded)."""
+        explainer = TextExplainerLLM(
+            language="en",
+            model_name="custom/model",
+            quantization="4bit",
+            max_new_tokens=200,
+            temperature=0.7,
+        )
+        self.assertEqual(explainer.language, "en")
+        self.assertEqual(explainer.model_name, "custom/model")
+        self.assertEqual(explainer.quantization, "4bit")
+        self.assertEqual(explainer.max_new_tokens, 200)
+        self.assertEqual(explainer.temperature, 0.7)
+
     def test_generate_explanation_structure(self):
-        """Test that generate_explanation returns proper structure without actual model loading."""
+        """generate_explanation returns a proper structure without loading a model."""
         # This test verifies the basic initialization without loading the model
         # Actual generation tests are skipped in CI due to disk space constraints
         explainer = TextExplainerLLM(language="fr")
@@ -287,6 +307,17 @@ class TestLLMModelCache(unittest.TestCase):
         self.assertIsNotNone(cache._models)
         self.assertIsInstance(cache._models, dict)
 
+
+@pytest.mark.llm
+class TestLLMModelCacheLoading(unittest.TestCase):
+    """LLMModelCache.get_model with transformers mocked (needs the [llm] extra)."""
+
+    def setUp(self):
+        """Skip without transformers/torch, then reset the singleton."""
+        pytest.importorskip("transformers", reason="requires the [llm] extra")
+        pytest.importorskip("torch", reason="requires the [llm] extra")
+        LLMModelCache._instance = None
+
     @patch("transformers.AutoModelForCausalLM")
     @patch("transformers.AutoTokenizer")
     def test_get_model_caches_result(self, mock_tokenizer_class, mock_model_class):
@@ -312,6 +343,35 @@ class TestLLMModelCache(unittest.TestCase):
         # Should only load once
         self.assertEqual(mock_model_class.from_pretrained.call_count, 1)
         self.assertEqual(mock_tokenizer_class.from_pretrained.call_count, 1)
+
+    @patch("transformers.BitsAndBytesConfig")
+    @patch("transformers.AutoModelForCausalLM")
+    @patch("transformers.AutoTokenizer")
+    def test_get_model_different_quantization(
+        self, mock_tokenizer_class, mock_model_class, mock_bnb_config
+    ):
+        """Different quantization settings create separate cache entries.
+
+        BitsAndBytesConfig is patched too: without it, quantization="4bit" called
+        the real bitsandbytes, absent outside Linux (removed in 3075d63).
+        """
+        mock_model_class.from_pretrained.return_value = MagicMock()
+        mock_tokenizer = MagicMock()
+        mock_tokenizer.pad_token = None
+        mock_tokenizer.eos_token = "<eos>"
+        mock_tokenizer_class.from_pretrained.return_value = mock_tokenizer
+
+        cache = LLMModelCache()
+        cache.get_model("test/model", quantization=None)
+        cache.get_model("test/model", quantization="4bit")
+
+        # Should load twice (different cache keys)
+        self.assertEqual(mock_model_class.from_pretrained.call_count, 2)
+        mock_bnb_config.assert_called_once()
+        self.assertIs(
+            mock_model_class.from_pretrained.call_args.kwargs["quantization_config"],
+            mock_bnb_config.return_value,
+        )
 
 
 if __name__ == "__main__":

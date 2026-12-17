@@ -1,7 +1,1 @@
-import sys
-import os
-
-# Add the mlexplainer directory to the Python path
-sys.path.insert(
-    0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../"))
-)
+"""Test suite for mlexplainer, run with ``uv run pytest``."""

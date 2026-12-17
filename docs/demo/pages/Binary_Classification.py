@@ -1,15 +1,13 @@
 """Binary Classification Demo page for MLExplainer application."""
 
 import os
-import sys
 
+import streamlit as st
 from numpy import nan
 from pandas import read_csv
-import streamlit as st
 from xgboost import XGBClassifier
 
 from mlexplainer.explainers.shap.binary import BinaryMLExplainer
-
 
 st.set_page_config(
     page_title="Binary Classification - MLExplainer Demo", page_icon="📊"
@@ -220,7 +218,7 @@ def main():
             )
             if selected_dataset == "titanic":
                 st.markdown(
-                    (
+                    
                         "This is the final graph of the interpretation of the sex feature (discrete feature) in the titanic dataset. "
                         "How to read this graphe :\n"
                         " - The graph shows the impact of the sex feature on the model's predictions.\n"
@@ -230,11 +228,11 @@ def main():
                         " :violet[Observed data] : Reading purple infos (i.e. the reality), the female category has an average predicted probability (violet point) above the global mean of the target (hyphen purple line). The male category is below the mean. \n\n"
                         " :orange[SHAP's] :blue[values data] : Reading orange and blue information, the shap values also indicates that being a woman has a positive impact on the prediction of survival in average, while being a man has a negative impact. \n\n"
                         " Conclusion : both observed data and understanding of the data by the model (i.e. with Shapley's values) is the same. The feature Sex is well understood.\n"
-                    )
+                    
                 )
             if selected_dataset == "bank":
                 st.markdown(
-                    (
+                    
                         "This is the final graph of the interpretation of the age feature (continuous feature) in the bank dataset. "
                         "How to read this graphe :\n"
                         " - The graph shows the impact of the sex feature on the model's predictions.\n"
@@ -244,7 +242,7 @@ def main():
                         " :violet[Observed data] : Reading purple infos (i.e. the reality),when the age is lower than 40, the target mean for churn is below the global mean of churn. When the age is higher than 40, the churn rate is higher than the global mean. \n\n"
                         " :orange[SHAP's] :blue[values data] : Reading orange and blue information, the shap values also indicates that being less than 40 y.o has a negative impact on the prediction of churn in average, while being more than 40 y.o has a positive impact. We can also see very few observation after 70 y.o that are less churner than the mean. \n\n"
                         " Conclusion : Both observed data and understanding of the data by the model (i.e. with Shapley's values) is the same. The feature Age is well understood. We can also say that the model has a good understanding of extreme values.\n"
-                    )
+                    
                 )
 
             st.markdown("---")

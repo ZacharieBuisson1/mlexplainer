@@ -1,16 +1,19 @@
 """Module for plotting SHAP values in various formats.
-This module provides functions to visualize SHAP values for both numerical and categorical features,
-as well as for binary and multilabel classification tasks.
+This module provides functions to visualize SHAP values for both numerical and
+categorical features, as well as for binary and multilabel classification tasks.
 """
 
+import matplotlib.colors as mcolors
+from matplotlib.axes import Axes
 from numpy import ndarray
 from pandas import DataFrame, Series
-from matplotlib.axes import Axes
-import matplotlib.colors as mcolors
 
 from mlexplainer.utils.data_processing import (
     get_index_of_features,
 )
+
+# Matplotlib renders negative tick labels with U+2212 (MINUS SIGN), not "-".
+MPL_MINUS = "\u2212"
 
 
 def plot_shap_scatter(
@@ -50,9 +53,7 @@ def plot_shap_scatter(
     """
 
     colors = [color_positive if v > 0 else color_negative for v in shap_values]
-    ax.scatter(
-        feature_values, shap_values, c=colors, s=s, alpha=alpha, marker=marker
-    )
+    ax.scatter(feature_values, shap_values, c=colors, s=s, alpha=alpha, marker=marker)
     ax.tick_params(axis="y", labelsize="large")
 
     if annotate:
@@ -93,9 +94,7 @@ def plot_shap_scatter(
         color_positive_str = mcolors.to_hex(color_positive)
         color_negative_str = mcolors.to_hex(color_negative)
         for tick in ax.get_yticklabels():
-            tick_text = tick.get_text().replace(
-                "−", "-"
-            )  # Replace unicode minus with ASCII
+            tick_text = tick.get_text().replace(MPL_MINUS, "-")
             tick_value = float(tick_text)
             if tick_value == 0:
                 color = "black"
@@ -136,9 +135,11 @@ def plot_shap_values_numerical_binary(
         delta (float): Delta value for adjusting plot limits.
         ymean_train (float): Mean of the target variable in the training set.
         ax: Matplotlib axis to plot on.
-        color_positive (tuple[float, float, float], optional): Color for positive SHAP values.
+        color_positive (tuple[float, float, float], optional): Color for positive SHAP
+            values.
             Defaults to (1.0, 0.5, 0.34).
-        color_negative (tuple[float, float, float], optional): Color for negative SHAP values.
+        color_negative (tuple[float, float, float], optional): Color for negative SHAP
+            values.
             Defaults to (0.12, 0.53, 0.9).
         marker (str, optional): Marker style for the scatter plot. Defaults to "o".
         alpha (float, optional): Alpha transparency of the points. Defaults to 1.0.
@@ -153,9 +154,7 @@ def plot_shap_values_numerical_binary(
     ax2 = ax.twinx()
     index_feature = get_index_of_features(x_train, feature)
 
-    feature_values = x_train[feature].fillna(
-        x_train[feature].min() - delta / 2
-    )
+    feature_values = x_train[feature].fillna(x_train[feature].min() - delta / 2)
 
     ax2 = plot_shap_scatter(
         feature_values,
@@ -169,7 +168,8 @@ def plot_shap_values_numerical_binary(
         annotate=annotate,
     )
 
-    # Align and center the secondary y-axis (SHAP values) with the primary y-axis (real mean target)
+    # Align and center the secondary y-axis (SHAP values) with the primary y-axis (real
+    # mean target)
     primary_ymin, primary_ymax = ax.get_ylim()  # Get primary y-axis limits
     shap_min, shap_max = (
         shap_values_train[:, index_feature].min(),
@@ -228,9 +228,11 @@ def plot_shap_values_categorical_binary(
         feature (str): The feature name to plot.
         shap_values_train (ndarray): SHAP values for the training features.
         ax (Axes): Matplotlib axis to plot on.
-        color_positive (tuple[float, float, float], optional): Color for positive SHAP values.
+        color_positive (tuple[float, float, float], optional): Color for positive SHAP
+            values.
             Defaults to (1.0, 0.5, 0.34).
-        color_negative (tuple[float, float, float], optional): Color for negative SHAP values.
+        color_negative (tuple[float, float, float], optional): Color for negative SHAP
+            values.
             Defaults to (0.12, 0.53, 0.9).
         marker (str, optional): Marker style for the scatter plot. Defaults to "o".
         alpha (float, optional): Alpha transparency of the points. Defaults to 1.0.
@@ -309,8 +311,10 @@ def plot_shap_values_numerical_multilabel(
         shap_values_train (ndarray): SHAP values for the training features.
         delta (float): Delta value for adjusting plot limits.
         axes (ndarray): Array of Matplotlib axes to plot on, one for each modality.
-        color_positive (tuple[float, float, float], optional): Color for positive SHAP values.
-        color_negative (tuple[float, float, float], optional): Color for negative SHAP values.
+        color_positive (tuple[float, float, float], optional): Color for positive SHAP
+            values.
+        color_negative (tuple[float, float, float], optional): Color for negative SHAP
+            values.
         marker (str, optional): Marker style for the scatter plot. Defaults to "o".
         alpha (float, optional): Alpha transparency of the points. Defaults to 1.0.
         s (float, optional): Size of the points in the scatter plot. Defaults to 2.0.
@@ -380,9 +384,11 @@ def plot_shap_values_categorical_multilabel(
         feature (str): The feature name to plot.
         shap_values_train (ndarray): SHAP values for the training features.
         axes (ndarray): Array of Matplotlib axes to plot on, one for each modality.
-        color_positive (tuple[float, float, float], optional): Color for positive SHAP values.
+        color_positive (tuple[float, float, float], optional): Color for positive SHAP
+            values.
             Defaults to (1.0, 0.5, 0.34).
-        color_negative (tuple[float, float, float], optional): Color for negative SHAP values.
+        color_negative (tuple[float, float, float], optional): Color for negative SHAP
+            values.
             Defaults to (0.12, 0.53, 0.9).
         marker (str, optional): Marker style for the scatter plot. Defaults to "o".
         alpha (float, optional): Alpha transparency of the points. Defaults to 1.0.
@@ -429,16 +435,18 @@ def colorize_yticklabel_shap(
 
     Args:
         ax (Axes): Matplotlib axis to modify.
-        color_positive (tuple[float, float, float], optional): Color for positive SHAP values.
+        color_positive (tuple[float, float, float], optional): Color for positive SHAP
+            values.
             Defaults to (1.0, 0.5, 0.34).
-        color_negative (tuple[float, float, float], optional): Color for negative SHAP values.
+        color_negative (tuple[float, float, float], optional): Color for negative SHAP
+            values.
             Defaults to (0.12, 0.53, 0.9).
 
     Returns:
         Axes: Matplotlib axis with colored y-tick labels.
     """
     for tick in ax.get_yticklabels():
-        tick_text = tick.get_text().replace("−", "-")
+        tick_text = tick.get_text().replace(MPL_MINUS, "-")
         tick_value = float(tick_text)
         if tick_value == 0:
             color = "black"

@@ -1,6 +1,6 @@
 """Shap Wrapper for Models."""
 
-from typing import Callable
+from collections.abc import Callable
 
 from pandas import DataFrame
 from shap import TreeExplainer
@@ -34,9 +34,7 @@ class ShapWrapper:
             model=self.model, model_output=self.model_output
         )
 
-    def calculate(
-        self, dataframe: DataFrame, features: list[str]
-    ) -> DataFrame:
+    def calculate(self, dataframe: DataFrame, features: list[str]) -> DataFrame:
         """Calculate SHAP values for the given model and dataframe.
 
         Args:
@@ -47,8 +45,5 @@ class ShapWrapper:
             DataFrame: A DataFrame containing SHAP values for the specified features.
         """
         # Example: calculate SHAP values for X using the model
-        shap_values = self.shap_margin_explainer.shap_values(
-            dataframe[features]
-        )
+        shap_values = self.shap_margin_explainer.shap_values(dataframe[features])
         return shap_values
-

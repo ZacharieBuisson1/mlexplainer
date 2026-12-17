@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+    tags-ignore: ["**"]
+  # Any base branch: stacked PRs target another feature branch, not dev.
+  pull_request:
+  workflow_dispatch:
+
+# PRs: one group per ref, a new push cancels the run in flight.
+# main/dev: one group per commit, so every merge gets its own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev' }}
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint + format (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Lockfile up to date
+        run: uv lock --locked
+      - run: uv sync --locked --no-default-groups --group lint
+      - name: Lint (ruff), whole project, not only the package
+        run: uv run --no-sync ruff check .
+      - name: Format (ruff)
+        run: uv run --no-sync ruff format --check .
+
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        # catboost has no cp315 wheel: its tests skip there (pytest.importorskip).
+        python: ["3.12", "3.13", "3.14", "3.15"]
+        include:  # both ends of the Python range on the other OSes
+          - { os: macos-latest, python: "3.12" }
+          - { os: macos-latest, python: "3.15" }
+          - { os: windows-latest, python: "3.12" }
+          - { os: windows-latest, python: "3.15" }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: OpenMP (xgboost/lightgbm on macOS)
+        if: runner.os == 'macOS'
+        run: brew install libomp
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - name: Lockfile up to date
+        run: uv lock --locked
+      - run: uv sync --locked --no-default-groups --group test
+      - name: Tests + coverage
+        # The floor is the measured level rounded down (63.80 % on 3.12, 63.14 %
+        # without catboost/lightgbm). Ratchet it up, never down.
+        run: uv run --no-sync pytest --cov --cov-report=term-missing --cov-fail-under=63
+
+  test-lowest:
+    name: test (lowest direct dependencies)
+    runs-on: ubuntu-latest
+    env:
+      # Must be set at job level: otherwise `uv run` re-resolves to "highest"
+      # and silently upgrades the versions.
+      UV_RESOLUTION: lowest-direct
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Resolve at the lower bounds (no --locked, re-resolution on purpose)
+        run: uv sync --no-default-groups --group test
+      - name: Show resolved versions
+        run: uv pip list | grep -Ei '^(numpy|pandas|shap|scikit-learn|matplotlib|xgboost) ' || true
+      - name: Tests
+        run: uv run --no-sync pytest -q
+
+  build:
+    name: Build + wheel smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv build --no-sources
+      - name: Wheel and sdist import on their own (no dev groups, no extras)
+        # This check would have caught the streamlit regression of 1.0.x.
+        run: |
+          uv run --isolated --no-project --with dist/*.whl \
+            python -c "import mlexplainer; print(mlexplainer.__version__)"
+          uv run --isolated --no-project --with dist/*.tar.gz \
+            python -c "import mlexplainer"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/

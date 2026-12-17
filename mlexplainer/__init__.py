@@ -1,5 +1,6 @@
-"""MLExplainer: Advanced ML explanation library for data scientists using modern frameworks."""
+"""MLExplainer: model interpretability for tabular ML models, built on SHAP."""
 
+from importlib.metadata import PackageNotFoundError, version
 from os import path
 
 # Core abstractions
@@ -7,9 +8,9 @@ from .core import BaseMLExplainer, BaseMLPredictor
 
 # SHAP explainers and utilities
 from .explainers.shap import (
-    ShapWrapper,
     BinaryMLExplainer,
     MultilabelMLExplainer,
+    ShapWrapper,
 )
 
 # Predictors for inference with SHAP contributions
@@ -18,14 +19,20 @@ from .predictors import (
     MultilabelMLPredictor,
 )
 
+try:
+    __version__ = version("mlexplainer")
+except PackageNotFoundError:  # source tree without installed metadata
+    __version__ = "0+unknown"
+
 ROOT_DIR_MODULE = path.dirname(__file__)
 
 __all__ = [
     "BaseMLExplainer",
     "BaseMLPredictor",
-    "ShapWrapper",
     "BinaryMLExplainer",
-    "MultilabelMLExplainer",
     "BinaryMLPredictor",
+    "MultilabelMLExplainer",
     "MultilabelMLPredictor",
+    "ShapWrapper",
+    "__version__",
 ]

@@ -4,10 +4,9 @@ import unittest
 
 import numpy as np
 import pandas as pd
+import pytest
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from xgboost import XGBClassifier
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
-from lightgbm import LGBMClassifier
-from catboost import CatBoostClassifier
 
 from mlexplainer.predictors import BinaryMLPredictor
 
@@ -86,7 +85,8 @@ class TestBinaryPredictorLightGBM(unittest.TestCase):
         )
 
         y_train = np.random.randint(0, 2, 100)
-        self.model = LGBMClassifier(
+        lightgbm = pytest.importorskip("lightgbm")
+        self.model = lightgbm.LGBMClassifier(
             random_state=42,
             n_estimators=10,
             max_depth=3,
@@ -141,7 +141,10 @@ class TestBinaryPredictorCatBoost(unittest.TestCase):
         )
 
         y_train = np.random.randint(0, 2, 100)
-        self.model = CatBoostClassifier(
+        # No cp315 wheel for catboost (Dec. 2026): skipped there, with a reason.
+        catboost = pytest.importorskip("catboost")
+        self.model = catboost.CatBoostClassifier(
+            allow_writing_files=False,  # no catboost_info/ in the working dir
             random_state=42,
             iterations=10,
             depth=3,
@@ -435,7 +438,7 @@ class TestBinaryPredictorTextExplanation(unittest.TestCase):
         self.assertIn("mode must be 'llm' or 'template'", str(context.exception))
 
     def test_predict_with_text_explanation_default_parameters(self):
-        """Test prediction with default parameters (template mode for CI compatibility)."""
+        """Test prediction with default parameters (template mode, CI-friendly)."""
         predictor = BinaryMLPredictor(self.model, self.x_train)
 
         observation = {"age": 35, "income": 50000, "NumOfProducts": 2}

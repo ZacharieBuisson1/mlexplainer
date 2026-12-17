@@ -1,0 +1,8 @@
+# Mass-formatting commits, hidden from git blame.
+# GitHub reads this file automatically; locally:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: apply ruff check --fix (#44)
+3502030846acb7bbdd9104e002b4af5ad6ef1bb2
+# style: apply ruff format (#44)
+d24d47df959718a3dfec7691f26d2c16a11d376d
