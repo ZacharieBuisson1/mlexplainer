@@ -38,7 +38,6 @@ class BaseMLPredictor(ABC):
         features (List[str]): Auto-detected list of feature names from model.
         categorical_features (List[str]): Auto-detected categorical feature names.
         numerical_features (List[str]): Auto-detected numerical feature names.
-        string_features (List[str]): Deprecated, text subset of the features.
     """
 
     def __init__(

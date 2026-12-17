@@ -2,7 +2,8 @@ Examples
 ========
 
 All the examples below run as they are with ``mlexplainer`` and ``xgboost``
-installed. Figures appear in a notebook or with an interactive matplotlib backend.
+installed. ``explain(show=False)`` returns the figures: display them in a notebook or
+save them with ``fig.savefig()``.
 
 Mixed feature types and a preprocessing pipeline
 ------------------------------------------------
@@ -75,8 +76,9 @@ Global analysis
    explainer.numerical_features    # ['age', 'income']
    explainer.categorical_features  # ['plan']
 
-   explainer.explain(q=10, figsize=(12, 6))
-   explainer.explain(features_to_explain=["plan"], color="tab:green")
+   figures = explainer.explain(q=10, figsize=(12, 6), show=False)
+   list(figures)                   # ['global', 'age', 'income', 'plan']
+   plan = explainer.explain(features_to_explain=["plan"], color="tab:green", show=False)
 
 Single prediction from raw input
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -92,6 +94,7 @@ Single prediction from raw input
    )
    result["prediction"]                # 0.995
    result["contributions"]             # {'age': 4.6588, 'income': 0.3009, 'plan': 2.3753}
+   result["output_space"]              # 'log_odds': base_value + contributions = logit
    result["values_before_processing"]  # {'age': '25', 'income': '31000', 'plan': 'basic'}
    result["values_after_processing"]   # {'age': 25, 'income': 31000.0, 'plan': 'basic'}
 
@@ -137,7 +140,7 @@ a log-odds contribution is not a share of the probability.
 Multiclass classification
 -------------------------
 
-``MultilabelMLExplainer`` and ``MultilabelMLPredictor`` handle **multiclass** targets:
+``MulticlassMLExplainer`` and ``MulticlassMLPredictor`` handle **multiclass** targets:
 one label among several per row. True multilabel targets (several labels per row,
 such as a ``MultiOutputClassifier``) are not supported.
 
@@ -147,7 +150,7 @@ such as a ``MultiOutputClassifier``) are not supported.
    from sklearn.datasets import make_classification
    from xgboost import XGBClassifier
 
-   from mlexplainer import MultilabelMLExplainer, MultilabelMLPredictor
+   from mlexplainer import MulticlassMLExplainer, MulticlassMLPredictor
 
    X, y = make_classification(
        n_samples=1_500, n_features=4, n_informative=3, n_redundant=1,
@@ -157,31 +160,43 @@ such as a ``MultiOutputClassifier``) are not supported.
    y_train = pd.Series(y, name="segment")
    model = XGBClassifier(n_estimators=100, max_depth=3).fit(x_train, y_train)
 
-   explainer = MultilabelMLExplainer(
+   explainer = MulticlassMLExplainer(
        x_train=x_train, y_train=y_train, features=list(x_train.columns), model=model,
    )
-   explainer.explain(q=10)
+   figures = explainer.explain(q=10, show=False)
    checks = explainer.correctness_features(q=10)  # {feature: {class: [...]}}
 
-   predictor = MultilabelMLPredictor(
+   predictor = MulticlassMLPredictor(
        model=model, x_train=x_train, label_names=["bronze", "silver", "gold"]
    )
    result = predictor.predict_with_contributions(x_train.iloc[[0]])
-   result["gold"]["prediction"]     # probability of class "gold"
-   result["gold"]["contributions"]  # SHAP contributions towards "gold"
+   gold = result["labels"]["gold"]
+   gold["prediction"]     # probability of class "gold"
+   gold["contributions"]  # SHAP contributions towards "gold", in gold["output_space"]
 
 ``label_names`` follows the order of ``model.classes_``; without it, the keys are
 ``label_0``, ``label_1``, etc. ``values_before_processing`` and
-``values_after_processing`` sit at the root of the result, next to the labels. The
+``values_after_processing`` sit at the root of the result, next to ``labels``. The
 explainer matches each class of ``y_train`` with the SHAP values of the same class of
 the model, whatever the order in which the classes appear in the data.
 
 Streamlit
 ---------
 
-With the ``streamlit`` extra, ``explain(demo_mode=True)`` also sends each figure to
-``st.pyplot``. The `online demo <https://mlexplainer.streamlit.app/>`_ is built this
-way; its source is in ``docs/demo/``.
+Render the figures of ``explain(show=False)`` with ``st.pyplot``; the
+``demo_mode=True`` argument that did it in 1.x is deprecated (see :doc:`migration`).
+
+.. code-block:: python
+
+   import matplotlib.pyplot as plt
+   import streamlit as st
+
+   for fig in explainer.explain(show=False).values():
+       st.pyplot(fig)
+       plt.close(fig)
+
+The `online demo <https://mlexplainer.streamlit.app/>`_ is built this way; its source
+is in ``docs/demo/``.
 
 Tips
 ----

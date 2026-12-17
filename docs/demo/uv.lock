@@ -804,6 +804,7 @@ version = "0"
 source = { virtual = "." }
 default-groups = []
 dependencies = [
+    { name = "matplotlib" },
     { name = "mlexplainer", extra = ["streamlit"] },
     { name = "numpy" },
     { name = "pandas" },
@@ -819,6 +820,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
+    { name = "matplotlib", specifier = ">=3.8" },
     { name = "mlexplainer", extras = ["streamlit"], editable = "../../" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=2.2" },

@@ -10,11 +10,11 @@ Model interpretability for tabular machine learning models, built on Shapley val
 (SHAP). MLExplainer targets tree-based models (XGBoost, LightGBM, CatBoost,
 scikit-learn forests and boosting) and offers two complementary tools:
 
-- **Explainers** (`BinaryMLExplainer`, `MultilabelMLExplainer`) analyse a model on a
+- **Explainers** (`BinaryMLExplainer`, `MulticlassMLExplainer`) analyse a model on a
   whole training set: global feature importance, and for each feature a plot of the
   observed target rate next to the SHAP values, plus a consistency check between the
   two (`correctness_features()`).
-- **Predictors** (`BinaryMLPredictor`, `MultilabelMLPredictor`) explain a single
+- **Predictors** (`BinaryMLPredictor`, `MulticlassMLPredictor`) explain a single
   observation at inference time: the predicted probability and the SHAP contribution
   of each feature, as a JSON-serialisable dict. Raw inputs can go through an optional
   scikit-learn `Pipeline`, and a short natural-language explanation can be generated.
@@ -36,7 +36,7 @@ Optional extras:
 
 | Extra | Installs | Needed for |
 |---|---|---|
-| `mlexplainer[streamlit]` | streamlit | `explain(demo_mode=True)`, which renders figures in a Streamlit app |
+| `mlexplainer[streamlit]` | streamlit | `explain(demo_mode=True)`, deprecated: render the figures of `explain(show=False)` with `st.pyplot` instead |
 | `mlexplainer[llm]` | transformers, torch, accelerate (and bitsandbytes on Linux) | `predict_with_text_explanation(mode="llm")`, which writes explanations with a local LLM |
 
 ```bash
@@ -71,16 +71,20 @@ explainer = BinaryMLExplainer(
     model=model,
 )
 
-# One global importance chart, then one chart per feature (target rate vs SHAP values).
-explainer.explain(q=10)
+# One global importance chart, then one chart per feature (target rate vs SHAP values),
+# as matplotlib figures: {"global": Figure, "age": Figure, ...}.
+figures = explainer.explain(q=10, show=False)
 
 # For each feature, a list of (lower_bound, upper_bound, is_consistent) per quantile:
 # is_consistent is True when the SHAP values and the observed target rate agree.
 checks = explainer.correctness_features(q=10)
 ```
 
-`explain()` draws matplotlib figures and calls `plt.show()`: run it in a notebook or
-with an interactive backend. It returns `None`.
+With `show=False`, `explain()` returns the figures without displaying them: save
+them (`figures["age"].savefig("age.png")`), show them in a notebook, or close them
+with `plt.close(fig)`. Without `show`, it calls `plt.show()` and returns `None`, as in
+1.1, with a `FutureWarning`: `show=False` becomes the default in 2.0.0. Pass
+`show=True` to keep the old behaviour without the warning.
 
 `features` lists the model's input columns, in any order; `x_train` may hold other
 columns. Numeric columns of any width (including nullable `Int64` and `Float64`) are
@@ -91,8 +95,6 @@ with a warning. The explainer works on a copy and never modifies your DataFrame.
 
 Known limitations in this version, tracked for 2.0.0:
 
-- `explain()` calls `plt.show()` and returns `None` instead of the figures
-  ([#60](https://github.com/ZacharieBuisson1/mlexplainer/issues/60)).
 - `features` must contain every input of the model: a subset makes the model raise
   an error. The explainers do not read the feature names from the model yet
   ([#62](https://github.com/ZacharieBuisson1/mlexplainer/issues/62)).
@@ -113,6 +115,7 @@ result = predictor.predict_with_contributions(
 print(result["prediction"])  # probability of the positive class, e.g. 0.277
 print(result["contributions"])
 # e.g. {'age': 1.3002, 'income': 0.3143, 'tenure': -0.583, 'balance': -1.9692}
+print(result["base_value"], result["output_space"])  # e.g. -0.0204 log_odds
 ```
 
 The result also contains `values_before_processing` and `values_after_processing`
@@ -121,11 +124,11 @@ from the model; `x_train` is the data the model was trained on, **after**
 preprocessing.
 
 Contributions are raw SHAP values for the positive class (`model.classes_[1]`), in
-the space the model's trees work in: **log-odds** for XGBoost, LightGBM, CatBoost and
-scikit-learn gradient boosting, **probability** for scikit-learn random forests.
-Added to the SHAP base value, they give `logit(prediction)` in the first case and
-`prediction` in the second. They are not percentages. The base value is not part of
-the result yet ([#61](https://github.com/ZacharieBuisson1/mlexplainer/issues/61)).
+the space the model's trees work in, given by `output_space`: `"log_odds"` for
+XGBoost, LightGBM, CatBoost and scikit-learn gradient boosting, `"probability"` for
+scikit-learn random forests. `base_value + sum(contributions)` gives
+`logit(prediction)` in the first case and `prediction` in the second. They are not
+percentages.
 
 For a short sentence instead of numbers, use `predict_with_text_explanation()`. The
 default `mode="template"` fills a fixed sentence in French or English (`language=`)
@@ -143,13 +146,29 @@ print(result["explanation_text"])
 # e.g. The probability of churn is 27.7%. This prediction is mainly explained by ...
 ```
 
-`MultilabelMLPredictor(model, x_train, label_names=[...])` does the same for
-multiclass models and returns one entry per class, in the order of
-`model.classes_`. Despite their name, the `Multilabel*` classes handle multiclass
-targets (one label among several per row); true multilabel models are not supported
-([#62](https://github.com/ZacharieBuisson1/mlexplainer/issues/62)). Categories unseen
-during training are not reported yet
+`MulticlassMLPredictor(model, x_train=x_train, label_names=[...])` does the same for
+multiclass models: `result["labels"]` holds one entry per class, in the order of
+`model.classes_`, each with its `prediction`, `base_value`, `output_space` and
+`contributions`; `values_before_processing` and `values_after_processing` stay at the
+root. True multilabel models (several labels per row) are not supported. Categories
+unseen during training are not reported yet
 ([#61](https://github.com/ZacharieBuisson1/mlexplainer/issues/61)).
+
+## Upgrading to 2.0
+
+Version 1.2 announces every change of 2.0.0 with a warning, and offers the new
+behaviour now: code that runs without warnings on 1.2 keeps working on 2.0.0.
+
+| Warning | Replacement |
+|---|---|
+| `MultilabelMLExplainer`, `MultilabelMLPredictor` (`DeprecationWarning`) | `MulticlassMLExplainer`, `MulticlassMLPredictor`: same arguments. The predictor returns the 2.0 layout, labels under `result["labels"]` |
+| Arguments passed by position (`DeprecationWarning`) | Keywords: `BinaryMLExplainer(x_train=..., y_train=..., features=..., model=...)`, `BinaryMLPredictor(model, x_train=...)` |
+| `explain()` without `show` (`FutureWarning`) | `figures = explain(show=False)`, or `show=True` to keep displaying |
+| `explain(demo_mode=True)` (`DeprecationWarning`) | `for fig in explain(show=False).values(): st.pyplot(fig)` |
+| `string_features` (`DeprecationWarning`) | `categorical_features` |
+| `mlexplainer.utils.get_index(column, df)` (`DeprecationWarning`) | `get_index_of_features(df, column)` |
+
+Details in [Migrating to 2.0](https://mlexplainer.readthedocs.io/en/latest/migration.html).
 
 ## Contributing
 

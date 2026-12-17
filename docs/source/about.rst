@@ -35,7 +35,9 @@ Supported tasks
 ---------------
 
 * Binary classification: ``BinaryMLExplainer``, ``BinaryMLPredictor``.
-* Multiclass classification: ``MultilabelMLExplainer``, ``MultilabelMLPredictor``.
+* Multiclass classification: ``MulticlassMLExplainer``, ``MulticlassMLPredictor``
+  (formerly ``MultilabelMLExplainer`` and ``MultilabelMLPredictor``, see
+  :doc:`migration`).
   True multilabel targets (several labels per row) are not supported.
 
 Links

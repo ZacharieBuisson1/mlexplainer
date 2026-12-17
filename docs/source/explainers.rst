@@ -26,8 +26,9 @@ Binary classification
 Multiclass classification
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Despite its name, ``MultilabelMLExplainer`` handles multiclass targets (one label
-among several per row), not true multilabel targets.
+``MulticlassMLExplainer`` handles multiclass targets (one label among several per
+row), not true multilabel targets. ``MultilabelMLExplainer`` is its deprecated former
+name (see :doc:`migration`).
 
 .. automodule:: mlexplainer.explainers.shap.multilabel
    :members:

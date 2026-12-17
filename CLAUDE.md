@@ -271,7 +271,10 @@ d'intégration `dev`), commits conventionnels (`feat:`, `fix:`, `docs:`, `test:`
 ```
 mlexplainer/
 ├── __init__.py                 API publique : les 4 classes ci-dessous, ShapWrapper, les bases,
-│                               __version__ (importlib.metadata)
+│                               __version__ (importlib.metadata) ; alias Multilabel* dépréciés
+│                               servis par un __getattr__ de module (PEP 562)
+├── _deprecation.py             warn_deprecated (avertissement attribué à l'appelant),
+│                               deprecate_positional_args, deprecated_aliases (#89)
 ├── core/
 │   ├── base_explainer.py       BaseMLExplainer : validation des entrées, types de features
 │   ├── base_predictor.py       BaseMLPredictor : features lues sur le modèle, pipeline,
@@ -283,10 +286,11 @@ mlexplainer/
 │   ├── result.py               compute_shap() → ShapResult : point unique de normalisation SHAP
 │   ├── wrapper.py              ShapWrapper : façade de compatibilité (calculate, compute)
 │   ├── binary.py               BinaryMLExplainer
-│   └── multilabel.py           MultilabelMLExplainer (multiclasse en réalité)
+│   └── multilabel.py           MulticlassMLExplainer ; alias déprécié MultilabelMLExplainer
 ├── predictors/
 │   ├── binary_predictor.py     BinaryMLPredictor
-│   └── multilabel_predictor.py MultilabelMLPredictor (multiclasse en réalité)
+│   └── multilabel_predictor.py MulticlassMLPredictor (sortie 2.0) ; alias déprécié
+│                               MultilabelMLPredictor (sortie 1.x)
 ├── interpretation/             explications en langage naturel
 │   ├── text_explainer_template.py  TextExplainerTemplate : phrase fixe, fr/en, sans extra
 │   ├── text_explainer_llm.py       TextExplainerLLM : LLM Hugging Face local, extra [llm]
@@ -308,17 +312,24 @@ Ce qu'il faut savoir avant de modifier le code :
 - **Explainers** (analyse globale) : copie défensive de `x_train`, SHAP calculée à
   l'init sur `x_train[features]` ; les colonnes SHAP suivent `features`, pas les
   colonnes de `x_train`. `features` doit contenir toutes les entrées du modèle.
-  `explain()` trace, appelle `plt.show()` et renvoie `None` (#60) ; `demo_mode=True`
-  envoie les figures à streamlit. `correctness_features(q)` renvoie
+  `explain(show=False)` renvoie `dict[str, Figure]` (`"global"` puis une clé par
+  feature) sans `plt.show()` ; sans `show`, il trace, appelle `plt.show()` et renvoie
+  `None` avec un `FutureWarning` (#60) ; `demo_mode=True` (déprécié) envoie les
+  figures à streamlit. L'affichage hérité est dans `BaseMLExplainer._display_figure`.
+  `correctness_features(q)` renvoie
   `{feature: [tuples]}`, avec un niveau `{classe: ...}` de plus en multiclasse ;
   `q=None` groupe valeur par valeur (#59). En multiclasse, chaque classe de `y_train`
   est alignée sur la classe du modèle (`visualization/_classes.py`).
-- **Predictors** (une observation) : renvoient `prediction`, `contributions`,
-  `values_before_processing`, `values_after_processing`. **Pas** de `base_value` (#61,
-  D7). Contributions : valeurs SHAP brutes de `model.classes_[1]`, en log-odds pour le
-  boosting (XGBoost, LightGBM, CatBoost, gradient boosting scikit-learn), en probabilité
-  pour les forêts scikit-learn. En multiclasse, un dict par label et les `values_*` à la
-  racine. `predict_with_text_explanation()` vaut `mode="template"` par défaut.
+- **Predictors** (une observation) : renvoient `prediction`, `base_value`,
+  `output_space`, `contributions`, `values_before_processing`,
+  `values_after_processing`. Contributions : valeurs SHAP brutes de
+  `model.classes_[1]`, en log-odds pour le boosting (XGBoost, LightGBM, CatBoost,
+  gradient boosting scikit-learn), en probabilité pour les forêts scikit-learn
+  (`output_space`, lu par `explained_output_space()` dans `result.py`) ;
+  `base_value + sum(contributions)` égale la sortie brute. `MulticlassMLPredictor`
+  renvoie la sortie 2.0 `{"labels": {label: {...}}, "values_*": ...}` ;
+  `MultilabelMLPredictor` garde la sortie 1.x (labels à la racine).
+  `predict_with_text_explanation()` vaut `mode="template"` par défaut.
 - **Texte** : les contributions sont citées en valeurs SHAP brutes signées
   (`+0.53`), jamais en pourcentage ; `output_space` ajoute l'unité.
   `TextExplainerLLM` a `trust_remote_code=False` par défaut.
@@ -329,8 +340,13 @@ Ce qu'il faut savoir avant de modifier le code :
   cette détection.
 - **Binaire et multiclasse restent dupliqués** (explainers, plots) : un correctif
   s'applique des deux côtés, en attendant la base commune de #60.
-- « Multilabel » signifie multiclasse : le vrai multilabel n'est pas supporté
-  (renommage en #62).
+- « Multilabel » signifie multiclasse : le vrai multilabel n'est pas supporté.
+  `Multiclass*` porte l'implémentation ; les fichiers `multilabel*.py` gardent leur
+  nom jusqu'à la 2.0 (#62).
+- **Dépréciations 1.x** : passer par `mlexplainer._deprecation`, jamais par
+  `warnings.warn(..., stacklevel=n)` à la main. Chaque avertissement a un test qui
+  vérifie la catégorie et `record[0].filename == __file__` (`tests/test_api_2_0.py`),
+  et la page `docs/source/migration.rst` le liste avec son remplacement.
 - Il n'y a ni Strategy ni Factory pattern ; le Template Method se limite à deux méthodes
   abstraites. Ne pas documenter de motif qui n'existe pas.
 
@@ -360,8 +376,10 @@ certaines d'entre elles : ne pas étendre ces violations, les corriger dans l'is
    le texte a le dtype `str`.
 7. **Rien d'exécutable à distance par défaut** : pas de `trust_remote_code=True` codé en
    dur (#56).
-8. **Semver strict** : toute rupture d'API passe par un `DeprecationWarning` en 1.x et
-   n'est appliquée qu'en 2.0.0.
+8. **Semver strict** : toute rupture d'API est annoncée en 1.x et n'est appliquée
+   qu'en 2.0.0 (D14) : `DeprecationWarning` pour un nom ou un paramètre retiré,
+   `FutureWarning` pour un appel qui reste valide mais change de comportement. Chaque
+   avertissement vient avec un opt-in vers le comportement 2.0 qui le fait taire.
 
 ## Documentation
 

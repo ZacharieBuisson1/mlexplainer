@@ -26,9 +26,9 @@ def main():
     ### Key Features
 
     - **Binary Classification Explanations**: Detailed SHAP-based explanations for binary classification models
-    - **Multilabel Classification Support**: Advanced explanations for multilabel classification tasks
+    - **Multiclass Classification Support**: Advanced explanations for multiclass classification tasks
     - **Text Explanation Generation** ✨ NEW: Natural language explanations powered by SHAP + LLM/Templates
-    - **Single Observation Predictions**: BinaryMLPredictor & MultilabelMLPredictor for production inference
+    - **Single Observation Predictions**: BinaryMLPredictor & MulticlassMLPredictor for production inference
     - **Feature Type Handling**: Automatic processing of numerical, categorical, and string features
     - **Visualization Tools**: Rich plotting capabilities for feature-target relationships and SHAP values
     - **Validation Framework**: Built-in interpretation consistency validation
@@ -40,7 +40,7 @@ def main():
     - `BaseMLExplainer`: Abstract base class for all explainers
     - `ShapWrapper`: Wrapper for SHAP value calculations
     - `BinaryMLExplainer`: Specialized explainer for binary classification
-    - `MultilabelMLExplainer`: Specialized explainer for multilabel classification
+    - `MulticlassMLExplainer`: Specialized explainer for multiclass classification
     
     ### What You Can Do in This Demo
 

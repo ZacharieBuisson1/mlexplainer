@@ -146,7 +146,7 @@ class TestMulticlassMLExplainer(unittest.TestCase):
             local_explainer=True,
         )
 
-        explainer.explain(show=True)
+        explainer.explain(show=False)
 
         # Should call numerical plotting functions
         self.assertTrue(mock_target_plot.called)
@@ -196,7 +196,7 @@ class TestMulticlassMLExplainer(unittest.TestCase):
             local_explainer=True,
         )
 
-        explainer.explain(show=True)
+        explainer.explain(show=False)
 
         # Should call categorical plotting functions
         self.assertTrue(mock_target_plot.called)
