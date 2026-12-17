@@ -7,7 +7,6 @@ from typing import Callable, List, Optional, Union
 
 import matplotlib.pyplot as plt
 from pandas import DataFrame, Series
-from streamlit import pyplot
 
 from mlexplainer.core import BaseMLExplainer
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
@@ -21,6 +20,7 @@ from mlexplainer.utils.data_processing import (
     get_index_of_features,
     calculate_min_max_value,
 )
+from mlexplainer.utils.streamlit_display import display_in_streamlit
 from mlexplainer.validation.feature_interpretation import (
     validate_single_feature_interpretation,
 )
@@ -200,7 +200,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
         demo_mode = kwargs.get("demo_mode", False)
         if demo_mode:
-            pyplot(fig)
+            display_in_streamlit(fig)
 
         plt.show()
 
@@ -261,7 +261,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
             demo_mode = kwargs.get("demo_mode", False)
             if demo_mode:
-                pyplot(fig)
+                display_in_streamlit(fig)
 
             plt.show()
             plt.close()
@@ -304,7 +304,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
             demo_mode = kwargs.get("demo_mode", False)
             if demo_mode:
-                pyplot(fig)
+                display_in_streamlit(fig)
 
             plt.show()
             plt.close()
