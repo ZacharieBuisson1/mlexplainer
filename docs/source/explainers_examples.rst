@@ -1,263 +1,199 @@
-Explainer Examples
-==================
+Examples
+========
 
-This section provides practical examples of using different explainers in MLExplainer.
+All the examples below run as they are with ``mlexplainer`` and ``xgboost``
+installed. Figures appear in a notebook or with an interactive matplotlib backend.
 
-Binary Classification Example
-------------------------------
+Mixed feature types and a preprocessing pipeline
+------------------------------------------------
 
-Complete Binary Classification Workflow
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Raw data often arrives untyped, from a CSV file or a JSON request. The model, the
+explainer and the predictor work on the **processed** data; the predictor can apply
+the preprocessing itself through a scikit-learn ``Pipeline``.
 
-Here's a comprehensive example using the Binary SHAP explainer with a real dataset:
+Data and preprocessing
+~~~~~~~~~~~~~~~~~~~~~~
 
-Data Preparation
-^^^^^^^^^^^^^^^^
+.. code-block:: python
+
+   import numpy as np
+   import pandas as pd
+   from sklearn.pipeline import Pipeline
+   from sklearn.preprocessing import FunctionTransformer
+   from xgboost import XGBClassifier
+
+   rng = np.random.default_rng(0)
+   n = 2_000
+   raw = pd.DataFrame(
+       {
+           "age": rng.integers(18, 80, n),
+           "income": rng.normal(40_000, 12_000, n).round(),
+           "plan": rng.choice(["basic", "plus", "pro"], n),
+       }
+   )
+   churn = (
+       (raw["age"] < 30).astype(int)
+       + (raw["plan"] == "basic").astype(int)
+       + rng.binomial(1, 0.2, n)
+   ) >= 2
+   y_train = pd.Series(churn.astype(int), name="churn")
+
+   PLANS = pd.CategoricalDtype(["basic", "plus", "pro"])
+
+
+   def prepare(df: pd.DataFrame) -> pd.DataFrame:
+       return df.assign(
+           age=df["age"].astype("int64"),
+           income=df["income"].astype("float64"),
+           plan=df["plan"].astype(PLANS),
+       )
+
+
+   pipeline = Pipeline([("prepare", FunctionTransformer(prepare))]).fit(raw)
+   x_train = pipeline.transform(raw)
+
+   model = XGBClassifier(n_estimators=100, max_depth=3, enable_categorical=True)
+   model.fit(x_train, y_train)
+
+Text columns must become ``category`` columns: MLExplainer explains ``int64``,
+``float64`` and ``category`` columns, and skips every other dtype.
+
+Global analysis
+~~~~~~~~~~~~~~~
+
+.. code-block:: python
+
+   from mlexplainer import BinaryMLExplainer
+
+   explainer = BinaryMLExplainer(
+       x_train=x_train.copy(),  # explain() converts category columns in place (#48)
+       y_train=y_train,
+       features=list(x_train.columns),
+       model=model,
+   )
+   explainer.numerical_features    # ['age', 'income']
+   explainer.categorical_features  # ['plan']
+
+   explainer.explain(q=10, figsize=(12, 6))
+   explainer.explain(features_to_explain=["plan"], color="tab:green")
+
+Single prediction from raw input
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: python
+
+   from mlexplainer import BinaryMLPredictor
+
+   predictor = BinaryMLPredictor(model=model, x_train=x_train, pipeline=pipeline)
+
+   result = predictor.predict_with_contributions(
+       {"age": "25", "income": "31000", "plan": "basic"}  # e.g. a JSON payload
+   )
+   result["prediction"]                # 0.995
+   result["contributions"]             # {'age': 4.6588, 'income': 0.3009, 'plan': 2.3753}
+   result["values_before_processing"]  # {'age': '25', 'income': '31000', 'plan': 'basic'}
+   result["values_after_processing"]   # {'age': 25, 'income': 31000.0, 'plan': 'basic'}
+
+The predictor reads the feature names and the categorical features from the model
+(XGBoost ``feature_types``, LightGBM ``categorical_feature``, CatBoost
+``cat_features_``), then falls back on the dtypes of ``x_train``. Contributions are
+rounded to 4 decimals; pass ``decimals=`` to change it.
+
+Text explanations
+-----------------
+
+``predict_with_text_explanation()`` adds two keys to the result: ``explanation_text``
+and ``top_features``.
+
+.. code-block:: python
+
+   result = predictor.predict_with_text_explanation(
+       {"age": 25, "income": 31000, "plan": "basic"},
+       mode="template",
+       language="en",
+       target_name="churn",
+       feature_name_mapping={"plan": "subscription plan"},
+   )
+   result["top_features"]
+   # [{'name': 'age', 'value': 25, 'contribution': 4.6588, 'impact': 'positive'}, ...]
+
+Two modes are available:
+
+* ``mode="template"`` fills a fixed sentence, in French (``language="fr"``, the
+  default) or English. No extra dependency.
+* ``mode="llm"`` (the default) asks a local Hugging Face model, by default
+  ``Qwen/Qwen2.5-1.5B-Instruct``, to write the explanation. It requires the ``llm``
+  extra and downloads the model on first use.
+
+.. warning::
+
+   Both modes currently print the raw contributions as percentages (a log-odds
+   contribution of 4.66 becomes "+466%"). Do not show these figures to end users as
+   they are (`#56 <https://github.com/ZacharieBuisson1/mlexplainer/issues/56>`_,
+   `#61 <https://github.com/ZacharieBuisson1/mlexplainer/issues/61>`_).
+
+Multiclass classification
+-------------------------
+
+``MultilabelMLExplainer`` and ``MultilabelMLPredictor`` handle **multiclass** targets:
+one label among several per row. True multilabel targets (several labels per row,
+such as a ``MultiOutputClassifier``) are not supported.
 
 .. code-block:: python
 
    import pandas as pd
-   import numpy as np
-   from sklearn.ensemble import RandomForestClassifier
-   from sklearn.model_selection import train_test_split
    from sklearn.datasets import make_classification
-   from mlexplainer.explainers.shap.binary import BinaryMLExplainer
+   from xgboost import XGBClassifier
 
-   # Create a sample dataset
+   from mlexplainer import MultilabelMLExplainer, MultilabelMLPredictor
+
    X, y = make_classification(
-       n_samples=1000,
-       n_features=10,
-       n_informative=7,
-       n_redundant=3,
-       n_classes=2,
-       random_state=42
+       n_samples=1_500, n_features=4, n_informative=3, n_redundant=1,
+       n_classes=3, random_state=0,
    )
-   
-   # Convert to DataFrame with feature names
-   feature_names = [f'feature_{i}' for i in range(X.shape[1])]
-   df = pd.DataFrame(X, columns=feature_names)
-   df['target'] = y
+   x_train = pd.DataFrame(X, columns=["age", "income", "tenure", "balance"])
+   y_train = pd.Series(y, name="segment")
+   model = XGBClassifier(n_estimators=100, max_depth=3).fit(x_train, y_train)
 
-Model Training
-^^^^^^^^^^^^^^
-
-.. code-block:: python
-
-   # Prepare features and target
-   X = df.drop('target', axis=1)
-   y = df['target']
-   
-   # Split the data
-   X_train, X_test, y_train, y_test = train_test_split(
-       X, y, test_size=0.3, random_state=42, stratify=y
-   )
-   
-   # Train Random Forest model
-   model = RandomForestClassifier(
-       n_estimators=100,
-       max_depth=10,
-       random_state=42
-   )
-   model.fit(X_train, y_train)
-
-Explanation Generation
-^^^^^^^^^^^^^^^^^^^^^^
-
-.. code-block:: python
-
-   # Initialize the explainer
-   explainer = BinaryMLExplainer(
-       x_train=X_train,
-       y_train=y_train,
-       features=list(X_train.columns),
-       model=model
-   )
-   
-   # Generate explanations with quantile analysis
-   explanations = explainer.explain(q=5)
-
-Accessing Results
-^^^^^^^^^^^^^^^^^
-
-.. code-block:: python
-
-   # Access feature importance (global explanations)
-   feature_importance = explanations['feature_importance']
-   print("Global Feature Importance:")
-   for feature, importance in feature_importance.items():
-       print(f"{feature}: {importance:.4f}")
-   
-   # Access numerical features analysis
-   numerical_features = explanations['numerical_features']
-   print("\nNumerical Features Analysis:")
-   for feature, analysis in numerical_features.items():
-       print(f"{feature}: {len(analysis)} quantile groups")
-   
-   # Access categorical features (if any)
-   categorical_features = explanations['categorical_features']
-   print(f"\nCategorical Features: {len(categorical_features)}")
-
-Multilabel Classification Example
-----------------------------------
-
-Multilabel Classification Workflow
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Working with multilabel classification tasks:
-
-Data Setup
-^^^^^^^^^^
-
-.. code-block:: python
-
-   from sklearn.datasets import make_multilabel_classification
-   from sklearn.multioutput import MultiOutputClassifier
-   from mlexplainer.explainers.shap.multilabel import MultilabelMLExplainer
-
-   # Create multilabel dataset
-   X, y = make_multilabel_classification(
-       n_samples=800,
-       n_features=12,
-       n_classes=3,
-       n_labels=2,
-       random_state=42
-   )
-   
-   # Convert to DataFrame
-   feature_names = [f'feature_{i}' for i in range(X.shape[1])]
-   X_df = pd.DataFrame(X, columns=feature_names)
-
-Model Training
-^^^^^^^^^^^^^^
-
-.. code-block:: python
-
-   # Split data
-   X_train, X_test, y_train, y_test = train_test_split(
-       X_df, y, test_size=0.3, random_state=42
-   )
-   
-   # Train multilabel model
-   base_model = RandomForestClassifier(n_estimators=50, random_state=42)
-   multilabel_model = MultiOutputClassifier(base_model)
-   multilabel_model.fit(X_train, y_train)
-
-Explanation Generation
-^^^^^^^^^^^^^^^^^^^^^^
-
-.. code-block:: python
-
-   # Initialize multilabel explainer
    explainer = MultilabelMLExplainer(
-       x_train=X_train,
-       y_train=y_train,
-       features=list(X_train.columns),
-       model=multilabel_model
+       x_train=x_train, y_train=y_train, features=list(x_train.columns), model=model,
    )
-   
-   # Generate explanations
-   explanations = explainer.explain(q=4)
+   explainer.explain(q=10)
+   checks = explainer.correctness_features(q=10)  # {feature: {class: [...]}}
 
-Advanced Usage
---------------
-
-Custom Feature Analysis
-~~~~~~~~~~~~~~~~~~~~~~~
-
-Working with mixed feature types:
-
-.. code-block:: python
-
-   # Create dataset with mixed feature types
-   data = {
-       'numerical_1': np.random.normal(0, 1, 500),
-       'numerical_2': np.random.exponential(2, 500),
-       'categorical_1': np.random.choice(['A', 'B', 'C'], 500),
-       'categorical_2': np.random.choice(['X', 'Y'], 500),
-       'string_feature': np.random.choice(['type1', 'type2', 'type3'], 500)
-   }
-   
-   df_mixed = pd.DataFrame(data)
-   df_mixed['target'] = (
-       (df_mixed['numerical_1'] > 0) & 
-       (df_mixed['categorical_1'] == 'A')
-   ).astype(int)
-
-Model and Explainer Setup
-^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-.. code-block:: python
-
-   # Prepare features (encode categorical variables)
-   from sklearn.preprocessing import LabelEncoder
-   
-   df_encoded = df_mixed.copy()
-   label_encoders = {}
-   
-   for col in ['categorical_1', 'categorical_2', 'string_feature']:
-       le = LabelEncoder()
-       df_encoded[col] = le.fit_transform(df_mixed[col])
-       label_encoders[col] = le
-   
-   X_mixed = df_encoded.drop('target', axis=1)
-   y_mixed = df_encoded['target']
-   
-   # Train model and create explainer
-   X_train_mixed, X_test_mixed, y_train_mixed, y_test_mixed = train_test_split(
-       X_mixed, y_mixed, test_size=0.3, random_state=42
+   predictor = MultilabelMLPredictor(
+       model=model, x_train=x_train, label_names=["bronze", "silver", "gold"]
    )
-   
-   model_mixed = RandomForestClassifier(random_state=42)
-   model_mixed.fit(X_train_mixed, y_train_mixed)
-   
-   explainer_mixed = BinaryMLExplainer(
-       x_train=X_train_mixed,
-       y_train=y_train_mixed,
-       features=list(X_train_mixed.columns),
-       model=model_mixed
-   )
+   result = predictor.predict_with_contributions(x_train.iloc[[0]])
+   result["gold"]["prediction"]     # probability of class "gold"
+   result["gold"]["contributions"]  # SHAP contributions towards "gold"
 
-Detailed Analysis
-^^^^^^^^^^^^^^^^^
+``label_names`` follows the order of the model's classes; without it, the keys are
+``label_0``, ``label_1``, etc. ``values_before_processing`` and
+``values_after_processing`` sit at the root of the result, next to the labels.
 
-.. code-block:: python
+.. warning::
 
-   # Generate detailed explanations
-   explanations_mixed = explainer_mixed.explain(q=6)
-   
-   # Analyze feature types automatically detected
-   print("Detected Feature Types:")
-   print(f"Numerical: {len(explanations_mixed['numerical_features'])}")
-   print(f"Categorical: {len(explanations_mixed['categorical_features'])}")
-   
-   # Access quantile-based analysis for numerical features
-   for feature, analysis in explanations_mixed['numerical_features'].items():
-       print(f"\n{feature} quantile analysis:")
-       for quantile_info in analysis:
-           print(f"  Range: {quantile_info['range']}")
-           print(f"  Count: {quantile_info['count']}")
-           print(f"  Mean SHAP: {quantile_info['mean_shap']:.4f}")
+   The multiclass explainer currently compares the SHAP values of one class with the
+   target rate of another when ``y_train.unique()`` is not sorted, so
+   ``correctness_features()`` and the per-class plots can be wrong
+   (`#47 <https://github.com/ZacharieBuisson1/mlexplainer/issues/47>`_,
+   `#51 <https://github.com/ZacharieBuisson1/mlexplainer/issues/51>`_).
 
-Tips and Best Practices
-------------------------
+Streamlit
+---------
 
-Performance Optimization
-~~~~~~~~~~~~~~~~~~~~~~~~~
+With the ``streamlit`` extra, ``explain(demo_mode=True)`` also sends each figure to
+``st.pyplot``. The `online demo <https://mlexplainer.streamlit.app/>`_ is built this
+way; its source is in ``docs/demo/``.
 
-* Use appropriate ``q`` values (3-10) for quantile analysis
-* Consider sampling large datasets before explanation generation
-* Cache explainer objects for repeated analysis
+Tips
+----
 
-Feature Selection
-~~~~~~~~~~~~~~~~~
-
-* Remove highly correlated features before explanation
-* Consider feature importance for dimensionality reduction
-* Validate explanations consistency for binary classification
-
-Interpretation Guidelines
-~~~~~~~~~~~~~~~~~~~~~~~~~
-
-* Focus on features with high absolute SHAP values
-* Compare local vs global explanations
-* Validate explanations against domain knowledge
+* Explain the data the model was trained on, after preprocessing.
+* Keep ``q`` between 5 and 20: more quantiles mean fewer rows per group and noisier
+  target rates.
+* On large datasets, explain a sample: SHAP values are computed for every row of
+  ``x_train`` when the explainer is created.
+* Use ``correctness_features()`` to spot features whose SHAP values contradict the
+  observed target rate; they deserve a closer look before you trust the model.

@@ -1,20 +1,40 @@
 Explainers
 ==========
 
-This section provides detailed documentation for all explainer classes in MLExplainer.
+Explainers analyse a trained model on a whole dataset: global importance, per-feature
+plots and consistency checks. See :doc:`quick_start` for a first example.
 
-SHAP Explainers
----------------
-
-Base Explainer
-~~~~~~~~~~~~~~
+Base class
+----------
 
 .. automodule:: mlexplainer.core.base_explainer
    :members:
    :undoc-members:
    :show-inheritance:
 
-SHAP Wrapper
+SHAP explainers
+---------------
+
+Binary classification
+~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: mlexplainer.explainers.shap.binary
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+Multiclass classification
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Despite its name, ``MultilabelMLExplainer`` handles multiclass targets (one label
+among several per row), not true multilabel targets.
+
+.. automodule:: mlexplainer.explainers.shap.multilabel
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+SHAP wrapper
 ~~~~~~~~~~~~
 
 .. automodule:: mlexplainer.explainers.shap.wrapper
@@ -22,18 +42,30 @@ SHAP Wrapper
    :undoc-members:
    :show-inheritance:
 
-Binary Classification Explainer
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Validation
+----------
 
-.. automodule:: mlexplainer.explainers.shap.binary
+.. automodule:: mlexplainer.validation.feature_interpretation
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :exclude-members: isclose
+
+Visualization
+-------------
+
+SHAP plots
+~~~~~~~~~~
+
+.. automodule:: mlexplainer.visualization.shap_plots
    :members:
    :undoc-members:
    :show-inheritance:
 
-Multilabel Classification Explainer
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Target plots
+~~~~~~~~~~~~
 
-.. automodule:: mlexplainer.explainers.shap.multilabel
+.. automodule:: mlexplainer.visualization.target_plots
    :members:
    :undoc-members:
    :show-inheritance:
@@ -41,7 +73,7 @@ Multilabel Classification Explainer
 Utilities
 ---------
 
-Data Processing
+Data processing
 ~~~~~~~~~~~~~~~
 
 .. automodule:: mlexplainer.utils.data_processing
@@ -56,22 +88,4 @@ Quantiles
    :members:
    :undoc-members:
    :show-inheritance:
-
-Visualization
--------------
-
-SHAP Plots
-~~~~~~~~~~
-
-.. automodule:: mlexplainer.visualization.shap_plots
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Target Plots
-~~~~~~~~~~~~
-
-.. automodule:: mlexplainer.visualization.target_plots
-   :members:
-   :undoc-members:
-   :show-inheritance:
+   :exclude-members: isclose, isna, notna

@@ -1,36 +1,47 @@
 About MLExplainer
 =================
 
-MLExplainer is an advanced machine learning explainability library designed for data scientists working with modern frameworks. 
+MLExplainer is a Python library for the interpretability of machine learning models
+on tabular data. It relies on SHAP (SHapley Additive exPlanations) values, computed
+with :class:`shap.TreeExplainer`, and targets tree-based models: XGBoost, LightGBM,
+CatBoost and the scikit-learn forests and gradient boosting.
 
-Overview
+Why MLExplainer?
+----------------
+
+Boosting models are often perceived as black boxes. MLExplainer puts their SHAP
+values next to what the data actually shows, so that the behaviour of a model can be
+explained to any audience, and checked.
+
+Features
 --------
 
-This library focuses on SHAP (SHapley Additive exPlanations) values for model interpretation, providing both global and local explanations for your machine learning models.
+* **Global analysis** (explainers): relative importance of each feature, and for each
+  feature a plot of the observed target rate next to its SHAP values, by quantile for
+  numerical features and by category for categorical ones.
+* **Consistency check**: ``correctness_features()`` flags the quantiles or categories
+  where the SHAP values contradict the observed target rate.
+* **Single-prediction explanations** (predictors): predicted probability and SHAP
+  contribution of each feature, as a JSON-serialisable dict, from a dict or a
+  one-row DataFrame, with an optional scikit-learn preprocessing ``Pipeline``.
+* **Text explanations**: a short sentence built from a template, or written by a
+  local LLM with the ``llm`` extra.
+* **Feature detection**: numerical (``int64``, ``float64``) and categorical
+  (``category``) features are detected from the dtypes; predictors also read the
+  feature names and the categorical features from the model.
 
-Key Features
-------------
+Supported tasks
+---------------
 
-* **SHAP Integration**: Built-in support for SHAP explainers with optimized workflows
-* **Multiple Classification Types**: Support for binary and multilabel classification tasks
-* **Automatic Feature Detection**: Intelligent categorization of numerical, categorical, and string features
-* **Rich Visualizations**: Integrated plotting for feature-target relationships and SHAP value distributions
-* **Validation Tools**: Built-in interpretation consistency validation
-* **Modern Architecture**: Clean, extensible design with proper abstractions
+* Binary classification: ``BinaryMLExplainer``, ``BinaryMLPredictor``.
+* Multiclass classification: ``MultilabelMLExplainer``, ``MultilabelMLPredictor``.
+  True multilabel targets (several labels per row) are not supported.
 
-Supported Model Types
----------------------
+Links
+-----
 
-* Binary Classification Models
-* Multilabel Classification Models
-* Any model compatible with SHAP explainers
+* Source code and issues: `GitHub <https://github.com/ZacharieBuisson1/mlexplainer>`_
+* Package: `PyPI <https://pypi.org/project/mlexplainer/>`_
+* Demo: `Streamlit <https://mlexplainer.streamlit.app/>`_
 
-Design Philosophy
------------------
-
-MLExplainer follows clean architecture principles with:
-
-* **Template Method Pattern**: Standardized explanation workflows
-* **Strategy Pattern**: Flexible plotting strategies for different feature types
-* **Comprehensive Testing**: Extensive test coverage for reliability
-* **Type Safety**: Full type hints and mypy compatibility
+MLExplainer is distributed under the MIT license.
