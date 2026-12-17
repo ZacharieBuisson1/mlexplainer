@@ -14,6 +14,7 @@ from sklearn.pipeline import Pipeline
 
 from mlexplainer.core import BaseMLPredictor
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
+from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
 
 
 class BinaryMLPredictor(BaseMLPredictor):
@@ -203,12 +204,8 @@ class BinaryMLPredictor(BaseMLPredictor):
 
         # Initialize text explainer based on mode
         if mode == "llm":
-            from mlexplainer.interpretation import TextExplainerLLM
-
             text_explainer = TextExplainerLLM(language=language)
         else:  # template mode
-            from mlexplainer.interpretation import TextExplainerTemplate
-
             text_explainer = TextExplainerTemplate(
                 language=language, feature_name_mapping=feature_name_mapping
             )

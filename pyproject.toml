@@ -104,7 +104,12 @@ select = ["E", "F", "I", "UP", "B", "A", "ARG", "BLE", "SIM", "PLC0415", "RUF", 
 # assert is the pytest idiom; the tests use np.random.seed (NPY002) and doubles
 # whose signatures are imposed.
 "tests/**" = ["ARG", "PLC0415", "S", "NPY002"]
-"docs/**" = ["S", "PLC0415", "E501"]
+# Demo app and Sphinx config, not shipped. Also: emoji icons in Streamlit messages
+# (RUF001), pages that display any error to the user (BLE001), a pivot without
+# aggregation (PD010). Kept out of the code to stay clear of the docs rewrite (#58).
+"docs/**" = ["S", "PLC0415", "E501", "RUF001", "BLE001", "PD010"]
+# Sphinx requires a module-level variable named `copyright`.
+"docs/source/conf.py" = ["A001"]
 # Lazy import of the [llm] extra (transformers/torch), on purpose.
 "mlexplainer/interpretation/model_cache.py" = ["PLC0415"]
 # Lazy import of the [streamlit] extra, on purpose (bug B1).

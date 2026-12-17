@@ -91,7 +91,7 @@ def group_values(
         q = nb_min_quantiles(x, q)
         quantiles = arange(1 / q, 1, 1 / q)
         quantiles = quantiles[~isclose(quantiles, 1)].flatten()
-        quantiles_values = list(df["value"].quantile(quantiles)) + [inf]
+        quantiles_values = [*df["value"].quantile(quantiles), inf]
 
         df["group"] = df["value"].apply(lambda u: is_in_quantile(u, quantiles_values))
 

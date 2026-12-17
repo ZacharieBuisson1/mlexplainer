@@ -212,7 +212,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         self.assertEqual(set(result.keys()), set(self.features))
 
         # Each feature should have validation results for each modality
-        for feature, validation_result in result.items():
+        for _feature, validation_result in result.items():
             self.assertIsInstance(validation_result, dict)
             # Should have results for each modality
             for modality in explainer.modalities:

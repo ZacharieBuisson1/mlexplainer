@@ -181,7 +181,7 @@ class TestQuantiles(unittest.TestCase):
         series_with_nan = self.series.copy()
         series_with_nan.iloc[:2] = np.nan
 
-        result_df, used_q = group_values(series_with_nan, self.target, q=None)
+        result_df, _used_q = group_values(series_with_nan, self.target, q=None)
 
         self.assertIsInstance(result_df, DataFrame)
         # Should handle NaN group

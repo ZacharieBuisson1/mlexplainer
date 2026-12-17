@@ -67,7 +67,7 @@ def validate_single_feature_interpretation(
             quantiles = quantiles[
                 [not isclose(quant, 1) for quant in quantiles]
             ].flatten()
-            quantiles_values = list(x_train[feature].quantile(quantiles)) + [inf]
+            quantiles_values = [*x_train[feature].quantile(quantiles), inf]
 
         for _, row in grouped_data.iterrows():
             group_val = row["group"]
@@ -128,10 +128,7 @@ def validate_single_feature_interpretation(
                 else:
                     start_val = quantiles_values[i - 1]
 
-                if group_val == inf:
-                    end_val = x_train[feature].max()
-                else:
-                    end_val = group_val
+                end_val = x_train[feature].max() if group_val == inf else group_val
 
                 group_intervals[group_val] = (start_val, end_val)
 

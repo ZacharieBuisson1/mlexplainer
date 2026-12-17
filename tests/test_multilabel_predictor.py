@@ -280,7 +280,8 @@ class TestMultilabelPredictorOneVsRest(unittest.TestCase):
         # True multilabel target (multiple labels can be true simultaneously)
         # Create binary matrix: [has_label_A, has_label_B, has_label_C]
         y_train_label_A = np.random.randint(0, 2, 100)
-        y_train_label_B = np.random.randint(0, 2, 100)
+        # Unused, but drawn to keep the seeded random sequence of this fixture.
+        _y_train_label_b = np.random.randint(0, 2, 100)
 
         # Train separate binary classifiers for each label
         base_classifier = XGBClassifier(random_state=42, n_estimators=10)

@@ -206,7 +206,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
         self.assertEqual(set(result.keys()), set(self.features))
 
         # Each feature should have validation results
-        for feature, validation_result in result.items():
+        for _feature, validation_result in result.items():
             self.assertIsInstance(validation_result, list)
 
     @patch("mlexplainer.explainers.shap.binary.ShapWrapper")

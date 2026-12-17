@@ -12,6 +12,9 @@ from mlexplainer.utils.data_processing import (
     get_index_of_features,
 )
 
+# Matplotlib renders negative tick labels with U+2212 (MINUS SIGN), not "-".
+MPL_MINUS = "\u2212"
+
 
 def plot_shap_scatter(
     feature_values: Series,
@@ -91,9 +94,7 @@ def plot_shap_scatter(
         color_positive_str = mcolors.to_hex(color_positive)
         color_negative_str = mcolors.to_hex(color_negative)
         for tick in ax.get_yticklabels():
-            tick_text = tick.get_text().replace(
-                "−", "-"
-            )  # Replace unicode minus with ASCII
+            tick_text = tick.get_text().replace(MPL_MINUS, "-")
             tick_value = float(tick_text)
             if tick_value == 0:
                 color = "black"
@@ -445,7 +446,7 @@ def colorize_yticklabel_shap(
         Axes: Matplotlib axis with colored y-tick labels.
     """
     for tick in ax.get_yticklabels():
-        tick_text = tick.get_text().replace("−", "-")
+        tick_text = tick.get_text().replace(MPL_MINUS, "-")
         tick_value = float(tick_text)
         if tick_value == 0:
             color = "black"

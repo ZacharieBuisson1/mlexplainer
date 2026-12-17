@@ -73,7 +73,7 @@ class TextExplainerTemplate(BaseTextExplainer):
         values: dict[str, Any],
         top_n: int = 3,
         target_name: str | None = None,
-        **kwargs: Any,
+        **kwargs: Any,  # noqa: ARG002 - part of BaseTextExplainer's interface
     ) -> str:
         """Generate a natural language explanation using templates.
 

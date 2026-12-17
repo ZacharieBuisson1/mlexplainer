@@ -113,14 +113,14 @@ class BaseMLPredictor(ABC):
                 booster = self.model.get_booster()
                 if hasattr(booster, "feature_names"):
                     return list(booster.feature_names)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # LightGBM specific
         if hasattr(self.model, "feature_name"):
             try:
                 return list(self.model.feature_name())
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # CatBoost specific
@@ -162,7 +162,7 @@ class BaseMLPredictor(ABC):
                         if ftype == "c"
                     ]
                     return categorical_features
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # LightGBM: categorical_feature
@@ -176,7 +176,7 @@ class BaseMLPredictor(ABC):
                     else:
                         categorical_features = list(cat_features)
                     return categorical_features
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # CatBoost: cat_features_
@@ -184,7 +184,7 @@ class BaseMLPredictor(ABC):
             try:
                 categorical_features = list(self.model.cat_features_)
                 return categorical_features
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # Fallback: detect from x_train dtype
@@ -327,21 +327,23 @@ class BaseMLPredictor(ABC):
         observation = observation.copy()
 
         for feature in self.categorical_features:
-            if feature in observation.columns:
-                # Convert to category dtype if not already
-                if observation[feature].dtype != "category":
-                    # Get categories from x_train if available
-                    if (
-                        feature in self.x_train.columns
-                        and self.x_train[feature].dtype == "category"
-                    ):
-                        categories = self.x_train[feature].cat.categories
-                        observation[feature] = observation[feature].astype("category")
-                        observation[feature] = observation[feature].cat.set_categories(
-                            categories
-                        )
-                    else:
-                        observation[feature] = observation[feature].astype("category")
+            # Convert to category dtype if not already
+            if (
+                feature in observation.columns
+                and observation[feature].dtype != "category"
+            ):
+                # Get categories from x_train if available
+                if (
+                    feature in self.x_train.columns
+                    and self.x_train[feature].dtype == "category"
+                ):
+                    categories = self.x_train[feature].cat.categories
+                    observation[feature] = observation[feature].astype("category")
+                    observation[feature] = observation[feature].cat.set_categories(
+                        categories
+                    )
+                else:
+                    observation[feature] = observation[feature].astype("category")
 
         return observation
 
