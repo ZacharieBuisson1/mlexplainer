@@ -8,7 +8,13 @@ import pytest
 from sklearn.ensemble import RandomForestClassifier
 from xgboost import XGBClassifier
 
-from mlexplainer.predictors import MultilabelMLPredictor
+from mlexplainer.predictors.multilabel_predictor import MultilabelMLPredictor
+
+# These tests cover the deprecated alias and its 1.x output (labels at the root);
+# MulticlassMLPredictor and the 2.0 output are covered in test_api_2_0.py.
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:MultilabelMLPredictor is deprecated:DeprecationWarning"
+)
 
 
 class TestMultilabelPredictorXGBoost(unittest.TestCase):

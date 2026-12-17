@@ -20,7 +20,7 @@ from matplotlib.collections import PathCollection
 from sklearn.ensemble import RandomForestClassifier
 from xgboost import XGBClassifier
 
-from mlexplainer import BinaryMLExplainer, MultilabelMLExplainer
+from mlexplainer import BinaryMLExplainer, MulticlassMLExplainer
 
 N = 600
 
@@ -171,7 +171,7 @@ def test_multiclass_shap_follow_features_not_x_train_columns(shown_figures):
     model = fit(xgb(), x[features], y)
     expected = raw_shap(model, x[features])  # (n, 2, 3), classes 0, 1, 2
 
-    explainer = MultilabelMLExplainer(x, y, features, model, global_explainer=False)
+    explainer = MulticlassMLExplainer(x, y, features, model, global_explainer=False)
 
     np.testing.assert_allclose(explainer.shap_values_train, expected, rtol=1e-6)
     correctness = explainer.correctness_features(q=5)
@@ -207,7 +207,7 @@ def test_multiclass_classes_follow_model_classes(shown_figures):
     x_perm, y_perm = with_first_labels(x, y, [1, 2, 0])
     expected = raw_shap(model, x_perm[features])  # last axis: model.classes_
 
-    explainer = MultilabelMLExplainer(
+    explainer = MulticlassMLExplainer(
         x_perm, y_perm, features, model, global_explainer=False
     )
     explainer.explain(["a"])
@@ -232,10 +232,10 @@ def test_multiclass_correctness_independent_of_label_order():
     x_sorted, y_sorted = with_first_labels(x, y, [0, 1, 2])
     x_perm, y_perm = with_first_labels(x, y, [1, 2, 0])
 
-    sorted_result = MultilabelMLExplainer(
+    sorted_result = MulticlassMLExplainer(
         x_sorted, y_sorted, features, model
     ).correctness_features(q=5)
-    unsorted_result = MultilabelMLExplainer(
+    unsorted_result = MulticlassMLExplainer(
         x_perm, y_perm, features, model
     ).correctness_features(q=5)
 
@@ -286,11 +286,11 @@ def test_multiclass_global_importance_abs_then_mean(shown_figures):
     importance = np.abs(raw_shap(model, x[features])).mean(axis=(0, 2))
     expected = dict(zip(features, 100 * importance / importance.sum(), strict=True))
 
-    MultilabelMLExplainer(x, y, features, model, local_explainer=False).explain()
+    MulticlassMLExplainer(x, y, features, model, local_explainer=False).explain()
 
     title, bars = global_bars(shown_figures[0])
     assert title == (
-        "Global Feature Importance for Multilabel Classification "
+        "Global Feature Importance for Multiclass Classification "
         "(Mean of the absolute SHAP values)"
     )
     assert bars == pytest.approx(expected, rel=1e-5)
@@ -336,7 +336,7 @@ def categorical_labels(figure) -> set[str]:
     return {t.get_text() for ax in figure.axes for t in ax.get_xticklabels()}
 
 
-@pytest.mark.parametrize("explainer_class", [BinaryMLExplainer, MultilabelMLExplainer])
+@pytest.mark.parametrize("explainer_class", [BinaryMLExplainer, MulticlassMLExplainer])
 def test_explain_does_not_modify_user_dataframe(shown_figures, explainer_class):
     x, y = data_with_category()
     features = ["a", "color"]
@@ -382,7 +382,7 @@ def test_multiclass_text_labels(shown_figures):
         y,
     )
 
-    explainer = MultilabelMLExplainer(x, y, features, model, global_explainer=False)
+    explainer = MulticlassMLExplainer(x, y, features, model, global_explainer=False)
     correctness = explainer.correctness_features(q=5)
     explainer.explain(["a"])
 

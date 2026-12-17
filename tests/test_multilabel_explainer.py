@@ -1,4 +1,4 @@
-"""Tests for Multilabel ML Explainer functionality."""
+"""Tests for the multiclass ML explainer (formerly MulticlassMLExplainer)."""
 
 import unittest
 from unittest.mock import Mock, patch
@@ -7,12 +7,12 @@ import numpy as np
 import pandas as pd
 from pandas import DataFrame, Series
 
-from mlexplainer.explainers.shap.multilabel import MultilabelMLExplainer
+from mlexplainer.explainers.shap.multilabel import MulticlassMLExplainer
 from mlexplainer.explainers.shap.result import ShapResult
 
 
-class TestMultilabelMLExplainer(unittest.TestCase):
-    """Test cases for MultilabelMLExplainer."""
+class TestMulticlassMLExplainer(unittest.TestCase):
+    """Test cases for MulticlassMLExplainer."""
 
     def setUp(self):
         """Set up test data."""
@@ -45,11 +45,11 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         """Test valid initialization with multilabel target."""
         mock_compute_shap.return_value = self.mock_shap_result
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train, self.y_train, self.features, self.model
         )
 
-        self.assertIsInstance(explainer, MultilabelMLExplainer)
+        self.assertIsInstance(explainer, MulticlassMLExplainer)
         self.assertEqual(explainer.features, self.features)
         self.assertEqual(explainer.model, self.model)
         self.assertIsNotNone(explainer.shap_values_train)
@@ -63,7 +63,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         y_single_class = Series([0, 0, 0, 0])
 
         with self.assertRaises(ValueError) as context:
-            MultilabelMLExplainer(
+            MulticlassMLExplainer(
                 self.x_train, y_single_class, self.features, self.model
             )
 
@@ -80,7 +80,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         mock_ax = Mock()
         mock_plt.subplots.return_value = (mock_fig, mock_ax)
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train,
             self.y_train,
             self.features,
@@ -130,7 +130,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         mock_cat_target_plot.return_value = (mock_fig, mock_ax)
         mock_cat_shap_plot.return_value = mock_ax
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train,
             self.y_train,
             self.features,
@@ -180,7 +180,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         mock_num_target_plot.return_value = (mock_fig, mock_ax)
         mock_num_shap_plot.return_value = mock_ax
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train,
             self.y_train,
             self.features,
@@ -200,7 +200,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         """Test correctness_features method."""
         mock_compute_shap.return_value = self.mock_shap_result
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train, self.y_train, self.features, self.model
         )
 
@@ -221,7 +221,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         """Test correctness_features with valid features."""
         mock_compute_shap.return_value = self.mock_shap_result
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train, self.y_train, self.features, self.model
         )
 
@@ -236,7 +236,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         """Test correctness_features with numerical feature."""
         mock_compute_shap.return_value = self.mock_shap_result
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train, self.y_train, ["numerical_feature"], self.model
         )
 
@@ -254,7 +254,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         """Test correctness_features with categorical feature."""
         mock_compute_shap.return_value = self.mock_shap_result
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train, self.y_train, ["categorical_feature"], self.model
         )
 
@@ -272,7 +272,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         """Test correctness_features when SHAP values are None."""
         mock_compute_shap.return_value = self.mock_shap_result
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train, self.y_train, self.features, self.model
         )
         # Override shap_values_train to None: a state the type rules out, on purpose
@@ -292,7 +292,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         """Test that modalities are correctly extracted from y_train."""
         mock_compute_shap.return_value = self.mock_shap_result
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train, self.y_train, self.features, self.model
         )
 
@@ -306,7 +306,7 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         """Test that features are correctly categorized."""
         mock_compute_shap.return_value = self.mock_shap_result
 
-        explainer = MultilabelMLExplainer(
+        explainer = MulticlassMLExplainer(
             self.x_train, self.y_train, self.features, self.model
         )
 

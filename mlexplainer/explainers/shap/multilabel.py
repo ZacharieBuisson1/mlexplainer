@@ -1,7 +1,10 @@
-"""MultilabelMLExplainer for multilabel classification tasks.
-This module provides an implementation of the BaseMLExplainer for multilabel
-classification tasks, including methods to explain numerical and categorical
-features using SHAP values.
+"""MulticlassMLExplainer for multiclass classification tasks.
+This module provides an implementation of the BaseMLExplainer for multiclass
+classification tasks (one label per observation, two or more classes), including
+methods to explain numerical and categorical features using SHAP values.
+
+``MultilabelMLExplainer`` is its deprecated former name: true multilabel
+(several labels per observation) is not supported.
 """
 
 import warnings
@@ -10,6 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from pandas import DataFrame, Index, Series
 
+from mlexplainer._deprecation import warn_deprecated
 from mlexplainer.core import BaseMLExplainer, ClassifierModel
 from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
@@ -26,8 +30,12 @@ from mlexplainer.visualization._classes import iter_targets, sorted_labels
 from mlexplainer.visualization.streamlit_display import show_in_streamlit
 
 
-class MultilabelMLExplainer(BaseMLExplainer):
-    """MultilabelMLExplainer for multilabel classification tasks."""
+class MulticlassMLExplainer(BaseMLExplainer):
+    """MulticlassMLExplainer for multiclass classification tasks.
+
+    One SHAP output per class: each feature is explained class by class, against
+    the rate of that class in ``y_train``.
+    """
 
     def __init__(
         self,
@@ -39,11 +47,11 @@ class MultilabelMLExplainer(BaseMLExplainer):
         local_explainer: bool = True,
     ):
         """
-        Initialize the MultilabelMLExplainer with training data, features, and model.
+        Initialize the MulticlassMLExplainer with training data, features, and model.
 
         Args:
             x_train (DataFrame): Training feature values.
-            y_train (Series): Training target values (multilabel).
+            y_train (Series): Training target values (one class label per row).
             features (List[str]): List of feature names to interpret.
             model (ClassifierModel): The machine learning model to explain.
             global_explainer (bool): Whether to use a global explainer.
@@ -59,7 +67,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         """
         if y_train.nunique() < 2:
             raise ValueError(
-                "y_train must have at least two unique values for multilabel "
+                "y_train must have at least two unique values for multiclass "
                 "classification."
             )
 
@@ -97,7 +105,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         ``(y_train == label).mean()`` per class instead.
         """
         warnings.warn(
-            "MultilabelMLExplainer.ymean_train is deprecated and will be removed: "
+            f"{type(self).__name__}.ymean_train is deprecated and will be removed: "
             "the mean of class labels is meaningless.",
             DeprecationWarning,
             stacklevel=2,
@@ -117,7 +125,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         return labels
 
     def explain(self, features_to_explain: list[str] | None = None, **kwargs):
-        """Explain the features for multilabel classification.
+        """Explain the features for multiclass classification.
         This method interprets the features based on the training data and SHAP values.
 
         Args:
@@ -190,7 +198,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         return results
 
     def _explain_global_features(self, **kwargs):
-        """Interpret global features for multilabel classification.
+        """Interpret global features for multiclass classification.
         This method calculates and plots the global feature importance based on
         SHAP values.
 
@@ -221,7 +229,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
 
         # Set title and labels
         ax.set_title(
-            "Global Feature Importance for Multilabel Classification "
+            "Global Feature Importance for Multiclass Classification "
             "(Mean of the absolute SHAP values)"
         )
         ax.set_xlabel("Relative Importance (%)")
@@ -242,7 +250,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         plt.show()
 
     def _explain_numerical(self, features_to_explain: list[str], **kwargs):
-        """Interpret numerical features for multilabel classification.
+        """Interpret numerical features for multiclass classification.
         This method calculates and plots the relationship between numerical features,
         target values, and SHAP values.
 
@@ -305,7 +313,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
             plt.close()
 
     def _explain_categorical(self, features_to_explain: list[str], **kwargs):
-        """Interpret categorical features for multilabel classification.
+        """Interpret categorical features for multiclass classification.
         This method calculates and plots the relationship between categorical features,
         target values, and SHAP values.
 
@@ -361,3 +369,46 @@ class MultilabelMLExplainer(BaseMLExplainer):
 
             plt.show()
             plt.close()
+
+
+class MultilabelMLExplainer(MulticlassMLExplainer):
+    """Deprecated alias of :class:`MulticlassMLExplainer`, removed in 2.0.0.
+
+    The class explains multiclass models (one label per observation): true
+    multilabel is not supported. It takes the same arguments and gives the same
+    results as :class:`MulticlassMLExplainer`, with a ``DeprecationWarning``.
+    """
+
+    def __init__(
+        self,
+        x_train: DataFrame,
+        y_train: Series,
+        features: list[str],
+        model: ClassifierModel,
+        global_explainer: bool = True,
+        local_explainer: bool = True,
+    ) -> None:
+        """Warn, then initialize a :class:`MulticlassMLExplainer`.
+
+        Args:
+            x_train (DataFrame): Training feature values.
+            y_train (Series): Training target values (one class label per row).
+            features (list[str]): List of feature names to interpret.
+            model (ClassifierModel): The machine learning model to explain.
+            global_explainer (bool): Whether to use a global explainer.
+            local_explainer (bool): Whether to use a local explainer.
+        """
+        warn_deprecated(
+            "MultilabelMLExplainer is deprecated and will be removed in "
+            "mlexplainer 2.0.0: use MulticlassMLExplainer, which takes the same "
+            "arguments (the class explains multiclass models; multilabel is not "
+            "supported)."
+        )
+        super().__init__(
+            x_train=x_train,
+            y_train=y_train,
+            features=features,
+            model=model,
+            global_explainer=global_explainer,
+            local_explainer=local_explainer,
+        )

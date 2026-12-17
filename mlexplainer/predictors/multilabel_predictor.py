@@ -1,8 +1,11 @@
-"""MultilabelMLPredictor for multilabel classification with SHAP contributions.
+"""MulticlassMLPredictor for multiclass classification with SHAP contributions.
 
-This module provides an implementation of BaseMLPredictor for multilabel classification,
-calculating predictions and SHAP-based feature contributions for individual observations
-across multiple labels.
+This module provides an implementation of BaseMLPredictor for multiclass
+classification, calculating predictions and SHAP-based feature contributions for
+individual observations, class by class.
+
+``MultilabelMLPredictor`` is its deprecated former name: true multilabel (several
+labels per observation) is not supported.
 """
 
 from typing import Any
@@ -11,20 +14,21 @@ import numpy as np
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
+from mlexplainer._deprecation import warn_deprecated
 from mlexplainer.core import BaseMLPredictor, ClassifierModel
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
 from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
 
 
-class MultilabelMLPredictor(BaseMLPredictor):
-    """MultilabelMLPredictor for multilabel classification with SHAP contributions.
+class MulticlassMLPredictor(BaseMLPredictor):
+    """MulticlassMLPredictor for multiclass classification with SHAP contributions.
 
     This class extends BaseMLPredictor to provide prediction and contribution
-    calculation for multilabel classification tasks. It calculates SHAP values
-    per label to explain how each feature contributes to each label's prediction.
+    calculation for multiclass classification tasks. It calculates SHAP values
+    per class to explain how each feature contributes to each class probability.
 
     Usage:
-        >>> predictor = MultilabelMLPredictor(
+        >>> predictor = MulticlassMLPredictor(
         ...     model, x_train, label_names=['A', 'B', 'C']
         ... )
         >>> observation = {'age': 35, 'income': 50000}
@@ -40,10 +44,10 @@ class MultilabelMLPredictor(BaseMLPredictor):
         label_names: list[str] | None = None,
         pipeline: Pipeline | None = None,
     ):
-        """Initialize the MultilabelMLPredictor.
+        """Initialize the MulticlassMLPredictor.
 
         Args:
-            model (ClassifierModel): The multilabel classification model.
+            model (ClassifierModel): The multiclass classification model.
             x_train (DataFrame): Training feature values (processed data).
             label_names (Optional[List[str]]): Names of the output labels/classes.
                 If None, will use numeric indices (label_0, label_1, ...).
@@ -281,3 +285,38 @@ class MultilabelMLPredictor(BaseMLPredictor):
         result["values_after_processing"] = values_after
 
         return result
+
+
+class MultilabelMLPredictor(MulticlassMLPredictor):
+    """Deprecated alias of :class:`MulticlassMLPredictor`, removed in 2.0.0.
+
+    The class explains multiclass models (one label per observation): true
+    multilabel is not supported. It takes the same arguments as
+    :class:`MulticlassMLPredictor`, with a ``DeprecationWarning``.
+    """
+
+    def __init__(
+        self,
+        model: ClassifierModel,
+        x_train: DataFrame,
+        label_names: list[str] | None = None,
+        pipeline: Pipeline | None = None,
+    ) -> None:
+        """Warn, then initialize a :class:`MulticlassMLPredictor`.
+
+        Args:
+            model (ClassifierModel): The multiclass classification model.
+            x_train (DataFrame): Training feature values (processed data).
+            label_names (list[str] | None): Names of the output classes.
+            pipeline (Pipeline | None): Optional scikit-learn Pipeline for
+                preprocessing.
+        """
+        warn_deprecated(
+            "MultilabelMLPredictor is deprecated and will be removed in "
+            "mlexplainer 2.0.0: use MulticlassMLPredictor, which takes the same "
+            "arguments (the class explains multiclass models; multilabel is not "
+            "supported)."
+        )
+        super().__init__(
+            model, x_train=x_train, label_names=label_names, pipeline=pipeline
+        )
