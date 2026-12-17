@@ -1,7 +1,8 @@
 """BinaryMLPredictor for binary classification with SHAP contributions.
 
 This module provides an implementation of BaseMLPredictor for binary classification,
-calculating predictions and SHAP-based feature contributions for individual observations.
+calculating predictions and SHAP-based feature contributions for individual
+observations.
 """
 
 from collections.abc import Callable
@@ -41,7 +42,8 @@ class BinaryMLPredictor(BaseMLPredictor):
         Args:
             model (Callable): The binary classification model.
             x_train (DataFrame): Training feature values (processed data).
-            pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for preprocessing.
+            pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for
+                preprocessing.
 
         Raises:
             ValueError: If x_train is None or features cannot be extracted.
@@ -60,17 +62,20 @@ class BinaryMLPredictor(BaseMLPredictor):
             observation (Union[DataFrame, Dict[str, Any]]): A single observation.
                 Can be a dict (e.g., from JSON) or a single-row DataFrame.
             **kwargs (Any): Additional keyword arguments:
-                - decimals (int): Number of decimal places to round SHAP contributions (default: 4)
+                - decimals (int): Number of decimal places to round SHAP contributions
+                    (default: 4)
 
         Returns:
             Dict[str, Any]: Dictionary containing:
                 - 'prediction': Predicted probability for positive class (float)
-                - 'contributions': Dict mapping feature names to SHAP contributions (rounded)
+                - 'contributions': Dict mapping feature names to SHAP contributions
+                    (rounded)
                 - 'values_before_processing': Dict with raw input values
                 - 'values_after_processing': Dict with processed values
 
         Example:
-            >>> result = predictor.predict_with_contributions({'age': 35, 'income': 50000})
+            >>> observation = {'age': 35, 'income': 50000}
+            >>> result = predictor.predict_with_contributions(observation)
             >>> {
             ...     'prediction': 0.78,
             ...     'contributions': {'age': 0.1500, 'income': 0.2100, ...},
@@ -96,7 +101,8 @@ class BinaryMLPredictor(BaseMLPredictor):
 
         # Handle SHAP values format
         # Binary case: matrix (n_features, 1) -> take [0] (first observation)
-        # List format (multiclass): list of matrices -> take [-1][0] (positive class, first obs)
+        # List format (multiclass): list of matrices -> take [-1][0] (positive class,
+        # first obs)
         if isinstance(shap_values, list):
             shap_values_single = shap_values[-1][0]  # Positive class, first observation
         else:
@@ -139,13 +145,15 @@ class BinaryMLPredictor(BaseMLPredictor):
         """Make a prediction with SHAP contributions and natural language explanation.
 
         This method extends predict_with_contributions() by adding a natural language
-        explanation of the prediction using either LLM-based or template-based generation.
+        explanation of the prediction using either LLM-based or template-based
+        generation.
 
         Args:
             observation (Union[DataFrame, Dict[str, Any]]): A single observation.
                 Can be a dict (e.g., from JSON) or a single-row DataFrame.
             mode (str): Text generation mode ('llm' or 'template'). Default: 'llm'.
-            top_n (int): Number of top contributing features to include in explanation. Default: 3.
+            top_n (int): Number of top contributing features to include in explanation.
+                Default: 3.
             language (str): Language for explanation ('fr' or 'en'). Default: 'fr'.
             target_name (Optional[str]): Human-readable name for the target variable.
                 Example: 'Exited', 'Churn', 'Default'. If None, uses 'positive class'.
@@ -153,9 +161,11 @@ class BinaryMLPredictor(BaseMLPredictor):
                 feature names to human-readable names (template mode only). Example:
                 {'NumOfProducts': 'nombre de produits', 'Age': 'âge'}
             **kwargs (Any): Additional keyword arguments:
-                - decimals (int): Number of decimal places for SHAP contributions (default: 4)
+                - decimals (int): Number of decimal places for SHAP contributions
+                    (default: 4)
                 - max_new_tokens (int): LLM max tokens (default: 300, LLM mode only)
-                - temperature (float): LLM sampling temperature (default: 0.3, LLM mode only)
+                - temperature (float): LLM sampling temperature (default: 0.3, LLM mode
+                    only)
 
         Returns:
             Dict[str, Any]: Dictionary containing:

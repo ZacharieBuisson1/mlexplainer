@@ -140,7 +140,8 @@ def validate_single_feature_interpretation(
                 if key != key:  # NaN case
                     group_intervals[key] = ("missing", "missing")
 
-        # Compare interpretations and return results with intervals for continuous features
+        # Compare interpretations and return results with intervals for continuous
+        # features
         matches = []
         for key, obs_interp in observed_interpretation.items():
             start_val, end_val = group_intervals[key]

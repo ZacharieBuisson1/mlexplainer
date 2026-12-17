@@ -1,4 +1,4 @@
-"""MLExplainer: Advanced ML explanation library for data scientists using modern frameworks."""
+"""MLExplainer: model interpretability for tabular ML models, built on SHAP."""
 
 from importlib.metadata import PackageNotFoundError, version
 from os import path

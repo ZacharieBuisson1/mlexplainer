@@ -1,6 +1,7 @@
 """Plotting functions for SHAP explanations in binary classification tasks.
-This module provides functions to visualize the relationship between features and target variables,
-including numerical and categorical features, as well as handling missing values.
+This module provides functions to visualize the relationship between features and
+target variables, including numerical and categorical features, as well as handling
+missing values.
 """
 
 import matplotlib.pyplot as plt
@@ -309,7 +310,8 @@ def plot_feature_target_numerical_multilabel(
     dpi: int = 100,
     threshold_nb_values: float = 15,
 ):
-    """Plot the relationship between a numerical feature and all target modalities with SHAP values.
+    """Plot the relationship between a numerical feature and all target modalities with
+    SHAP values.
 
     Args:
         dataframe (DataFrame): DataFrame containing the feature and target variable.
@@ -366,7 +368,8 @@ def plot_feature_target_categorical_multilabel(
     dpi: int = 200,
     color: tuple[float, float, float] = (0.28, 0.18, 0.71),
 ):
-    """Plot the relationship between a categorical feature and all target modalities with SHAP values.
+    """Plot the relationship between a categorical feature and all target modalities
+    with SHAP values.
 
     Args:
         dataframe (DataFrame): DataFrame containing the feature and target variable.

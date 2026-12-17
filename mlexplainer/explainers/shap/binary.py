@@ -1,6 +1,7 @@
 """BinaryMLExplainer for binary classification tasks.
-This module provides an implementation of the BaseMLExplainer for binary classification tasks,
-including methods to explain numerical and categorical features using SHAP values.
+This module provides an implementation of the BaseMLExplainer for binary
+classification tasks, including methods to explain numerical and categorical
+features using SHAP values.
 """
 
 from collections.abc import Callable
@@ -64,7 +65,8 @@ class BinaryMLExplainer(BaseMLExplainer):
         """
         if y_train.nunique() != 2:
             raise ValueError(
-                "y_train must be a binary target variable with exactly two unique values."
+                "y_train must be a binary target variable with exactly two unique "
+                "values."
             )
 
         super().__init__(
@@ -88,7 +90,8 @@ class BinaryMLExplainer(BaseMLExplainer):
         and categorical features.
 
         Args:
-            features_to_explain (Union[list[str], None]): List of feature names to explain.
+            features_to_explain (Union[list[str], None]): List of feature names to
+                explain.
             **kwargs: Additional keyword arguments for customization, such as:
                 - figsize: Tuple for figure size (default: (15, 8))
                 - dpi: Dots per inch for the plot (default: 100)
@@ -124,7 +127,8 @@ class BinaryMLExplainer(BaseMLExplainer):
                 If None, uses adaptive quantiles. Defaults to None.
 
         Returns:
-            dict: Dictionary with feature names as keys and correctness results as values.
+            dict: Dictionary with feature names as keys and correctness results as
+                values.
         """
         if self.shap_values_train is None:
             return {}
@@ -178,7 +182,8 @@ class BinaryMLExplainer(BaseMLExplainer):
 
         # set the title and labels
         ax.set_title(
-            "Global Feature Importance for Binary Classification (Mean of the absolute SHAP values)"
+            "Global Feature Importance for Binary Classification "
+            "(Mean of the absolute SHAP values)"
         )
         ax.set_xlabel("Relative Importance (%)")
         ax.set_ylabel("Features")

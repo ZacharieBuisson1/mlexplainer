@@ -94,7 +94,7 @@ class TestNbMinQuantiles(TestCase):
         self.assertEqual(result, 10)
 
     def test_nb_min_quantiles_with_q(self):
-        """TEST - Test the nb_min_quantiles function with a specific number of quantiles."""
+        """TEST - nb_min_quantiles with a specific number of quantiles."""
         result = nb_min_quantiles(self.data["feature"], q=5)
         self.assertEqual(result, 5)
 

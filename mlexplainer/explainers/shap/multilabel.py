@@ -1,6 +1,7 @@
 """MultilabelMLExplainer for multilabel classification tasks.
-This module provides an implementation of the BaseMLExplainer for multilabel classification tasks,
-including methods to explain numerical and categorical features using SHAP values.
+This module provides an implementation of the BaseMLExplainer for multilabel
+classification tasks, including methods to explain numerical and categorical
+features using SHAP values.
 """
 
 from collections.abc import Callable
@@ -59,7 +60,8 @@ class MultilabelMLExplainer(BaseMLExplainer):
         """
         if y_train.nunique() < 2:
             raise ValueError(
-                "y_train must have at least two unique values for multilabel classification."
+                "y_train must have at least two unique values for multilabel "
+                "classification."
             )
 
         super().__init__(

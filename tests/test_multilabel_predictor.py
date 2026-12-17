@@ -481,7 +481,7 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
         self.assertIn("mode must be 'llm' or 'template'", str(context.exception))
 
     def test_predict_with_text_explanation_default_parameters(self):
-        """Test prediction with default parameters (template mode for CI compatibility)."""
+        """Test prediction with default parameters (template mode, CI-friendly)."""
         predictor = MultilabelMLPredictor(
             self.model, self.x_train, label_names=self.label_names
         )

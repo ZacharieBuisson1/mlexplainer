@@ -35,21 +35,24 @@ class BaseMLPredictor(ABC):
         x_train: DataFrame,
         pipeline: Pipeline | None = None,
     ):
-        """Initialize the BaseMLPredictor with model, training data, and optional pipeline.
+        """Initialize the BaseMLPredictor with model, training data, and optional
+        pipeline.
 
         This class automatically detects:
-        - Feature names from the model (feature_names_in_, get_booster().feature_names, etc.)
+        - Feature names from the model (feature_names_in_, get_booster().feature_names,
+            etc.)
         - Feature types (categorical vs numerical) from model metadata
         - Required data transformations based on pipeline
 
         Args:
             model (Callable): The machine learning model to use for predictions.
                 Supports: XGBoost, LightGBM, CatBoost, scikit-learn models.
-            x_train (DataFrame): Training feature values (required for SHAP TreeExplainer).
+            x_train (DataFrame): Training feature values (required for SHAP
+                TreeExplainer).
                 This should be the PROCESSED data (after pipeline transformation).
-            pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for preprocessing
-                raw input data. If provided, raw observations will be transformed before
-                prediction and SHAP calculation.
+            pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for
+                preprocessing raw input data. If provided, raw observations will be
+                transformed before prediction and SHAP calculation.
 
         Raises:
             ValueError: If x_train is None.
@@ -201,10 +204,12 @@ class BaseMLPredictor(ABC):
         """Make a prediction and calculate SHAP contributions for an observation.
 
         This method should be implemented in subclasses to provide specific prediction
-        logic and contribution calculation for different task types (binary, multilabel, etc.).
+        logic and contribution calculation for different task types (binary, multilabel,
+        etc.).
 
         Args:
-            observation (Union[DataFrame, Dict[str, Any]]): A single observation to predict on.
+            observation (Union[DataFrame, Dict[str, Any]]): A single observation to
+                predict on.
                 Can be:
                 - DataFrame with 1 row (raw or processed depending on pipeline)
                 - Dict with feature names as keys (will be converted to DataFrame)
@@ -215,8 +220,10 @@ class BaseMLPredictor(ABC):
             Dict[str, Any]: A dictionary containing:
                 - 'prediction': The model's prediction (float or array)
                 - 'base_value': The expected value from SHAP (baseline)
-                - 'contributions': Dict mapping feature names to their SHAP contributions
-                - 'contributions_pct': Dict mapping feature names to their relative contributions (%)
+                - 'contributions': Dict mapping feature names to their SHAP
+                    contributions
+                - 'contributions_pct': Dict mapping feature names to their relative
+                    contributions (%)
 
         Raises:
             ValueError: If observation format is invalid.
@@ -240,7 +247,8 @@ class BaseMLPredictor(ABC):
             tuple: A tuple containing:
                 - DataFrame: Processed observation ready for prediction (1 row)
                 - Dict[str, Any]: Values before processing (all input columns)
-                - Dict[str, Any]: Values after processing (only model features used for prediction)
+                - Dict[str, Any]: Values after processing (only model features used for
+                    prediction)
 
         Raises:
             ValueError: If observation format is invalid or transformation fails.
@@ -260,7 +268,8 @@ class BaseMLPredictor(ABC):
                 f"observation must contain exactly 1 row, got {len(observation)} rows."
             )
 
-        # Store values before processing - ALL input columns (convert to regular dict with Python native types)
+        # Store values before processing - ALL input columns (convert to regular dict
+        # with Python native types)
         # Ensure keys are Python strings (not numpy.str_)
         values_before = {
             str(col): observation[col].iloc[0].item()
@@ -292,7 +301,8 @@ class BaseMLPredictor(ABC):
         # Validate features in processed observation
         self._validate_observation(observation_processed)
 
-        # Store values after processing - ONLY model features (convert to regular dict with Python native types)
+        # Store values after processing - ONLY model features (convert to regular dict
+        # with Python native types)
         # This filters out any intermediate columns created during preprocessing
         # Ensure keys are Python strings (not numpy.str_)
         values_after = {
@@ -347,5 +357,6 @@ class BaseMLPredictor(ABC):
         missing_features = set(self.features) - set(observation.columns)
         if missing_features:
             raise ValueError(
-                f"Processed observation is missing required features: {missing_features}"
+                "Processed observation is missing required features: "
+                f"{missing_features}"
             )

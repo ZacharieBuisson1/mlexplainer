@@ -39,7 +39,8 @@ class BaseMLExplainer(ABC):
         The main purpose of this class is to provide a structure for
         interpreting features in machine learning models how see if the way a model
         understands features is correct.
-        It also provides a way to analyze the correctness of the analysis for every feature.
+        It also provides a way to analyze the correctness of the analysis for every
+        feature.
 
         Args:
             x_train (DataFrame): Training feature values.
@@ -91,13 +92,15 @@ class BaseMLExplainer(ABC):
     @abstractmethod
     def explain(self, **kwargs: Any) -> None:
         """Interpret features for the machine learning model.
-        This method should be implemented in subclasses to provide specific interpretations.
+        This method should be implemented in subclasses to provide specific
+        interpretations.
 
         Args:
             **kwargs (Any): Additional keyword arguments for customization.
 
         Returns:
-            None: This method does not return anything, it modifies the state of the explainer.
+            None: This method does not return anything, it modifies the state of the
+                explainer.
         """
 
     @abstractmethod
@@ -115,5 +118,6 @@ class BaseMLExplainer(ABC):
                 Defaults to None.
 
         Returns:
-            dict: Dictionary with feature names as keys and correctness results as values.
+            dict: Dictionary with feature names as keys and correctness results as
+                values.
         """

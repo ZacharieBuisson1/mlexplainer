@@ -1,6 +1,6 @@
 """Template-based text explanation generator using f-strings."""
 
-from typing import Any
+from typing import Any, ClassVar
 
 from mlexplainer.core.base_text_explainer import BaseTextExplainer
 
@@ -23,15 +23,25 @@ class TextExplainerTemplate(BaseTextExplainer):
     """
 
     # Template strings per language
-    TEMPLATES = {
-        "fr": """La probabilité de {target_name} est de {prediction:.1%}. Cette prédiction s'explique principalement par {features_list}.""",
-        "en": """The probability of {target_name} is {prediction:.1%}. This prediction is mainly explained by {features_list}.""",
+    TEMPLATES: ClassVar[dict[str, str]] = {
+        "fr": (
+            "La probabilité de {target_name} est de {prediction:.1%}. "
+            "Cette prédiction s'explique principalement par {features_list}."
+        ),
+        "en": (
+            "The probability of {target_name} is {prediction:.1%}. "
+            "This prediction is mainly explained by {features_list}."
+        ),
     }
 
-    FEATURE_TEMPLATES = {
+    FEATURE_TEMPLATES: ClassVar[dict[str, dict[str, str]]] = {
         "fr": {
-            "positive": "{feature_name} (valeur: {value}, contribution: +{contrib:.0%})",
-            "negative": "{feature_name} (valeur: {value}, contribution: -{contrib:.0%})",
+            "positive": (
+                "{feature_name} (valeur: {value}, contribution: +{contrib:.0%})"
+            ),
+            "negative": (
+                "{feature_name} (valeur: {value}, contribution: -{contrib:.0%})"
+            ),
         },
         "en": {
             "positive": "{feature_name} (value: {value}, contribution: +{contrib:.0%})",

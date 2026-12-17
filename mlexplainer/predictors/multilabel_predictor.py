@@ -24,7 +24,9 @@ class MultilabelMLPredictor(BaseMLPredictor):
     per label to explain how each feature contributes to each label's prediction.
 
     Usage:
-        >>> predictor = MultilabelMLPredictor(model, x_train, label_names=['A', 'B', 'C'])
+        >>> predictor = MultilabelMLPredictor(
+        ...     model, x_train, label_names=['A', 'B', 'C']
+        ... )
         >>> observation = {'age': 35, 'income': 50000}
         >>> result = predictor.predict_with_contributions(observation)
         >>> print(result['label_A']['prediction'])  # 0.78
@@ -46,7 +48,8 @@ class MultilabelMLPredictor(BaseMLPredictor):
             label_names (Optional[List[str]]): Names of the output labels/classes.
                 If None, will use numeric indices (label_0, label_1, ...).
                 Note: These are the TARGET labels (outputs), not input features.
-            pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for preprocessing.
+            pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for
+                preprocessing.
 
         Raises:
             ValueError: If x_train is None or features cannot be extracted.
@@ -68,17 +71,21 @@ class MultilabelMLPredictor(BaseMLPredictor):
             observation (Union[DataFrame, Dict[str, Any]]): A single observation.
                 Can be a dict (e.g., from JSON) or a single-row DataFrame.
             **kwargs (Any): Additional keyword arguments:
-                - decimals (int): Number of decimal places to round SHAP contributions (default: 4)
+                - decimals (int): Number of decimal places to round SHAP contributions
+                    (default: 4)
 
         Returns:
-            Dict[str, Dict[str, Any]]: Dictionary with label names as keys, each containing:
+            Dict[str, Dict[str, Any]]: Dictionary with label names as keys, each
+                containing:
                 - 'prediction': Predicted probability for the label (float)
-                - 'contributions': Dict mapping feature names to SHAP contributions (rounded)
+                - 'contributions': Dict mapping feature names to SHAP contributions
+                    (rounded)
                 - 'values_before_processing': Dict with raw input values
                 - 'values_after_processing': Dict with processed values
 
         Example:
-            >>> result = predictor.predict_with_contributions({'age': 35, 'income': 50000})
+            >>> observation = {'age': 35, 'income': 50000}
+            >>> result = predictor.predict_with_contributions(observation)
             >>> {
             ...     'label_A': {
             ...         'prediction': 0.78,
@@ -136,15 +143,18 @@ class MultilabelMLPredictor(BaseMLPredictor):
 
         # Handle SHAP values format
         # For multiclass: either list of matrices or 2D array
-        # List format: one matrix per class, each with shape (1, n_features) or (n_features,)
+        # List format: one matrix per class, each with shape (1, n_features) or
+        # (n_features,)
         # Array format: shape (1, n_features, n_classes) or (n_features, n_classes)
         if isinstance(shap_values, list):
             # List format: one matrix per class, take [0] for first observation
             shap_values_per_label = [shap_class[0] for shap_class in shap_values]
         elif isinstance(shap_values, np.ndarray):
-            # Array format: take first observation [0] and transpose to get per-label arrays
+            # Array format: take first observation [0] and transpose to get per-label
+            # arrays
             if len(shap_values.shape) == 2:
-                # Shape: (1, n_features) for single class or (n_features, n_classes) for multiclass
+                # Shape: (1, n_features) for single class or (n_features, n_classes) for
+                # multiclass
                 if shap_values.shape[0] == 1:
                     # Single observation, multiple features: (1, n_features)
                     # This is actually single-class binary, not multiclass
@@ -172,7 +182,8 @@ class MultilabelMLPredictor(BaseMLPredictor):
             prediction_label = predictions_array[i]
 
             # Build contributions dictionary
-            # Ensure feature names are Python strings (not np.str_) and values are rounded
+            # Ensure feature names are Python strings (not np.str_) and values are
+            # rounded
             contributions = {}
             for j, feature in enumerate(self.features):
                 # Convert feature name to Python string
@@ -216,12 +227,15 @@ class MultilabelMLPredictor(BaseMLPredictor):
                 feature names to human-readable names (template mode only). Example:
                 {'NumOfProducts': 'nombre de produits', 'Age': 'âge'}
             **kwargs (Any): Additional keyword arguments:
-                - decimals (int): Number of decimal places for SHAP contributions (default: 4)
+                - decimals (int): Number of decimal places for SHAP contributions
+                    (default: 4)
                 - max_new_tokens (int): LLM max tokens (default: 300, LLM mode only)
-                - temperature (float): LLM sampling temperature (default: 0.3, LLM mode only)
+                - temperature (float): LLM sampling temperature (default: 0.3, LLM mode
+                    only)
 
         Returns:
-            Dict[str, Dict[str, Any]]: Dictionary with label names as keys, each containing:
+            Dict[str, Dict[str, Any]]: Dictionary with label names as keys, each
+                containing:
                 - 'prediction': Predicted probability for the label (float)
                 - 'contributions': Dict mapping feature names to SHAP contributions
                 - 'explanation_text': Natural language explanation (str)

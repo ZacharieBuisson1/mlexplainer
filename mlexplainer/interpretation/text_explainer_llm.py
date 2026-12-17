@@ -1,6 +1,6 @@
 """LLM-based text explanation generator using Qwen2.5-1.5B-Instruct."""
 
-from typing import Any
+from typing import Any, ClassVar
 
 from mlexplainer.core.base_text_explainer import BaseTextExplainer
 from mlexplainer.interpretation.model_cache import LLMModelCache
@@ -27,7 +27,7 @@ class TextExplainerLLM(BaseTextExplainer):
     """
 
     # System prompts per language
-    SYSTEM_PROMPTS = {
+    SYSTEM_PROMPTS: ClassVar[dict[str, str]] = {
         "fr": """Tu es un expert en analyse prédictive. Ta mission : expliquer les prédictions d'un modèle de machine learning de manière claire et professionnelle.
 
 Règles strictes :
@@ -37,7 +37,7 @@ Règles strictes :
 - Si le nom est ambigu ou déjà clair, garde-le TEL QUEL (ex: Geography_France → Geography_France)
 - Indique clairement l'impact de chaque facteur (augmente/réduit)
 - Maximum 3 phrases au total
-- Ton professionnel mais accessible""",
+- Ton professionnel mais accessible""",  # noqa: E501 - prompt text, wrapping would change what the LLM receives
         "en": """You are an expert in predictive analysis. Your mission: explain machine learning model predictions clearly and professionally.
 
 Strict rules:
@@ -47,11 +47,11 @@ Strict rules:
 - If name is ambiguous or already clear, keep it AS IS (e.g., Geography_France → Geography_France)
 - Clearly indicate each factor's impact (increases/decreases)
 - Maximum 3 sentences total
-- Professional but accessible tone""",
+- Professional but accessible tone""",  # noqa: E501 - prompt text, wrapping would change what the LLM receives
     }
 
     # User prompt templates per language
-    USER_PROMPT_TEMPLATES = {
+    USER_PROMPT_TEMPLATES: ClassVar[dict[str, str]] = {
         "fr": """Probabilité prédite : {prediction:.0%} pour "{target_name}"
 
 Facteurs explicatifs (par ordre d'importance) :
@@ -66,7 +66,7 @@ Exemples de reformulations (REFORMULE UNIQUEMENT SI ÉVIDENT) :
 - IsActiveMember → le statut de membre actif (REFORMULER)
 - Age → l'âge du client (REFORMULER)
 - Geography_France → Geography_France (GARDER TEL QUEL - pas évident)
-- feature_x123 → feature_x123 (GARDER TEL QUEL - cryptique)""",
+- feature_x123 → feature_x123 (GARDER TEL QUEL - cryptique)""",  # noqa: E501 - prompt text, wrapping would change what the LLM receives
         "en": """Predicted probability: {prediction:.0%} for "{target_name}"
 
 Explanatory factors (by importance):
@@ -81,7 +81,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
 - IsActiveMember → active member status (REFORMULATE)
 - Age → customer age (REFORMULATE)
 - Geography_France → Geography_France (KEEP AS IS - not obvious)
-- feature_x123 → feature_x123 (KEEP AS IS - cryptic)""",
+- feature_x123 → feature_x123 (KEEP AS IS - cryptic)""",  # noqa: E501 - prompt text, wrapping would change what the LLM receives
     }
 
     def __init__(
@@ -96,8 +96,10 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
 
         Args:
             language (str): Language for explanations ('fr' or 'en'). Default: 'fr'.
-            model_name (str): HuggingFace model identifier. Default: 'Qwen/Qwen2.5-1.5B-Instruct'.
-            quantization (str): Quantization strategy ('4bit', '8bit', or None). Default: '4bit'.
+            model_name (str): HuggingFace model identifier. Default:
+                'Qwen/Qwen2.5-1.5B-Instruct'.
+            quantization (str): Quantization strategy ('4bit', '8bit', or None).
+                Default: '4bit'.
             max_new_tokens (int): Maximum tokens to generate. Default: 300.
             temperature (float): Sampling temperature (0.0-1.0). Default: 0.3.
 
@@ -209,7 +211,8 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
             if explanation.startswith("\n"):
                 explanation = explanation.strip()
 
-            # Remove incomplete sentences at the start (if starts with lowercase or special char)
+            # Remove incomplete sentences at the start (if starts with lowercase or
+            # special char)
             while explanation and (
                 explanation[0].islower() or explanation[0] in '"),.\'"'
             ):

@@ -31,7 +31,8 @@ class LLMModelCache:
 
         Args:
             model_name (str): HuggingFace model identifier.
-            quantization (Optional[str]): Quantization strategy ('4bit', '8bit', or None).
+            quantization (Optional[str]): Quantization strategy ('4bit', '8bit', or
+                None).
 
         Returns:
             Tuple: (model, tokenizer)
