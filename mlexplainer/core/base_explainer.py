@@ -3,7 +3,8 @@ This class is designed to be subclassed for specific machine learning models.
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Callable, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 from pandas import DataFrame, Series
 
@@ -26,7 +27,7 @@ class BaseMLExplainer(ABC):
         self,
         x_train: DataFrame,
         y_train: Series,
-        features: List[str],
+        features: list[str],
         model: Callable,
         global_explainer: bool = True,
         local_explainer: bool = True,
@@ -38,7 +39,8 @@ class BaseMLExplainer(ABC):
         The main purpose of this class is to provide a structure for
         interpreting features in machine learning models how see if the way a model
         understands features is correct.
-        It also provides a way to analyze the correctness of the analysis for every feature.
+        It also provides a way to analyze the correctness of the analysis for every
+        feature.
 
         Args:
             x_train (DataFrame): Training feature values.
@@ -65,15 +67,13 @@ class BaseMLExplainer(ABC):
         self.local_explainer = local_explainer
 
         # split features into categorical, numerical and string
-        self.categorical_features: List[str] = [
+        self.categorical_features: list[str] = [
             col for col in x_train.columns if x_train[col].dtype == "category"
         ]
-        self.numerical_features: List[str] = [
-            col
-            for col in x_train.columns
-            if x_train[col].dtype in [int, float]
+        self.numerical_features: list[str] = [
+            col for col in x_train.columns if x_train[col].dtype in [int, float]
         ]
-        self.string_features: List[str] = [
+        self.string_features: list[str] = [
             col for col in x_train.columns if x_train[col].dtype == "object"
         ]
 
@@ -83,9 +83,7 @@ class BaseMLExplainer(ABC):
         if not self.features:
             raise ValueError("At least one feature must be provided.")
 
-        if not all(
-            feature in self.x_train.columns for feature in self.features
-        ):
+        if not all(feature in self.x_train.columns for feature in self.features):
             raise ValueError(
                 "All features must be present in x_train. Missing features: "
                 f"{set(self.features) - set(self.x_train.columns)}"
@@ -94,19 +92,21 @@ class BaseMLExplainer(ABC):
     @abstractmethod
     def explain(self, **kwargs: Any) -> None:
         """Interpret features for the machine learning model.
-        This method should be implemented in subclasses to provide specific interpretations.
+        This method should be implemented in subclasses to provide specific
+        interpretations.
 
         Args:
             **kwargs (Any): Additional keyword arguments for customization.
 
         Returns:
-            None: This method does not return anything, it modifies the state of the explainer.
+            None: This method does not return anything, it modifies the state of the
+                explainer.
         """
 
     @abstractmethod
     def correctness_features(
         self,
-        q: Optional[int] = None,
+        q: int | None = None,
     ) -> dict:
         """Analyze the correctness of the analysis for every feature.
         This method validates interpretation consistency between actual target rates
@@ -118,5 +118,6 @@ class BaseMLExplainer(ABC):
                 Defaults to None.
 
         Returns:
-            dict: Dictionary with feature names as keys and correctness results as values.
+            dict: Dictionary with feature names as keys and correctness results as
+                values.
         """

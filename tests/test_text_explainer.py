@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from mlexplainer.core import BaseTextExplainer
-from mlexplainer.interpretation import TextExplainerTemplate, TextExplainerLLM
+from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
 from mlexplainer.interpretation.model_cache import LLMModelCache
 
 
@@ -94,7 +94,7 @@ class TestBaseTextExplainer(unittest.TestCase):
             "d": -0.05,
             "e": 0.15,
         }
-        values = {k: f"val_{k}" for k in contributions.keys()}
+        values = {k: f"val_{k}" for k in contributions}
 
         top_features = explainer._extract_top_features(contributions, values)
 
@@ -183,7 +183,10 @@ class TestTextExplainerTemplate(unittest.TestCase):
 
     def test_generate_explanation_with_feature_mapping(self):
         """Test explanation with feature name mapping."""
-        mapping = {"NumOfProducts": "nombre de produits", "IsActiveMember": "statut actif"}
+        mapping = {
+            "NumOfProducts": "nombre de produits",
+            "IsActiveMember": "statut actif",
+        }
         explainer = TextExplainerTemplate(language="fr", feature_name_mapping=mapping)
 
         prediction = 0.55
@@ -269,7 +272,7 @@ class TestTextExplainerLLM(unittest.TestCase):
         self.assertEqual(explainer.temperature, 0.7)
 
     def test_generate_explanation_structure(self):
-        """Test that generate_explanation returns proper structure without actual model loading."""
+        """generate_explanation returns a proper structure without loading a model."""
         # This test verifies the basic initialization without loading the model
         # Actual generation tests are skipped in CI due to disk space constraints
         explainer = TextExplainerLLM(language="fr")
@@ -369,6 +372,7 @@ class TestLLMModelCacheLoading(unittest.TestCase):
             mock_model_class.from_pretrained.call_args.kwargs["quantization_config"],
             mock_bnb_config.return_value,
         )
+
 
 if __name__ == "__main__":
     unittest.main()

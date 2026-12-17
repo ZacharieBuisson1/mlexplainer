@@ -1,15 +1,10 @@
 """Utility functions for quantile calculations in ML Explainer."""
 
-from typing import Optional, Union
-
-
-from pandas import DataFrame, Series, isna, notna, qcut, merge
 from numpy import arange, inf, isclose, nan
+from pandas import DataFrame, Series, isna, merge, notna, qcut
 
 
-def is_in_quantile(
-    value: int, quantile_values: list[Union[int, float]]
-) -> Union[int, float]:
+def is_in_quantile(value: int, quantile_values: list[int | float]) -> int | float:
     """Return the quantile of a value, given a list of quantiles.
 
     Args:
@@ -30,7 +25,7 @@ def is_in_quantile(
     return inf
 
 
-def nb_min_quantiles(x: DataFrame, q: Optional[int] = None) -> int:
+def nb_min_quantiles(x: DataFrame, q: int | None = None) -> int:
     """Calculate the number of quantiles to use for a feature.
 
     Args:
@@ -67,7 +62,7 @@ def nb_min_quantiles(x: DataFrame, q: Optional[int] = None) -> int:
 
 
 def group_values(
-    x: Series, y: Series, q: Optional[int], threshold_nb_values: float = 15
+    x: Series, y: Series, q: int | None, threshold_nb_values: float = 15
 ) -> tuple[DataFrame, int]:
     """Create a new DataFrame of cut values.
     This function groups the values of a feature into quantiles and computes
@@ -85,26 +80,20 @@ def group_values(
     """
     # Check if the series is full of missing values
     if x.isna().all():
-        results = DataFrame(
-            {"group": [nan], "target": [y.mean()], "volume": [len(x)]}
-        )
+        results = DataFrame({"group": [nan], "target": [y.mean()], "volume": [len(x)]})
         return results, 1
 
     df = DataFrame({"value": x, "target": y})
 
-    if q is None:
-        df["group"] = df["value"]
-    elif x.nunique() <= threshold_nb_values:
+    if q is None or x.nunique() <= threshold_nb_values:
         df["group"] = df["value"]
     else:
         q = nb_min_quantiles(x, q)
         quantiles = arange(1 / q, 1, 1 / q)
         quantiles = quantiles[~isclose(quantiles, 1)].flatten()
-        quantiles_values = list(df["value"].quantile(quantiles)) + [inf]
+        quantiles_values = [*df["value"].quantile(quantiles), inf]
 
-        df["group"] = df["value"].apply(
-            lambda u: is_in_quantile(u, quantiles_values)
-        )
+        df["group"] = df["value"].apply(lambda u: is_in_quantile(u, quantiles_values))
 
     # handle missing value
     replaced_nan_value = df["group"].min() - 10
@@ -113,19 +102,12 @@ def group_values(
     # compute statistics
     stats_groupby = df.groupby("group").mean().sort_index().reset_index()
     volume = (
-        df["group"]
-        .value_counts()
-        .to_frame()
-        .sort_index()
-        .reset_index()
-        .sort_index()
+        df["group"].value_counts().to_frame().sort_index().reset_index().sort_index()
     )
     results = merge(volume, stats_groupby, how="left", on="group")
 
     # if there is at least one missing value in the dataset
     if df["value"].isna().any():
-        results["group"] = results["group"].replace(
-            results["group"].min(), nan
-        )
+        results["group"] = results["group"].replace(results["group"].min(), nan)
 
     return results.sort_index(), q

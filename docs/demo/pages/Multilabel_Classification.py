@@ -2,10 +2,10 @@
 
 import os
 
+import streamlit as st
 from numpy import nan
 from pandas import DataFrame, read_csv
 from sklearn.preprocessing import LabelEncoder
-import streamlit as st
 from xgboost import XGBClassifier
 
 from mlexplainer.explainers.shap.multilabel import MultilabelMLExplainer
@@ -199,7 +199,7 @@ def main():
                 demo_mode=True,
             )
             st.markdown(
-                (
+                
                     "This is the final graph of the interpretation of the PetalLengthCm feature (continuous feature) in the iris dataset. \n\n"
                     " To interprate every target modalities, we decided to do one 'one VS all' encoding for the target : 0 vs 1 & 2, 1 vs 0 & 2 and 2 VS 0 & 1. "
                     "Then, every sub graph represents one interpretation, that is to say the impact of every modality in the prediction of each class. \n\n"
@@ -211,7 +211,7 @@ def main():
                     " :violet[Observed data of the first sub graph] : Reading purple infos (i.e. the reality), when the size of the petal is below 4, then it is more likely to be class 0, compared to 1 or 2. When greater than 4, it is more likely to be class 1 or 2 (indistinguishable). \n\n"
                     " :orange[SHAP's] :blue[values data of the first sub graph] : Reading orange and blue information, the shap values also indicates that having a 4 or less size increase the probability of being predicted in the class 0 by the model. Having a 4 or more size decrease the probability of being predicted in the class 0 and increase the probability of being predicted in class 1 or 2.\n\n"
                     " Conclusion : both observed data and understanding of the data by the model (i.e. with Shapley's values) is the same for the specific graph 0 VS 1 & 2. The feature PetalLengthCm is well understood by the model to predict the class 0.\n"
-                )
+                
             )
 
             st.markdown("---")

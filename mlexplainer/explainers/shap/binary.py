@@ -1,29 +1,30 @@
 """BinaryMLExplainer for binary classification tasks.
-This module provides an implementation of the BaseMLExplainer for binary classification tasks,
-including methods to explain numerical and categorical features using SHAP values.
+This module provides an implementation of the BaseMLExplainer for binary
+classification tasks, including methods to explain numerical and categorical
+features using SHAP values.
 """
 
-from typing import Callable, List, Optional, Union
+from collections.abc import Callable
 
 import matplotlib.pyplot as plt
 from pandas import DataFrame, Series
 
 from mlexplainer.core import BaseMLExplainer
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
-from mlexplainer.visualization.streamlit_display import show_in_streamlit
+from mlexplainer.utils.data_processing import (
+    calculate_min_max_value,
+    get_index_of_features,
+)
+from mlexplainer.validation.feature_interpretation import (
+    validate_single_feature_interpretation,
+)
 from mlexplainer.visualization import (
     plot_feature_target_categorical_binary,
     plot_feature_target_numerical_binary,
     plot_shap_values_categorical_binary,
     plot_shap_values_numerical_binary,
 )
-from mlexplainer.utils.data_processing import (
-    get_index_of_features,
-    calculate_min_max_value,
-)
-from mlexplainer.validation.feature_interpretation import (
-    validate_single_feature_interpretation,
-)
+from mlexplainer.visualization.streamlit_display import show_in_streamlit
 
 
 class BinaryMLExplainer(BaseMLExplainer):
@@ -38,7 +39,7 @@ class BinaryMLExplainer(BaseMLExplainer):
         self,
         x_train: DataFrame,
         y_train: Series,
-        features: List[str],
+        features: list[str],
         model: Callable,
         global_explainer: bool = True,
         local_explainer: bool = True,
@@ -64,7 +65,8 @@ class BinaryMLExplainer(BaseMLExplainer):
         """
         if y_train.nunique() != 2:
             raise ValueError(
-                "y_train must be a binary target variable with exactly two unique values."
+                "y_train must be a binary target variable with exactly two unique "
+                "values."
             )
 
         super().__init__(
@@ -81,16 +83,15 @@ class BinaryMLExplainer(BaseMLExplainer):
         )
         self.ymean_train = self.y_train.mean()
 
-    def explain(
-        self, features_to_explain: Union[list[str], None] = None, **kwargs
-    ):
+    def explain(self, features_to_explain: list[str] | None = None, **kwargs):
         """Explain the features for binary classification.
         This method interprets the features based on the training data and SHAP values.
         It visualizes global feature importance and interprets numerical
         and categorical features.
 
         Args:
-            features_to_explain (Union[list[str], None]): List of feature names to explain.
+            features_to_explain (Union[list[str], None]): List of feature names to
+                explain.
             **kwargs: Additional keyword arguments for customization, such as:
                 - figsize: Tuple for figure size (default: (15, 8))
                 - dpi: Dots per inch for the plot (default: 100)
@@ -114,7 +115,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
     def correctness_features(
         self,
-        q: Optional[int] = None,
+        q: int | None = None,
     ) -> dict:
         """Analyze the correctness of the analysis for every feature.
 
@@ -126,7 +127,8 @@ class BinaryMLExplainer(BaseMLExplainer):
                 If None, uses adaptive quantiles. Defaults to None.
 
         Returns:
-            dict: Dictionary with feature names as keys and correctness results as values.
+            dict: Dictionary with feature names as keys and correctness results as
+                values.
         """
         if self.shap_values_train is None:
             return {}
@@ -166,10 +168,7 @@ class BinaryMLExplainer(BaseMLExplainer):
         mean_absolute_shap_values = absolute_shap_values.mean().sum()
 
         relative_importance = (
-            (
-                absolute_shap_values.mean().divide(mean_absolute_shap_values)
-                * 100
-            )
+            (absolute_shap_values.mean().divide(mean_absolute_shap_values) * 100)
             .reset_index(drop=False)
             .rename(columns={"index": "features", 0: "importances"})
             .sort_values(by="importances", ascending=True)
@@ -179,13 +178,12 @@ class BinaryMLExplainer(BaseMLExplainer):
         fig, ax = plt.subplots(1, 1, figsize=figsize)
 
         # plot with horizontal bar chart
-        ax.barh(
-            relative_importance["features"], relative_importance["importances"]
-        )
+        ax.barh(relative_importance["features"], relative_importance["importances"])
 
         # set the title and labels
         ax.set_title(
-            "Global Feature Importance for Binary Classification (Mean of the absolute SHAP values)"
+            "Global Feature Importance for Binary Classification "
+            "(Mean of the absolute SHAP values)"
         )
         ax.set_xlabel("Relative Importance (%)")
         ax.set_ylabel("Features")

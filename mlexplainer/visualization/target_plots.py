@@ -1,16 +1,14 @@
 """Plotting functions for SHAP explanations in binary classification tasks.
-This module provides functions to visualize the relationship between features and target variables,
-including numerical and categorical features, as well as handling missing values.
+This module provides functions to visualize the relationship between features and
+target variables, including numerical and categorical features, as well as handling
+missing values.
 """
 
-from typing import Union
-
-from pandas import concat, DataFrame, Series
-from numpy import nan
 import matplotlib.pyplot as plt
-
 from matplotlib import ticker
 from matplotlib.axes import Axes
+from numpy import nan
+from pandas import DataFrame, Series, concat
 
 from mlexplainer.utils import group_values, target_groupby_category
 
@@ -42,12 +40,8 @@ def creneau(x: DataFrame, xmin: float, xmax: float) -> DataFrame:
     double_x = double_x.drop(columns=["ranking"])
 
     # Applying min and max
-    double_x["group"] = double_x["group"].replace(
-        double_x["group"].min(), xmin
-    )
-    double_x["group"] = double_x["group"].replace(
-        double_x["group"].max(), xmax
-    )
+    double_x["group"] = double_x["group"].replace(double_x["group"].min(), xmin)
+    double_x["group"] = double_x["group"].replace(double_x["group"].max(), xmax)
 
     return double_x
 
@@ -71,9 +65,7 @@ def add_nans(
         nan_observation = nan_observation.fillna(xmin - delta / 2)
 
         # Plot missing values impact
-        ax.scatter(
-            nan_observation["group"], nan_observation["target"], color=color
-        )
+        ax.scatter(nan_observation["group"], nan_observation["target"], color=color)
 
         # Separation with rest of the graph
         ax.axvline(xmin - delta / 4, color="black", lw=1)
@@ -155,9 +147,7 @@ def plot_feature_numerical_target(
 
     xmin, xmax = x.min(), x.max()  # Define observed min and max
 
-    stats, used_q = group_values(
-        x, y, q, threshold_nb_values
-    )  # Creation of stats
+    stats, used_q = group_values(x, y, q, threshold_nb_values)  # Creation of stats
     nan_observation = stats.query("group != group")  # Gather missing values
     stats = stats.query("group == group")  # Select only non-missing values
 
@@ -171,9 +161,7 @@ def plot_feature_numerical_target(
         )  # Create square wave with them
 
     # Plot purple curves
-    ax.plot(
-        stats_to_plot["group"], stats_to_plot["target"], color=color, alpha=0.8
-    )
+    ax.plot(stats_to_plot["group"], stats_to_plot["target"], color=color, alpha=0.8)
 
     # Plot mean of the observed target
     ax.hlines(
@@ -204,7 +192,7 @@ def plot_feature_target_numerical_binary(
     ax: Axes,
     delta: float,
     threshold_nb_values: float = 15,
-    target_modality: Union[str, None] = None,
+    target_modality: str | None = None,
 ) -> Axes:
     """Plot the relationship between a feature and the target variable for binary
     classification.
@@ -255,7 +243,7 @@ def plot_feature_target_categorical_binary(
     feature: str,
     ax: Axes,
     color: tuple[float, float, float] = (0.28, 0.18, 0.71),
-    target_modality: Union[str, None] = None,
+    target_modality: str | None = None,
 ):
     """
     Plot the relationship between a categorical feature and the
@@ -322,7 +310,8 @@ def plot_feature_target_numerical_multilabel(
     dpi: int = 100,
     threshold_nb_values: float = 15,
 ):
-    """Plot the relationship between a numerical feature and all target modalities with SHAP values.
+    """Plot the relationship between a numerical feature and all target modalities with
+    SHAP values.
 
     Args:
         dataframe (DataFrame): DataFrame containing the feature and target variable.
@@ -347,7 +336,6 @@ def plot_feature_target_numerical_multilabel(
         axes = [axes]
 
     for i, modality in enumerate(modalities):
-
         ax = axes[i]
 
         # Create binary target for this modality
@@ -380,7 +368,8 @@ def plot_feature_target_categorical_multilabel(
     dpi: int = 200,
     color: tuple[float, float, float] = (0.28, 0.18, 0.71),
 ):
-    """Plot the relationship between a categorical feature and all target modalities with SHAP values.
+    """Plot the relationship between a categorical feature and all target modalities
+    with SHAP values.
 
     Args:
         dataframe (DataFrame): DataFrame containing the feature and target variable.
@@ -394,9 +383,7 @@ def plot_feature_target_categorical_multilabel(
     # Calculate subplot layout
     rows = (len(modalities) + 2) // 3  # 3 plots per row
     adjusted_figsize = (figsize[0], figsize[1] * rows / 2)
-    fig, axes = plt.subplots(
-        rows, 3, figsize=adjusted_figsize, dpi=dpi, sharex=True
-    )
+    fig, axes = plt.subplots(rows, 3, figsize=adjusted_figsize, dpi=dpi, sharex=True)
     axes = axes.flatten()
 
     if len(modalities) == 1:

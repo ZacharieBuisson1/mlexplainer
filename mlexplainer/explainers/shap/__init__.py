@@ -5,7 +5,7 @@ from .multilabel import MultilabelMLExplainer
 from .wrapper import ShapWrapper
 
 __all__ = [
-    "ShapWrapper",
     "BinaryMLExplainer",
     "MultilabelMLExplainer",
+    "ShapWrapper",
 ]

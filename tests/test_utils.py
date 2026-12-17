@@ -1,6 +1,7 @@
 """Tests for utility modules."""
 
 import unittest
+
 import numpy as np
 import pandas as pd
 from pandas import DataFrame, Series
@@ -90,9 +91,7 @@ class TestDataProcessing(unittest.TestCase):
         df_with_na = self.df.copy()
         df_with_na.loc[0, "categorical"] = None
 
-        result = target_groupby_category(
-            df_with_na, "categorical", self.target
-        )
+        result = target_groupby_category(df_with_na, "categorical", self.target)
 
         self.assertIsInstance(result, DataFrame)
         # Should include NaN group
@@ -182,7 +181,7 @@ class TestQuantiles(unittest.TestCase):
         series_with_nan = self.series.copy()
         series_with_nan.iloc[:2] = np.nan
 
-        result_df, used_q = group_values(series_with_nan, self.target, q=None)
+        result_df, _used_q = group_values(series_with_nan, self.target, q=None)
 
         self.assertIsInstance(result_df, DataFrame)
         # Should handle NaN group

@@ -1,6 +1,6 @@
 """Template-based text explanation generator using f-strings."""
 
-from typing import Any, Dict, Optional
+from typing import Any, ClassVar
 
 from mlexplainer.core.base_text_explainer import BaseTextExplainer
 
@@ -23,15 +23,25 @@ class TextExplainerTemplate(BaseTextExplainer):
     """
 
     # Template strings per language
-    TEMPLATES = {
-        "fr": """La probabilité de {target_name} est de {prediction:.1%}. Cette prédiction s'explique principalement par {features_list}.""",
-        "en": """The probability of {target_name} is {prediction:.1%}. This prediction is mainly explained by {features_list}.""",
+    TEMPLATES: ClassVar[dict[str, str]] = {
+        "fr": (
+            "La probabilité de {target_name} est de {prediction:.1%}. "
+            "Cette prédiction s'explique principalement par {features_list}."
+        ),
+        "en": (
+            "The probability of {target_name} is {prediction:.1%}. "
+            "This prediction is mainly explained by {features_list}."
+        ),
     }
 
-    FEATURE_TEMPLATES = {
+    FEATURE_TEMPLATES: ClassVar[dict[str, dict[str, str]]] = {
         "fr": {
-            "positive": "{feature_name} (valeur: {value}, contribution: +{contrib:.0%})",
-            "negative": "{feature_name} (valeur: {value}, contribution: -{contrib:.0%})",
+            "positive": (
+                "{feature_name} (valeur: {value}, contribution: +{contrib:.0%})"
+            ),
+            "negative": (
+                "{feature_name} (valeur: {value}, contribution: -{contrib:.0%})"
+            ),
         },
         "en": {
             "positive": "{feature_name} (value: {value}, contribution: +{contrib:.0%})",
@@ -40,7 +50,7 @@ class TextExplainerTemplate(BaseTextExplainer):
     }
 
     def __init__(
-        self, language: str = "fr", feature_name_mapping: Optional[Dict[str, str]] = None
+        self, language: str = "fr", feature_name_mapping: dict[str, str] | None = None
     ):
         """Initialize the template-based text explainer.
 
@@ -59,11 +69,11 @@ class TextExplainerTemplate(BaseTextExplainer):
     def generate_explanation(
         self,
         prediction: float,
-        contributions: Dict[str, float],
-        values: Dict[str, Any],
+        contributions: dict[str, float],
+        values: dict[str, Any],
         top_n: int = 3,
-        target_name: Optional[str] = None,
-        **kwargs: Any
+        target_name: str | None = None,
+        **kwargs: Any,  # noqa: ARG002 - part of BaseTextExplainer's interface
     ) -> str:
         """Generate a natural language explanation using templates.
 
@@ -141,6 +151,5 @@ class TextExplainerTemplate(BaseTextExplainer):
         else:
             conjunction = " et " if self.language == "fr" else " and "
             return (
-                ", ".join(feature_strings[:-1])
-                + f"{conjunction}{feature_strings[-1]}"
+                ", ".join(feature_strings[:-1]) + f"{conjunction}{feature_strings[-1]}"
             )

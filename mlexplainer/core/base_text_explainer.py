@@ -1,7 +1,7 @@
 """Base class for text explanation generation."""
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 class BaseTextExplainer(ABC):
@@ -31,11 +31,11 @@ class BaseTextExplainer(ABC):
     def generate_explanation(
         self,
         prediction: float,
-        contributions: Dict[str, float],
-        values: Dict[str, Any],
+        contributions: dict[str, float],
+        values: dict[str, Any],
         top_n: int = 3,
-        target_name: Optional[str] = None,
-        **kwargs: Any
+        target_name: str | None = None,
+        **kwargs: Any,
     ) -> str:
         """Generate a natural language explanation for a prediction.
 
@@ -55,8 +55,8 @@ class BaseTextExplainer(ABC):
         """
 
     def _rank_features_by_contribution(
-        self, contributions: Dict[str, float]
-    ) -> List[Dict[str, Any]]:
+        self, contributions: dict[str, float]
+    ) -> list[dict[str, Any]]:
         """Rank features by absolute contribution magnitude.
 
         Args:
@@ -81,13 +81,11 @@ class BaseTextExplainer(ABC):
             )
 
         # Sort by absolute contribution (descending)
-        return sorted(
-            feature_info, key=lambda x: x["abs_contribution"], reverse=True
-        )
+        return sorted(feature_info, key=lambda x: x["abs_contribution"], reverse=True)
 
     def _extract_top_features(
-        self, contributions: Dict[str, float], values: Dict[str, Any], top_n: int = 3
-    ) -> List[Dict[str, Any]]:
+        self, contributions: dict[str, float], values: dict[str, Any], top_n: int = 3
+    ) -> list[dict[str, Any]]:
         """Extract top N features with their values and contributions.
 
         Args:
@@ -110,7 +108,7 @@ class BaseTextExplainer(ABC):
             top_features.append(
                 {
                     "name": name,
-                    "value": values.get(name, None),
+                    "value": values.get(name),
                     "contribution": feature_info["contribution"],
                     "impact": feature_info["impact"],
                 }

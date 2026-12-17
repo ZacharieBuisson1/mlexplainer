@@ -5,9 +5,8 @@ import unittest
 import numpy as np
 import pandas as pd
 import pytest
-from xgboost import XGBClassifier
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.multiclass import OneVsRestClassifier
+from xgboost import XGBClassifier
 
 from mlexplainer.predictors import MultilabelMLPredictor
 
@@ -281,7 +280,8 @@ class TestMultilabelPredictorOneVsRest(unittest.TestCase):
         # True multilabel target (multiple labels can be true simultaneously)
         # Create binary matrix: [has_label_A, has_label_B, has_label_C]
         y_train_label_A = np.random.randint(0, 2, 100)
-        y_train_label_B = np.random.randint(0, 2, 100)
+        # Unused, but drawn to keep the seeded random sequence of this fixture.
+        _y_train_label_b = np.random.randint(0, 2, 100)
 
         # Train separate binary classifiers for each label
         base_classifier = XGBClassifier(random_state=42, n_estimators=10)
@@ -482,7 +482,7 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
         self.assertIn("mode must be 'llm' or 'template'", str(context.exception))
 
     def test_predict_with_text_explanation_default_parameters(self):
-        """Test prediction with default parameters (template mode for CI compatibility)."""
+        """Test prediction with default parameters (template mode, CI-friendly)."""
         predictor = MultilabelMLPredictor(
             self.model, self.x_train, label_names=self.label_names
         )

@@ -1,29 +1,30 @@
 """MultilabelMLExplainer for multilabel classification tasks.
-This module provides an implementation of the BaseMLExplainer for multilabel classification tasks,
-including methods to explain numerical and categorical features using SHAP values.
+This module provides an implementation of the BaseMLExplainer for multilabel
+classification tasks, including methods to explain numerical and categorical
+features using SHAP values.
 """
 
-from typing import Callable, List, Union
+from collections.abc import Callable
 
 import matplotlib.pyplot as plt
 from pandas import DataFrame, Series
 
 from mlexplainer.core import BaseMLExplainer
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
-from mlexplainer.visualization.streamlit_display import show_in_streamlit
-from mlexplainer.visualization import (
-    plot_feature_target_numerical_multilabel,
-    plot_feature_target_categorical_multilabel,
-    plot_shap_values_numerical_multilabel,
-    plot_shap_values_categorical_multilabel,
-)
 from mlexplainer.utils.data_processing import (
-    get_index_of_features,
     calculate_min_max_value,
+    get_index_of_features,
 )
 from mlexplainer.validation.feature_interpretation import (
     validate_single_feature_interpretation,
 )
+from mlexplainer.visualization import (
+    plot_feature_target_categorical_multilabel,
+    plot_feature_target_numerical_multilabel,
+    plot_shap_values_categorical_multilabel,
+    plot_shap_values_numerical_multilabel,
+)
+from mlexplainer.visualization.streamlit_display import show_in_streamlit
 
 
 class MultilabelMLExplainer(BaseMLExplainer):
@@ -33,7 +34,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         self,
         x_train: DataFrame,
         y_train: Series,
-        features: List[str],
+        features: list[str],
         model: Callable,
         global_explainer: bool = True,
         local_explainer: bool = True,
@@ -59,7 +60,8 @@ class MultilabelMLExplainer(BaseMLExplainer):
         """
         if y_train.nunique() < 2:
             raise ValueError(
-                "y_train must have at least two unique values for multilabel classification."
+                "y_train must have at least two unique values for multilabel "
+                "classification."
             )
 
         super().__init__(
@@ -77,9 +79,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         self.modalities = self.y_train.unique()
         self.ymean_train = self.y_train.mean()
 
-    def explain(
-        self, features_to_explain: Union[list[str], None] = None, **kwargs
-    ):
+    def explain(self, features_to_explain: list[str] | None = None, **kwargs):
         """Explain the features for multilabel classification.
         This method interprets the features based on the training data and SHAP values.
 
@@ -147,16 +147,14 @@ class MultilabelMLExplainer(BaseMLExplainer):
                 else:  # Single output - use as is
                     feature_shap_values = shap_values[:, feature_index]
 
-                feature_results[modality] = (
-                    validate_single_feature_interpretation(
-                        x_train=self.x_train,
-                        y_binary=y_binary,
-                        feature=feature,
-                        feature_shap_values=feature_shap_values,
-                        numerical_features=self.numerical_features,
-                        ymean_binary=ymean_binary,
-                        q=q,
-                    )
+                feature_results[modality] = validate_single_feature_interpretation(
+                    x_train=self.x_train,
+                    y_binary=y_binary,
+                    feature=feature,
+                    feature_shap_values=feature_shap_values,
+                    numerical_features=self.numerical_features,
+                    ymean_binary=ymean_binary,
+                    q=q,
                 )
 
             results[feature] = feature_results
@@ -185,10 +183,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         # Calculate relative importance
         mean_absolute_shap_values = absolute_shap_values.mean().sum()
         relative_importance = (
-            (
-                absolute_shap_values.mean().divide(mean_absolute_shap_values)
-                * 100
-            )
+            (absolute_shap_values.mean().divide(mean_absolute_shap_values) * 100)
             .reset_index(drop=False)
             .rename(columns={"index": "features", 0: "importances"})
             .sort_values(by="importances", ascending=True)
@@ -198,9 +193,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         fig, ax = plt.subplots(1, 1, figsize=figsize)
 
         # Plot with horizontal bar chart
-        ax.barh(
-            relative_importance["features"], relative_importance["importances"]
-        )
+        ax.barh(relative_importance["features"], relative_importance["importances"])
 
         # Set title and labels
         ax.set_title(
@@ -245,7 +238,6 @@ class MultilabelMLExplainer(BaseMLExplainer):
         ]
 
         for feature in numerical_features_to_explain:
-
             min_value_train, max_value_train = calculate_min_max_value(
                 self.x_train, feature
             )

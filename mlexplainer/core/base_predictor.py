@@ -5,7 +5,8 @@ providing SHAP-based feature contributions for individual observations.
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Dict, List, Optional, Union
+from collections.abc import Callable
+from typing import Any
 
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
@@ -32,23 +33,26 @@ class BaseMLPredictor(ABC):
         self,
         model: Callable,
         x_train: DataFrame,
-        pipeline: Optional[Pipeline] = None,
+        pipeline: Pipeline | None = None,
     ):
-        """Initialize the BaseMLPredictor with model, training data, and optional pipeline.
+        """Initialize the BaseMLPredictor with model, training data, and optional
+        pipeline.
 
         This class automatically detects:
-        - Feature names from the model (feature_names_in_, get_booster().feature_names, etc.)
+        - Feature names from the model (feature_names_in_, get_booster().feature_names,
+            etc.)
         - Feature types (categorical vs numerical) from model metadata
         - Required data transformations based on pipeline
 
         Args:
             model (Callable): The machine learning model to use for predictions.
                 Supports: XGBoost, LightGBM, CatBoost, scikit-learn models.
-            x_train (DataFrame): Training feature values (required for SHAP TreeExplainer).
+            x_train (DataFrame): Training feature values (required for SHAP
+                TreeExplainer).
                 This should be the PROCESSED data (after pipeline transformation).
-            pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for preprocessing
-                raw input data. If provided, raw observations will be transformed before
-                prediction and SHAP calculation.
+            pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for
+                preprocessing raw input data. If provided, raw observations will be
+                transformed before prediction and SHAP calculation.
 
         Raises:
             ValueError: If x_train is None.
@@ -69,14 +73,14 @@ class BaseMLPredictor(ABC):
         self.categorical_features = self._extract_categorical_features()
 
         # Split remaining features into numerical and string (based on x_train)
-        self.numerical_features: List[str] = [
+        self.numerical_features: list[str] = [
             col
             for col in self.features
             if col not in self.categorical_features
             and col in self.x_train.columns
             and self.x_train[col].dtype in [int, float]
         ]
-        self.string_features: List[str] = [
+        self.string_features: list[str] = [
             col
             for col in self.features
             if col not in self.categorical_features
@@ -84,7 +88,7 @@ class BaseMLPredictor(ABC):
             and self.x_train[col].dtype == "object"
         ]
 
-    def _extract_feature_names(self) -> List[str]:
+    def _extract_feature_names(self) -> list[str]:
         """Extract feature names from the model.
 
         Supports multiple model types:
@@ -109,14 +113,14 @@ class BaseMLPredictor(ABC):
                 booster = self.model.get_booster()
                 if hasattr(booster, "feature_names"):
                     return list(booster.feature_names)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # LightGBM specific
         if hasattr(self.model, "feature_name"):
             try:
                 return list(self.model.feature_name())
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # CatBoost specific
@@ -133,7 +137,7 @@ class BaseMLPredictor(ABC):
             "feature_name(), or feature_names_"
         )
 
-    def _extract_categorical_features(self) -> List[str]:
+    def _extract_categorical_features(self) -> list[str]:
         """Extract categorical feature names from the model metadata.
 
         Detects categorical features from:
@@ -158,7 +162,7 @@ class BaseMLPredictor(ABC):
                         if ftype == "c"
                     ]
                     return categorical_features
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # LightGBM: categorical_feature
@@ -168,13 +172,11 @@ class BaseMLPredictor(ABC):
                 if cat_features and cat_features != "auto":
                     # Can be indices or names
                     if isinstance(cat_features[0], int):
-                        categorical_features = [
-                            self.features[i] for i in cat_features
-                        ]
+                        categorical_features = [self.features[i] for i in cat_features]
                     else:
                         categorical_features = list(cat_features)
                     return categorical_features
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # CatBoost: cat_features_
@@ -182,7 +184,7 @@ class BaseMLPredictor(ABC):
             try:
                 categorical_features = list(self.model.cat_features_)
                 return categorical_features
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # Fallback: detect from x_train dtype
@@ -190,23 +192,24 @@ class BaseMLPredictor(ABC):
             categorical_features = [
                 col
                 for col in self.features
-                if col in self.x_train.columns
-                and self.x_train[col].dtype == "category"
+                if col in self.x_train.columns and self.x_train[col].dtype == "category"
             ]
 
         return categorical_features
 
     @abstractmethod
     def predict_with_contributions(
-        self, observation: Union[DataFrame, Dict[str, Any]], **kwargs: Any
-    ) -> Dict[str, Any]:
+        self, observation: DataFrame | dict[str, Any], **kwargs: Any
+    ) -> dict[str, Any]:
         """Make a prediction and calculate SHAP contributions for an observation.
 
         This method should be implemented in subclasses to provide specific prediction
-        logic and contribution calculation for different task types (binary, multilabel, etc.).
+        logic and contribution calculation for different task types (binary, multilabel,
+        etc.).
 
         Args:
-            observation (Union[DataFrame, Dict[str, Any]]): A single observation to predict on.
+            observation (Union[DataFrame, Dict[str, Any]]): A single observation to
+                predict on.
                 Can be:
                 - DataFrame with 1 row (raw or processed depending on pipeline)
                 - Dict with feature names as keys (will be converted to DataFrame)
@@ -217,16 +220,18 @@ class BaseMLPredictor(ABC):
             Dict[str, Any]: A dictionary containing:
                 - 'prediction': The model's prediction (float or array)
                 - 'base_value': The expected value from SHAP (baseline)
-                - 'contributions': Dict mapping feature names to their SHAP contributions
-                - 'contributions_pct': Dict mapping feature names to their relative contributions (%)
+                - 'contributions': Dict mapping feature names to their SHAP
+                    contributions
+                - 'contributions_pct': Dict mapping feature names to their relative
+                    contributions (%)
 
         Raises:
             ValueError: If observation format is invalid.
         """
 
     def _prepare_observation(
-        self, observation: Union[DataFrame, Dict[str, Any]]
-    ) -> tuple[DataFrame, Dict[str, Any], Dict[str, Any]]:
+        self, observation: DataFrame | dict[str, Any]
+    ) -> tuple[DataFrame, dict[str, Any], dict[str, Any]]:
         """Prepare and validate observation data for prediction.
 
         This method:
@@ -242,7 +247,8 @@ class BaseMLPredictor(ABC):
             tuple: A tuple containing:
                 - DataFrame: Processed observation ready for prediction (1 row)
                 - Dict[str, Any]: Values before processing (all input columns)
-                - Dict[str, Any]: Values after processing (only model features used for prediction)
+                - Dict[str, Any]: Values after processing (only model features used for
+                    prediction)
 
         Raises:
             ValueError: If observation format is invalid or transformation fails.
@@ -262,11 +268,12 @@ class BaseMLPredictor(ABC):
                 f"observation must contain exactly 1 row, got {len(observation)} rows."
             )
 
-        # Store values before processing - ALL input columns (convert to regular dict with Python native types)
+        # Store values before processing - ALL input columns (convert to regular dict
+        # with Python native types)
         # Ensure keys are Python strings (not numpy.str_)
         values_before = {
             str(col): observation[col].iloc[0].item()
-            if hasattr(observation[col].iloc[0], 'item')
+            if hasattr(observation[col].iloc[0], "item")
             else observation[col].iloc[0]
             for col in observation.columns
         }
@@ -282,9 +289,7 @@ class BaseMLPredictor(ABC):
                         observation_processed, columns=self.features
                     )
             except Exception as e:
-                raise ValueError(
-                    f"Pipeline transformation failed: {str(e)}"
-                ) from e
+                raise ValueError(f"Pipeline transformation failed: {e!s}") from e
         else:
             observation_processed = observation.copy()
 
@@ -296,12 +301,13 @@ class BaseMLPredictor(ABC):
         # Validate features in processed observation
         self._validate_observation(observation_processed)
 
-        # Store values after processing - ONLY model features (convert to regular dict with Python native types)
+        # Store values after processing - ONLY model features (convert to regular dict
+        # with Python native types)
         # This filters out any intermediate columns created during preprocessing
         # Ensure keys are Python strings (not numpy.str_)
         values_after = {
             str(col): observation_processed[col].iloc[0].item()
-            if hasattr(observation_processed[col].iloc[0], 'item')
+            if hasattr(observation_processed[col].iloc[0], "item")
             else observation_processed[col].iloc[0]
             for col in self.features
             if col in observation_processed.columns
@@ -321,25 +327,23 @@ class BaseMLPredictor(ABC):
         observation = observation.copy()
 
         for feature in self.categorical_features:
-            if feature in observation.columns:
-                # Convert to category dtype if not already
-                if observation[feature].dtype != "category":
-                    # Get categories from x_train if available
-                    if (
-                        feature in self.x_train.columns
-                        and self.x_train[feature].dtype == "category"
-                    ):
-                        categories = self.x_train[feature].cat.categories
-                        observation[feature] = observation[feature].astype(
-                            "category"
-                        )
-                        observation[feature] = observation[feature].cat.set_categories(
-                            categories
-                        )
-                    else:
-                        observation[feature] = observation[feature].astype(
-                            "category"
-                        )
+            # Convert to category dtype if not already
+            if (
+                feature in observation.columns
+                and observation[feature].dtype != "category"
+            ):
+                # Get categories from x_train if available
+                if (
+                    feature in self.x_train.columns
+                    and self.x_train[feature].dtype == "category"
+                ):
+                    categories = self.x_train[feature].cat.categories
+                    observation[feature] = observation[feature].astype("category")
+                    observation[feature] = observation[feature].cat.set_categories(
+                        categories
+                    )
+                else:
+                    observation[feature] = observation[feature].astype("category")
 
         return observation
 
@@ -355,5 +359,6 @@ class BaseMLPredictor(ABC):
         missing_features = set(self.features) - set(observation.columns)
         if missing_features:
             raise ValueError(
-                f"Processed observation is missing required features: {missing_features}"
+                "Processed observation is missing required features: "
+                f"{missing_features}"
             )

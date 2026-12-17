@@ -3,14 +3,13 @@
 import json
 import os
 
+import streamlit as st
 from numpy import nan
 from pandas import DataFrame, read_csv
 from sklearn.preprocessing import LabelEncoder
-import streamlit as st
 from xgboost import XGBClassifier
 
 from mlexplainer.predictors import MultilabelMLPredictor
-
 
 st.set_page_config(
     page_title="Multilabel Text Explanation - MLExplainer Demo", page_icon="💬"
@@ -426,7 +425,7 @@ def main():
                             st.json(result)
 
                     except Exception as e:
-                        st.error(f"Error during prediction: {str(e)}")
+                        st.error(f"Error during prediction: {e!s}")
                         if mode == "llm":
                             st.warning(
                                 "⚠️ LLM mode requires downloading a 3GB model. "
