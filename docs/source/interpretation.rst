@@ -21,7 +21,13 @@ next to the value.
 Base class
 ----------
 
-.. automodule:: mlexplainer.core.base_text_explainer
+:class:`~mlexplainer.interpretation.BaseTextExplainer` moved from ``mlexplainer.core``
+to ``mlexplainer.interpretation`` in 1.2.0. The old imports,
+``from mlexplainer.core import BaseTextExplainer`` and
+``mlexplainer.core.base_text_explainer``, still work until 2.0.0 and emit a
+``DeprecationWarning``.
+
+.. automodule:: mlexplainer.interpretation.base
    :members:
    :undoc-members:
    :show-inheritance:
