@@ -1,62 +1,41 @@
-"""Feature interpretation validation functions.
+"""Consistency between target rates and SHAP values, group by group.
 
-This module provides core validation functions to check interpretation consistency
-between actual target rates and SHAP values for different feature types.
+The core of ``correctness_features()``: each feature is cut into groups by
+:func:`~mlexplainer.utils.quantiles.assign_groups` (or modality by modality),
+then a ``groupby`` gives the target rate and the mean SHAP value of each group.
 """
 
 from typing import Any
 
-from numpy import (
-    asarray,
-    concatenate,
-    flatnonzero,
-    full,
-    inf,
-    isnan,
-    nan,
-    ndarray,
-    where,
-)
+from numpy import argsort, asarray, full, inf, isnan, nan, ndarray, sign, where
+from numpy.typing import ArrayLike
 from pandas import DataFrame, Index, MultiIndex, Series, concat, factorize, isna
 
-from mlexplainer._deprecation import warn_deprecated
-from mlexplainer.utils.quantiles import (
-    QuantileSpec,
-    assign_groups,
-    uses_quantile_groups,
-)
+from mlexplainer.utils.quantiles import QuantileSpec, assign_groups
 
 CONSISTENCY_COLUMNS = ["lower", "upper", "target_rate", "shap_mean", "n", "consistent"]
-"""Columns of the DataFrame returned by ``correctness_features(as_frame=True)``."""
+"""Columns of the DataFrame returned by ``correctness_features()``."""
 
-LegacyMatches = list[tuple[str, str, bool]] | list[tuple[Any, bool]]
-
-
-def _direction(value: float) -> str:
-    """Sign of a value as an interpretation: above, below or neutral."""
-    return "above" if value > 0 else "below" if value < 0 else "neutral"
+MIGRATION_GUIDE = "https://mlexplainer.readthedocs.io/en/latest/migration.html"
 
 
 def _group_stats(
-    groups: Any, y_binary: Series, feature_shap_values: Any, ymean_binary: float
+    groups: ArrayLike, y_binary: Series, shap_values: ArrayLike, ymean: float
 ) -> DataFrame:
-    """Target rate, mean SHAP value, size and consistency, group by group.
+    """Target rate, mean SHAP value, size and consistency of each group.
 
-    The target rate of a group is compared with the global mean of the target,
-    its mean SHAP value with 0. Missing groups (NaN) form a group of their own.
     Rows are matched by position: the SHAP values come from an array aligned on
-    the rows of x_train.
-
-    Returns:
-        DataFrame: Columns target_rate, shap_mean, n and consistent, indexed by
-        group, in sorted order with the missing group last.
+    the rows of x_train. Missing groups (NaN) form a group of their own, and
+    the groups come sorted, the missing one last. A group is consistent when
+    its target rate, compared with ymean, and its mean SHAP value, compared
+    with 0, have the same sign (both 0 included).
     """
     stats = (
         DataFrame(
             {
                 "group": asarray(groups),
-                "target": asarray(y_binary),
-                "shap": asarray(feature_shap_values),
+                "target": asarray(y_binary, dtype=float),
+                "shap": asarray(shap_values, dtype=float),
             }
         )
         .groupby("group", dropna=False, sort=True)
@@ -66,142 +45,94 @@ def _group_stats(
             n=("target", "size"),
         )
     )
-    observed = (stats["target_rate"] - ymean_binary).map(_direction)
-    explained = stats["shap_mean"].map(_direction)
-    return stats.astype(
-        {"target_rate": float, "shap_mean": float, "n": "int64"}
-    ).assign(consistent=(observed == explained).astype(bool))
+    consistent = sign(stats["target_rate"] - ymean) == sign(stats["shap_mean"])
+    return stats.astype({"n": "int64"}).assign(consistent=consistent.astype(bool))
 
 
-def _unique_labels(labels: list[str], fallback: list[str]) -> list[str]:
-    """labels if they are unique, else fallback (labels at full precision)."""
-    return labels if len(set(labels)) == len(labels) else fallback
+def _with_groups(
+    stats: DataFrame, labels: list[Any], lower: ArrayLike, upper: ArrayLike
+) -> DataFrame:
+    """stats with its bounds, in the columns CONSISTENCY_COLUMNS, indexed by labels."""
+    frame = stats.assign(lower=lower, upper=upper)[CONSISTENCY_COLUMNS]
+    frame.index = Index(labels, dtype=object, name="group")
+    return frame
 
 
-def _round(value: float) -> str:
-    """Bound as printed by the legacy format: rounded to 3 decimals."""
-    return str(round(float(value), 3))
+def _text(value: float, exact: bool) -> str:
+    """A bound as printed in a label: rounded to 3 decimals, or exact."""
+    return repr(float(value)) if exact else str(round(float(value), 3))
 
 
-def _numerical_groups(
+def _labels(lower: ndarray, upper: ndarray, intervals: bool) -> list[str]:
+    """Labels of the non-missing groups, rounded unless that merges two of them.
+
+    An interval reads ``"[a, b]"`` for the first group, then ``"(a, b]"``: the
+    first group includes the minimum, the others exclude their lower bound. A
+    group of a feature grouped value by value reads as its value.
+    """
+    for exact in (False, True):
+        if intervals:
+            labels = [
+                f"{'[' if i == 0 else '('}{_text(lo, exact)}, {_text(up, exact)}]"
+                for i, (lo, up) in enumerate(zip(lower, upper, strict=True))
+            ]
+        else:
+            labels = [_text(value, exact) for value in upper]
+        if len(set(labels)) == len(labels):
+            break
+    return labels
+
+
+def _numerical_frame(
     values: Series,
     y_binary: Series,
-    feature_shap_values: Any,
-    ymean_binary: float,
+    shap_values: ArrayLike,
+    ymean: float,
     q: QuantileSpec,
     threshold_nb_values: float,
 ) -> DataFrame:
-    """Groups of a numerical feature: the groups of group_values.
-
-    The missing group comes first, then the groups in increasing order.
-    """
-    groups, _ = assign_groups(values, q, threshold_nb_values)
-    stats = _group_stats(groups, y_binary, feature_shap_values, ymean_binary)
-
+    """Groups of a numerical feature: the missing one, then in increasing order."""
+    groups, used_q = assign_groups(values, q, threshold_nb_values)
+    stats = _group_stats(
+        groups.to_numpy(dtype=float, na_value=nan), y_binary, shap_values, ymean
+    )
     keys = stats.index.to_numpy(dtype=float)
-    is_missing = isnan(keys)
-    # missing values first, as in the output of group_values
-    stats = stats.iloc[concatenate([flatnonzero(is_missing), flatnonzero(~is_missing)])]
-    present = keys[~is_missing]
+    # missing group first (stable sort: the other groups keep their order)
+    order = argsort(~isnan(keys), kind="stable")
+    stats, keys = stats.iloc[order], keys[order]
 
-    if uses_quantile_groups(values, q, threshold_nb_values):
-        # a quantile group spans from the upper bound of the previous group
-        # (the minimum for the first one) to its own upper bound (the maximum
-        # for the last one, whose upper bound is inf)
-        lower_bounds: ndarray = asarray([values.min(), *present[:-1]], dtype=float)
-        upper_bounds = where(present == inf, values.max(), present).astype(float)
-        # the first group includes the minimum, the others exclude their lower bound
-        brackets = ["[" if i == 0 else "(" for i in range(present.size)]
-        labels = _unique_labels(
-            [
-                f"{b}{_round(lo)}, {_round(up)}]"
-                for b, lo, up in zip(brackets, lower_bounds, upper_bounds, strict=True)
-            ],
-            [
-                f"{b}{float(lo)!r}, {float(up)!r}]"
-                for b, lo, up in zip(brackets, lower_bounds, upper_bounds, strict=True)
-            ],
-        )
-    else:
-        lower_bounds = upper_bounds = present
-        labels = _unique_labels(
-            [_round(v) for v in present], [repr(float(v)) for v in present]
-        )
+    n_missing = int(isnan(keys).sum())
+    upper = keys[n_missing:]
+    lower = upper
+    if used_q is not None:
+        # a quantile group spans from the upper bound of the previous one (the
+        # minimum for the first one) to its own (the maximum for the last one,
+        # whose upper bound is inf)
+        lower = asarray([values.min(), *upper[:-1]], dtype=float)
+        upper = where(upper == inf, values.max(), upper).astype(float)
 
-    n_missing = int(is_missing.sum())
-    stats.insert(0, "lower", concatenate([full(n_missing, nan), lower_bounds]))
-    stats.insert(1, "upper", concatenate([full(n_missing, nan), upper_bounds]))
-    stats.index = Index([nan] * n_missing + labels, dtype=object, name="group")
-    return stats
+    missing = full(n_missing, nan)
+    return _with_groups(
+        stats,
+        [nan] * n_missing + _labels(lower, upper, intervals=used_q is not None),
+        [*missing, *lower],
+        [*missing, *upper],
+    )
 
 
-def _categorical_groups(
-    values: Series,
-    y_binary: Series,
-    feature_shap_values: Any,
-    ymean_binary: float,
-) -> tuple[DataFrame, list[Any]]:
-    """Groups of a categorical feature, modality by modality.
+def _categorical_frame(
+    values: Series, y_binary: Series, shap_values: ArrayLike, ymean: float
+) -> DataFrame:
+    """Groups of a categorical feature: its modalities in order of appearance.
 
-    Missing values (NaN, None, pd.NA) form a modality of their own. The
-    modalities come in order of appearance.
-
-    Returns:
-        DataFrame: One row per modality, labelled by the modality as a string.
-        list: The modalities themselves, in the same order.
+    Missing values (NaN, None, pd.NA) form a modality of their own.
     """
-    # codes in order of appearance, with one code for all missing values
-    codes, uniques = factorize(values, use_na_sentinel=False)
-    stats = _group_stats(codes, y_binary, feature_shap_values, ymean_binary)
-
-    # the missing modality keeps the key that values.unique() gives it
-    missing_key = next((v for v in values.unique() if isna(v)), None)
-    keys = [missing_key if isna(u) else u for u in uniques]
-
-    stats = stats.loc[list(range(len(keys)))]
-    stats.insert(0, "lower", full(len(keys), nan))
-    stats.insert(1, "upper", full(len(keys), nan))
-    stats.index = Index(
-        [nan if isna(k) else str(k) for k in keys], dtype=object, name="group"
-    )
-    return stats, keys
-
-
-def _feature_groups(
-    x_train: DataFrame,
-    y_binary: Series,
-    feature: str,
-    feature_shap_values: ndarray | Series,
-    numerical_features: list[str],
-    ymean_binary: float,
-    q: QuantileSpec,
-    threshold_nb_values: float,
-) -> tuple[DataFrame, LegacyMatches]:
-    """Groups of a feature, as a DataFrame and in the legacy format of tuples."""
-    if feature in numerical_features:
-        frame = _numerical_groups(
-            x_train[feature],
-            y_binary,
-            feature_shap_values,
-            ymean_binary,
-            q,
-            threshold_nb_values,
-        )
-        legacy: LegacyMatches = [
-            ("missing", "missing", bool(c))
-            if isna(lo)
-            else (_round(lo), _round(up), bool(c))
-            for lo, up, c in zip(
-                frame["lower"], frame["upper"], frame["consistent"], strict=True
-            )
-        ]
-        return frame, legacy
-
-    frame, keys = _categorical_groups(
-        x_train[feature], y_binary, feature_shap_values, ymean_binary
-    )
-    legacy = [(k, bool(c)) for k, c in zip(keys, frame["consistent"], strict=True)]
-    return frame, legacy
+    # one code per modality in order of appearance, missing values included
+    codes, modalities = factorize(values, use_na_sentinel=False)
+    stats = _group_stats(codes, y_binary, shap_values, ymean)
+    labels = [nan if isna(m) else str(m) for m in modalities]
+    bounds = full(len(labels), nan)
+    return _with_groups(stats, labels, bounds, bounds)
 
 
 def feature_consistency_frame(
@@ -211,14 +142,15 @@ def feature_consistency_frame(
     feature_shap_values: ndarray | Series,
     numerical_features: list[str],
     ymean_binary: float,
-    q: QuantileSpec = None,
+    q: QuantileSpec = "auto",
     threshold_nb_values: int = 15,
 ) -> DataFrame:
     """Target rate and mean SHAP value of every group of a feature.
 
-    The groups and the consistency rule are those of
-    validate_single_feature_interpretation, which derives its tuples from this
-    DataFrame.
+    A numerical feature is cut by
+    :func:`~mlexplainer.utils.quantiles.assign_groups`, the groups of the
+    plots of ``explain()``; a categorical feature is grouped modality by
+    modality. Missing values form a group of their own.
 
     Args:
         x_train (DataFrame): Training feature values.
@@ -228,9 +160,10 @@ def feature_consistency_frame(
             order of the rows of x_train.
         numerical_features (list[str]): List of numerical feature names.
         ymean_binary (float): Mean of the binary target values.
-        q (int | "auto" | None): Number of quantiles for continuous features, or
-            "auto" to choose it with auto_quantiles. If None, each distinct
-            value is a group of its own. Defaults to None.
+        q (int | "auto" | None): Number of quantiles for numerical features,
+            or "auto" (or None) to choose it per feature with
+            :func:`~mlexplainer.utils.quantiles.auto_quantiles`. Defaults to
+            "auto".
         threshold_nb_values (int): Up to this number of distinct values, a
             numerical feature is grouped value by value. Defaults to 15.
 
@@ -238,8 +171,9 @@ def feature_consistency_frame(
         DataFrame: One row per group, indexed by ``group``, a string label: the
         interval of a quantile group (``"[a, b]"`` for the first one, then
         ``"(a, b]"``), the value of a numerical feature grouped value by
-        value, or the modality of a categorical feature. The missing group is
-        labelled NaN. Columns:
+        value, or the modality of a categorical feature. Bounds and values are
+        rounded to 3 decimals, unless that gives two groups the same label.
+        The missing group is labelled NaN. Columns:
 
         - ``lower`` and ``upper`` (float): bounds of the group, NaN for a
           categorical or a missing group;
@@ -253,18 +187,21 @@ def feature_consistency_frame(
         Numerical features list the missing group first, then the groups in
         increasing order; categorical features list the modalities in order of
         appearance.
+
+    Raises:
+        ValueError: If q is not a positive integer, "auto" or None.
     """
-    frame, _ = _feature_groups(
-        x_train,
-        y_binary,
-        feature,
-        feature_shap_values,
-        numerical_features,
-        ymean_binary,
-        q,
-        threshold_nb_values,
-    )
-    return frame
+    values = x_train[feature]
+    if feature in numerical_features:
+        return _numerical_frame(
+            values,
+            y_binary,
+            feature_shap_values,
+            ymean_binary,
+            q,
+            threshold_nb_values,
+        )
+    return _categorical_frame(values, y_binary, feature_shap_values, ymean_binary)
 
 
 def concat_consistency_frames(
@@ -283,131 +220,56 @@ def concat_consistency_frames(
         CONSISTENCY_COLUMNS. Empty, with the same index levels and columns,
         when there is no frame.
     """
-    if frames:
-        result = concat(frames, names=names)
-        # Levels of the keys in order of appearance, not sorted: the index stays
-        # lexsorted on them, and frame.loc[(class, feature)] raises no
-        # PerformanceWarning. The groups keep their order, which is not sorted.
-        index = result.index
-        levels: list[Index] = []
-        codes: list[Any] = []
-        for i in range(len(names)):
-            level_codes, uniques = factorize(index.get_level_values(i))
-            levels.append(Index(uniques))
-            codes.append(level_codes)
-        result.index = MultiIndex(
-            levels=[*levels, index.levels[-1]],
-            codes=[*codes, index.codes[-1]],
-            names=index.names,
+    if not frames:
+        empty = DataFrame(
+            {
+                column: Series(dtype=dtype)
+                for column, dtype in zip(
+                    CONSISTENCY_COLUMNS,
+                    [float, float, float, float, "int64", bool],
+                    strict=True,
+                )
+            }
         )
-        return result
+        empty.index = MultiIndex.from_arrays(
+            [[] for _ in range(len(names) + 1)], names=[*names, "group"]
+        )
+        return empty
 
-    empty = DataFrame(
-        {
-            "lower": Series(dtype=float),
-            "upper": Series(dtype=float),
-            "target_rate": Series(dtype=float),
-            "shap_mean": Series(dtype=float),
-            "n": Series(dtype="int64"),
-            "consistent": Series(dtype=bool),
-        }
+    result = concat(frames, names=names)
+    # Levels of the keys in order of appearance, not sorted: the index stays
+    # lexsorted on them, and frame.loc[(class, feature)] raises no
+    # PerformanceWarning. The groups keep their order, which is not sorted.
+    index = result.index
+    level_codes = [factorize(index.get_level_values(i)) for i in range(len(names))]
+    result.index = MultiIndex(
+        levels=[*(Index(uniques) for _, uniques in level_codes), index.levels[-1]],
+        codes=[*(codes for codes, _ in level_codes), index.codes[-1]],
+        names=index.names,
     )
-    empty.index = MultiIndex.from_arrays(
-        [[] for _ in range(len(names) + 1)], names=[*names, "group"]
-    )
-    return empty
+    return result
 
 
-def warn_legacy_correctness(q: QuantileSpec, as_frame: bool | None) -> None:
-    """FutureWarning of correctness_features() for a behaviour that changes in 2.0.
+def reject_removed_arguments(kwargs: dict[str, Any]) -> None:
+    """TypeError for an argument that correctness_features() no longer takes.
 
-    Two behaviours change in 2.0.0 (#59): the result becomes a DataFrame, and
-    ``q=None`` means ``q="auto"`` instead of grouping value by value. The
-    warning names the ones the call relies on: ``as_frame`` omitted, ``q``
-    left to None. ``correctness_features(q="auto", as_frame=True)`` (or any
-    explicit q) runs without warning.
+    ``as_frame`` was removed in 2.0.0 (#59): the result is always a DataFrame.
+    Any other unknown argument gets the usual message of Python.
 
     Args:
-        q (int | "auto" | None): The q passed to correctness_features().
-        as_frame (bool | None): The as_frame passed to correctness_features().
+        kwargs (dict): The extra keyword arguments of correctness_features().
+
+    Raises:
+        TypeError: If kwargs is not empty.
     """
-    changes = []
-    if as_frame is None:
-        changes.append(
-            "return a DataFrame indexed by (feature, group) instead of a dict of "
-            "tuples: pass as_frame=True to adopt it now, or as_frame=False to "
-            "keep the dict"
+    if "as_frame" in kwargs:
+        raise TypeError(
+            "correctness_features() no longer takes as_frame: since mlexplainer "
+            "2.0.0 it always returns a DataFrame indexed by (feature, group). "
+            f"Remove the argument; see {MIGRATION_GUIDE}"
         )
-    if q is None:
-        changes.append(
-            'treat q=None as q="auto" (quantiles chosen from the size of the '
-            'data) instead of one group per distinct value: pass q="auto" to '
-            "adopt it now, or an explicit number of quantiles"
+    if kwargs:
+        raise TypeError(
+            "correctness_features() got an unexpected keyword argument "
+            f"{next(iter(kwargs))!r}"
         )
-    if changes:
-        warn_deprecated(
-            "In mlexplainer 2.0.0, correctness_features() will "
-            + "; it will also ".join(changes)
-            + ".",
-            category=FutureWarning,
-        )
-
-
-def validate_single_feature_interpretation(
-    x_train: DataFrame,
-    y_binary: Series,
-    feature: str,
-    feature_shap_values: ndarray | Series,
-    numerical_features: list[str],
-    ymean_binary: float,
-    q: QuantileSpec = None,
-    threshold_nb_values: int = 15,
-) -> LegacyMatches:
-    """Validate interpretation consistency between actual target rates and SHAP
-    values for a single feature.
-
-    This function compares feature impact by analyzing:
-
-    - For continuous features: divides values into quantiles and compares target
-      rates vs SHAP values
-    - For discrete features: compares target rates by category vs SHAP values
-    - Handles missing values as a separate category
-
-    A group is consistent when its target rate is above (below) the global mean
-    of the target and its mean SHAP value is above (below) 0, or when both are
-    equal to their reference.
-
-    Args:
-        x_train (DataFrame): Training feature values.
-        y_binary (Series): Binary target values (0/1).
-        feature (str): The feature name to validate.
-        feature_shap_values (ndarray | Series): SHAP values for the feature, in the
-            order of the rows of x_train.
-        numerical_features (List[str]): List of numerical feature names.
-        ymean_binary (float): Mean of the binary target values.
-        q (int | "auto" | None): Number of quantiles for continuous features, or
-            "auto" to choose it with auto_quantiles. If None, each distinct
-            value is a group of its own. Defaults to None.
-        threshold_nb_values (int): Threshold for number of unique values to decide
-            grouping method. Defaults to 15.
-
-    Returns:
-        List[Tuple]: List of tuples with validation results for each group/category.
-            For continuous features: (start_interval, end_interval, is_consistent),
-            missing values first as ("missing", "missing", is_consistent), then
-            the groups in increasing order. The groups are the ones of
-            group_values.
-            For categorical features: (category_value, is_consistent), in order of
-            appearance, missing values included.
-    """
-    _, legacy = _feature_groups(
-        x_train,
-        y_binary,
-        feature,
-        feature_shap_values,
-        numerical_features,
-        ymean_binary,
-        q,
-        threshold_nb_values,
-    )
-    return legacy

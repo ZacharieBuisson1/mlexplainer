@@ -1,7 +1,13 @@
 """Module for validation functions in ML Explainer."""
 
-from .feature_interpretation import validate_single_feature_interpretation
+from .feature_interpretation import (
+    CONSISTENCY_COLUMNS,
+    concat_consistency_frames,
+    feature_consistency_frame,
+)
 
 __all__ = [
-    "validate_single_feature_interpretation",
+    "CONSISTENCY_COLUMNS",
+    "concat_consistency_frames",
+    "feature_consistency_frame",
 ]

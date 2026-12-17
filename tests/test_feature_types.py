@@ -105,8 +105,8 @@ class _Explainer(BaseMLExplainer):
     def explain(self, **kwargs):
         return None
 
-    def correctness_features(self, q=None, *, as_frame=None):
-        return {}
+    def correctness_features(self, q="auto", **kwargs):
+        return pd.DataFrame()
 
 
 @pytest.mark.parametrize("case", list(DTYPE_CASES))
@@ -235,6 +235,9 @@ def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
     # one figure for the global importance, one per explained feature
     assert spy.call_count == 3
 
-    # numerical features are validated by intervals (3-tuples)
-    results = explainer.correctness_features(q=4, as_frame=False)
-    assert all(len(group) == 3 for group in results["a"])
+    # numerical features are validated by intervals: bounds on every group but
+    # the missing one
+    groups = explainer.correctness_features(q=4).loc["a"]
+    present = groups[groups.index.notna()]
+    assert present[["lower", "upper"]].notna().all().all()
+    assert groups.index.isna().sum() == (1 if dtype.endswith("with NA") else 0)

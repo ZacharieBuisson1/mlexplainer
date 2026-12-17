@@ -85,11 +85,11 @@ def test_binary_explainer_with_unnamed_or_homonym_target(name):
     explainer = BinaryMLExplainer(
         x_train=x.copy(), y_train=y, features=["c", "v"], model=model
     )
-    results = explainer.correctness_features(q=5, as_frame=False)
+    results = explainer.correctness_features(q=5)
     with patch("matplotlib.pyplot.show"):
         explainer.explain(show=True)
 
     # modality "a" always has the positive class: above the mean, and the model
     # learnt it
-    assert dict(results["c"])["a"] is True
-    assert [consistent for *_, consistent in results["v"]][-1] is True
+    assert results.loc[("c", "a"), "consistent"]
+    assert results.loc["v", "consistent"].iloc[-1]
