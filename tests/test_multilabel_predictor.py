@@ -1,4 +1,8 @@
-"""Tests for MultilabelMLPredictor class with different ML frameworks."""
+"""Tests for MulticlassMLPredictor with different ML frameworks.
+
+The 2.0 output only: the classes under "labels", the values of the observation at
+the root. Additivity per framework is checked in test_predictors_2_0.py.
+"""
 
 import unittest
 
@@ -8,17 +12,13 @@ import pytest
 from sklearn.ensemble import RandomForestClassifier
 from xgboost import XGBClassifier
 
-from mlexplainer.predictors.multilabel_predictor import MultilabelMLPredictor
+from mlexplainer.predictors import MulticlassMLPredictor
 
-# These tests cover the deprecated alias and its 1.x output (labels at the root);
-# MulticlassMLPredictor and the 2.0 output are covered in test_api_2_0.py.
-pytestmark = pytest.mark.filterwarnings(
-    "ignore:MultilabelMLPredictor is deprecated:DeprecationWarning"
-)
+ROOT_KEYS = ["labels", "values_before_processing", "values_after_processing"]
 
 
 class TestMultilabelPredictorXGBoost(unittest.TestCase):
-    """Test suite for MultilabelMLPredictor with XGBoost (multiclass)."""
+    """Test suite for MulticlassMLPredictor with XGBoost (multiclass)."""
 
     def setUp(self):
         """Set up test fixtures with XGBoost multiclass model."""
@@ -46,7 +46,7 @@ class TestMultilabelPredictorXGBoost(unittest.TestCase):
 
     def test_xgboost_multiclass_initialization(self):
         """Test initialization with XGBoost multiclass model."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -57,7 +57,7 @@ class TestMultilabelPredictorXGBoost(unittest.TestCase):
 
     def test_xgboost_multiclass_predict_with_contributions(self):
         """Test prediction and contributions with XGBoost multiclass."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -66,10 +66,11 @@ class TestMultilabelPredictorXGBoost(unittest.TestCase):
 
         # Check result is dict with label names as keys + processing values
         self.assertIsInstance(result, dict)
-        self.assertEqual(len(result), 5)  # 3 labels + 2 processing values
-        self.assertIn("Class_A", result)
-        self.assertIn("Class_B", result)
-        self.assertIn("Class_C", result)
+        self.assertEqual(list(result), ROOT_KEYS)
+        self.assertEqual(list(result["labels"]), self.label_names)
+        self.assertIn("Class_A", result["labels"])
+        self.assertIn("Class_B", result["labels"])
+        self.assertIn("Class_C", result["labels"])
 
         # Check processing values at root level
         self.assertIn("values_before_processing", result)
@@ -77,7 +78,7 @@ class TestMultilabelPredictorXGBoost(unittest.TestCase):
 
         # Check structure for each label
         for label_name in self.label_names:
-            label_result = result[label_name]
+            label_result = result["labels"][label_name]
             self.assertIn("prediction", label_result)
             self.assertIn("contributions", label_result)
 
@@ -92,19 +93,19 @@ class TestMultilabelPredictorXGBoost(unittest.TestCase):
 
     def test_xgboost_multiclass_without_label_names(self):
         """Test multiclass prediction without explicit label names."""
-        predictor = MultilabelMLPredictor(self.model, x_train=self.x_train)
+        predictor = MulticlassMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "score": 0.75}
         result = predictor.predict_with_contributions(observation)
 
         # Should auto-generate label names
-        self.assertIn("label_0", result)
-        self.assertIn("label_1", result)
-        self.assertIn("label_2", result)
+        self.assertIn("label_0", result["labels"])
+        self.assertIn("label_1", result["labels"])
+        self.assertIn("label_2", result["labels"])
 
 
 class TestMultilabelPredictorLightGBM(unittest.TestCase):
-    """Test suite for MultilabelMLPredictor with LightGBM (multiclass)."""
+    """Test suite for MulticlassMLPredictor with LightGBM (multiclass)."""
 
     def setUp(self):
         """Set up test fixtures with LightGBM multiclass model."""
@@ -134,7 +135,7 @@ class TestMultilabelPredictorLightGBM(unittest.TestCase):
 
     def test_lightgbm_multiclass_initialization(self):
         """Test initialization with LightGBM multiclass model."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -145,7 +146,7 @@ class TestMultilabelPredictorLightGBM(unittest.TestCase):
 
     def test_lightgbm_multiclass_predict_with_contributions(self):
         """Test prediction and contributions with LightGBM multiclass."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -153,15 +154,16 @@ class TestMultilabelPredictorLightGBM(unittest.TestCase):
         result = predictor.predict_with_contributions(observation)
 
         # Check result structure
-        self.assertEqual(len(result), 5)  # n_labels + 2 processing values
+        self.assertEqual(list(result), ROOT_KEYS)
+        self.assertEqual(list(result["labels"]), self.label_names)
         for label_name in self.label_names:
-            self.assertIn(label_name, result)
-            self.assertIn("prediction", result[label_name])
-            self.assertIn("contributions", result[label_name])
+            self.assertIn(label_name, result["labels"])
+            self.assertIn("prediction", result["labels"][label_name])
+            self.assertIn("contributions", result["labels"][label_name])
 
 
 class TestMultilabelPredictorCatBoost(unittest.TestCase):
-    """Test suite for MultilabelMLPredictor with CatBoost (multiclass)."""
+    """Test suite for MulticlassMLPredictor with CatBoost (multiclass)."""
 
     def setUp(self):
         """Set up test fixtures with CatBoost multiclass model."""
@@ -194,7 +196,7 @@ class TestMultilabelPredictorCatBoost(unittest.TestCase):
 
     def test_catboost_multiclass_initialization(self):
         """Test initialization with CatBoost multiclass model."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -205,7 +207,7 @@ class TestMultilabelPredictorCatBoost(unittest.TestCase):
 
     def test_catboost_multiclass_predict_with_contributions(self):
         """Test prediction and contributions with CatBoost multiclass."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -213,15 +215,16 @@ class TestMultilabelPredictorCatBoost(unittest.TestCase):
         result = predictor.predict_with_contributions(observation)
 
         # Check result structure
-        self.assertEqual(len(result), 5)  # n_labels + 2 processing values
+        self.assertEqual(list(result), ROOT_KEYS)
+        self.assertEqual(list(result["labels"]), self.label_names)
         for label_name in self.label_names:
-            self.assertIn(label_name, result)
-            self.assertIn("prediction", result[label_name])
-            self.assertIn("contributions", result[label_name])
+            self.assertIn(label_name, result["labels"])
+            self.assertIn("prediction", result["labels"][label_name])
+            self.assertIn("contributions", result["labels"][label_name])
 
 
 class TestMultilabelPredictorRandomForest(unittest.TestCase):
-    """Test suite for MultilabelMLPredictor with Random Forest (multiclass)."""
+    """Test suite for MulticlassMLPredictor with Random Forest (multiclass)."""
 
     def setUp(self):
         """Set up test fixtures with Random Forest multiclass model."""
@@ -245,7 +248,7 @@ class TestMultilabelPredictorRandomForest(unittest.TestCase):
 
     def test_randomforest_multiclass_initialization(self):
         """Test initialization with Random Forest multiclass model."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -256,7 +259,7 @@ class TestMultilabelPredictorRandomForest(unittest.TestCase):
 
     def test_randomforest_multiclass_predict_with_contributions(self):
         """Test prediction and contributions with Random Forest multiclass."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -264,56 +267,16 @@ class TestMultilabelPredictorRandomForest(unittest.TestCase):
         result = predictor.predict_with_contributions(observation)
 
         # Check result structure
-        self.assertEqual(len(result), 6)  # 4 labels + 2 processing values
+        self.assertEqual(list(result), ROOT_KEYS)
+        self.assertEqual(list(result["labels"]), self.label_names)
         for label_name in self.label_names:
-            self.assertIn(label_name, result)
-            self.assertIn("prediction", result[label_name])
-            self.assertIn("contributions", result[label_name])
-
-
-class TestMultilabelPredictorOneVsRest(unittest.TestCase):
-    """Test suite for MultilabelMLPredictor with OneVsRest (true multilabel)."""
-
-    def setUp(self):
-        """Set up test fixtures with OneVsRest multilabel model."""
-        np.random.seed(42)
-        self.x_train = pd.DataFrame(
-            {
-                "age": np.random.randint(18, 80, 100),
-                "income": np.random.randint(20000, 100000, 100),
-            }
-        )
-
-        # True multilabel target (multiple labels can be true simultaneously)
-        # Create binary matrix: [has_label_A, has_label_B, has_label_C]
-        y_train_label_A = np.random.randint(0, 2, 100)
-        # Unused, but drawn to keep the seeded random sequence of this fixture.
-        _y_train_label_b = np.random.randint(0, 2, 100)
-
-        # Train separate binary classifiers for each label
-        base_classifier = XGBClassifier(random_state=42, n_estimators=10)
-
-        # For simplicity, we'll test with just one binary classifier
-        # (true OneVsRest would have multiple, but testing concept is same)
-        self.model = base_classifier
-        self.model.fit(self.x_train, y_train_label_A)
-
-        self.label_names = ["Label_A", "Label_B"]
-
-    def test_multilabel_structure(self):
-        """Test multilabel predictor basic structure."""
-        # Note: This is a simplified test - true multilabel would require
-        # proper OneVsRestClassifier setup with multiple outputs
-        predictor = MultilabelMLPredictor(
-            self.model, x_train=self.x_train, label_names=["Label_A"]
-        )
-
-        self.assertIsNotNone(predictor.model)
-        self.assertIsNotNone(predictor.features)
+            self.assertIn(label_name, result["labels"])
+            self.assertIn("prediction", result["labels"][label_name])
+            self.assertIn("contributions", result["labels"][label_name])
 
 
 class TestMultilabelPredictorInputValidation(unittest.TestCase):
-    """Test input validation for MultilabelMLPredictor."""
+    """Test input validation for MulticlassMLPredictor."""
 
     def setUp(self):
         """Set up test fixtures."""
@@ -333,7 +296,7 @@ class TestMultilabelPredictorInputValidation(unittest.TestCase):
 
     def test_dict_input(self):
         """Test prediction with dictionary input."""
-        predictor = MultilabelMLPredictor(self.model, x_train=self.x_train)
+        predictor = MulticlassMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000}
         result = predictor.predict_with_contributions(observation)
@@ -343,7 +306,7 @@ class TestMultilabelPredictorInputValidation(unittest.TestCase):
 
     def test_dataframe_input(self):
         """Test prediction with DataFrame input."""
-        predictor = MultilabelMLPredictor(self.model, x_train=self.x_train)
+        predictor = MulticlassMLPredictor(self.model, x_train=self.x_train)
 
         observation = pd.DataFrame([{"age": 35, "income": 50000}])
         result = predictor.predict_with_contributions(observation)
@@ -352,7 +315,7 @@ class TestMultilabelPredictorInputValidation(unittest.TestCase):
 
     def test_multiple_rows_error(self):
         """Test that multiple rows raise ValueError."""
-        predictor = MultilabelMLPredictor(self.model, x_train=self.x_train)
+        predictor = MulticlassMLPredictor(self.model, x_train=self.x_train)
 
         observation = pd.DataFrame(
             [{"age": 35, "income": 50000}, {"age": 40, "income": 60000}]
@@ -366,7 +329,7 @@ class TestMultilabelPredictorInputValidation(unittest.TestCase):
     def test_wrong_label_names_count(self):
         """Test that mismatched label_names count raises error."""
         # Model has 3 classes but we provide 2 label names
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=["A", "B"]
         )
 
@@ -401,7 +364,7 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
 
     def test_predict_with_text_explanation_template_mode(self):
         """Test prediction with template-based text explanation."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -419,23 +382,23 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
 
         # Check each label has explanation and top_features
         for label_name in self.label_names:
-            self.assertIn(label_name, result)
-            self.assertIn("prediction", result[label_name])
-            self.assertIn("contributions", result[label_name])
-            self.assertIn("explanation_text", result[label_name])
-            self.assertIn("top_features", result[label_name])
+            self.assertIn(label_name, result["labels"])
+            self.assertIn("prediction", result["labels"][label_name])
+            self.assertIn("contributions", result["labels"][label_name])
+            self.assertIn("explanation_text", result["labels"][label_name])
+            self.assertIn("top_features", result["labels"][label_name])
 
             # Check explanation text is not empty
-            self.assertIsInstance(result[label_name]["explanation_text"], str)
-            self.assertGreater(len(result[label_name]["explanation_text"]), 0)
+            self.assertIsInstance(result["labels"][label_name]["explanation_text"], str)
+            self.assertGreater(len(result["labels"][label_name]["explanation_text"]), 0)
 
             # Check top_features structure
-            self.assertIsInstance(result[label_name]["top_features"], list)
-            self.assertLessEqual(len(result[label_name]["top_features"]), 2)
+            self.assertIsInstance(result["labels"][label_name]["top_features"], list)
+            self.assertLessEqual(len(result["labels"][label_name]["top_features"]), 2)
 
     def test_predict_with_text_explanation_english(self):
         """Test prediction with English template explanation."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -448,12 +411,12 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
 
         # Check explanation is in English for each label
         for label_name in self.label_names:
-            explanation = result[label_name]["explanation_text"]
+            explanation = result["labels"][label_name]["explanation_text"]
             self.assertIn("probability", explanation.lower())
 
     def test_predict_with_text_explanation_with_feature_mapping(self):
         """Test prediction with feature name mapping."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -469,12 +432,12 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
 
         # Check all labels have explanations
         for label_name in self.label_names:
-            self.assertIn("explanation_text", result[label_name])
-            self.assertIsInstance(result[label_name]["explanation_text"], str)
+            self.assertIn("explanation_text", result["labels"][label_name])
+            self.assertIsInstance(result["labels"][label_name]["explanation_text"], str)
 
     def test_predict_with_text_explanation_invalid_mode(self):
         """Test that invalid mode raises ValueError."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -483,14 +446,14 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
         with self.assertRaises(ValueError) as context:
             predictor.predict_with_text_explanation(
                 observation=observation,
-                mode="invalid_mode",
+                mode="invalid_mode",  # ty: ignore[invalid-argument-type] - on purpose
             )
 
         self.assertIn("mode must be 'llm' or 'template'", str(context.exception))
 
     def test_predict_with_text_explanation_default_parameters(self):
         """Test prediction with default parameters (template mode, CI-friendly)."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -500,13 +463,13 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
 
         # Should have explanation_text and top_features (default top_n=3)
         for label_name in self.label_names:
-            self.assertIn("explanation_text", result[label_name])
-            self.assertIn("top_features", result[label_name])
-            self.assertLessEqual(len(result[label_name]["top_features"]), 3)
+            self.assertIn("explanation_text", result["labels"][label_name])
+            self.assertIn("top_features", result["labels"][label_name])
+            self.assertLessEqual(len(result["labels"][label_name]["top_features"]), 3)
 
     def test_predict_with_text_explanation_top_n_variation(self):
         """Test prediction with different top_n values."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -519,7 +482,7 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
             top_n=1,
         )
         for label_name in self.label_names:
-            self.assertEqual(len(result_1[label_name]["top_features"]), 1)
+            self.assertEqual(len(result_1["labels"][label_name]["top_features"]), 1)
 
         # Test top_n=3
         result_3 = predictor.predict_with_text_explanation(
@@ -528,11 +491,11 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
             top_n=3,
         )
         for label_name in self.label_names:
-            self.assertLessEqual(len(result_3[label_name]["top_features"]), 3)
+            self.assertLessEqual(len(result_3["labels"][label_name]["top_features"]), 3)
 
     def test_predict_with_text_explanation_preserves_base_result(self):
         """Test that text explanation preserves base prediction result."""
-        predictor = MultilabelMLPredictor(
+        predictor = MulticlassMLPredictor(
             self.model, x_train=self.x_train, label_names=self.label_names
         )
 
@@ -547,12 +510,12 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
         # Check base fields are identical for each label
         for label_name in self.label_names:
             self.assertEqual(
-                base_result[label_name]["prediction"],
-                text_result[label_name]["prediction"],
+                base_result["labels"][label_name]["prediction"],
+                text_result["labels"][label_name]["prediction"],
             )
             self.assertEqual(
-                base_result[label_name]["contributions"],
-                text_result[label_name]["contributions"],
+                base_result["labels"][label_name]["contributions"],
+                text_result["labels"][label_name]["contributions"],
             )
 
         # Check processing values are identical
@@ -567,7 +530,7 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
 
     def test_predict_with_text_explanation_auto_generated_labels(self):
         """Test prediction without explicit label names (auto-generated)."""
-        predictor = MultilabelMLPredictor(self.model, x_train=self.x_train)
+        predictor = MulticlassMLPredictor(self.model, x_train=self.x_train)
 
         observation = {"age": 35, "income": 50000, "NumOfProducts": 2}
         result = predictor.predict_with_text_explanation(
@@ -576,14 +539,14 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
         )
 
         # Should have auto-generated labels (label_0, label_1, label_2)
-        self.assertIn("label_0", result)
-        self.assertIn("label_1", result)
-        self.assertIn("label_2", result)
+        self.assertIn("label_0", result["labels"])
+        self.assertIn("label_1", result["labels"])
+        self.assertIn("label_2", result["labels"])
 
         # Each should have explanation
         for i in range(3):
             label_key = f"label_{i}"
-            self.assertIn("explanation_text", result[label_key])
+            self.assertIn("explanation_text", result["labels"][label_key])
 
 
 if __name__ == "__main__":

@@ -1,6 +1,15 @@
 """What mlexplainer requires of a model (#55)."""
 
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
+
+OutputSpace = Literal["log_odds", "probability", "identity", "log"]
+"""Unit of SHAP values: ``base_value + sum(contributions)`` is the model output in it.
+
+Classifiers give ``"log_odds"`` (boosting: XGBoost, LightGBM, CatBoost,
+scikit-learn gradient boosting) or ``"probability"`` (scikit-learn forests).
+``"identity"`` and ``"log"`` are reserved for regressors (#16): the prediction
+itself, or its logarithm for a log-link objective (Poisson, Tweedie, Gamma).
+"""
 
 
 class ClassifierModel(Protocol):
