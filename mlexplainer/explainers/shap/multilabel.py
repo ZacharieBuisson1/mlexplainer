@@ -11,10 +11,7 @@ from pandas import DataFrame, Series
 
 from mlexplainer.core import BaseMLExplainer
 from mlexplainer.explainers.shap.result import compute_shap
-from mlexplainer.utils.data_processing import (
-    calculate_min_max_value,
-    get_index_of_features,
-)
+from mlexplainer.utils.data_processing import calculate_min_max_value
 from mlexplainer.validation.feature_interpretation import (
     validate_single_feature_interpretation,
 )
@@ -78,6 +75,9 @@ class MultilabelMLExplainer(BaseMLExplainer):
             self.model, self.x_train[self.features], positive_class_only=False
         )
         self.shap_values_train = self.shap_result.shap_values
+        # Column of the SHAP arrays for each feature: they follow `features`, not
+        # the columns of x_train (which may be in another order or more numerous).
+        self._feature_index = {f: i for i, f in enumerate(self.features)}
         self.modalities = self.y_train.unique()
         self.ymean_train = self.y_train.mean()
 
@@ -134,7 +134,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         results = {}
         for feature in self.features:
             # Get feature index for SHAP values
-            feature_index = get_index_of_features(self.x_train, feature)
+            feature_index = self._feature_index[feature]
             feature_results = {}
 
             # Validate for each modality
@@ -256,8 +256,9 @@ class MultilabelMLExplainer(BaseMLExplainer):
                 threshold_nb_values=threshold_nb_values,
             )
 
+            # x_train restricted to `features`: its columns match the SHAP columns
             axes = plot_shap_values_numerical_multilabel(
-                x_train=self.x_train,
+                x_train=self.x_train[self.features],
                 y_train=self.y_train,
                 feature=feature,
                 shap_values_train=self.shap_values_train,
@@ -309,8 +310,9 @@ class MultilabelMLExplainer(BaseMLExplainer):
                 color,
             )
 
+            # x_train restricted to `features`: its columns match the SHAP columns
             axes = plot_shap_values_categorical_multilabel(
-                x_train=self.x_train,
+                x_train=self.x_train[self.features],
                 y_train=self.y_train,
                 feature=feature,
                 axes=axes,

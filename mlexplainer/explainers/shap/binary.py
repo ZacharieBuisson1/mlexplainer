@@ -11,10 +11,7 @@ from pandas import DataFrame, Series
 
 from mlexplainer.core import BaseMLExplainer
 from mlexplainer.explainers.shap.result import compute_shap
-from mlexplainer.utils.data_processing import (
-    calculate_min_max_value,
-    get_index_of_features,
-)
+from mlexplainer.utils.data_processing import calculate_min_max_value
 from mlexplainer.validation.feature_interpretation import (
     validate_single_feature_interpretation,
 )
@@ -81,6 +78,9 @@ class BinaryMLExplainer(BaseMLExplainer):
         # SHAP values of the positive class (model.classes_[1]), (n, features)
         self.shap_result = compute_shap(self.model, self.x_train[self.features])
         self.shap_values_train = self.shap_result.output(0)
+        # Column of the SHAP arrays for each feature: they follow `features`, not
+        # the columns of x_train (which may be in another order or more numerous).
+        self._feature_index = {f: i for i, f in enumerate(self.features)}
         self.ymean_train = self.y_train.mean()
 
     def explain(self, features_to_explain: list[str] | None = None, **kwargs):
@@ -136,7 +136,7 @@ class BinaryMLExplainer(BaseMLExplainer):
         results = {}
         for feature in self.features:
             # Get feature index for SHAP values
-            feature_index = get_index_of_features(self.x_train, feature)
+            feature_index = self._feature_index[feature]
             feature_shap_values = self.shap_values_train[:, feature_index]
 
             results[feature] = validate_single_feature_interpretation(
@@ -248,8 +248,9 @@ class BinaryMLExplainer(BaseMLExplainer):
             )
 
             # plot SHAP values
+            # x_train restricted to `features`: its columns match the SHAP columns
             ax, _ = plot_shap_values_numerical_binary(
-                x_train=self.x_train,
+                x_train=self.x_train[self.features],
                 feature=feature,
                 shap_values_train=self.shap_values_train,
                 delta=delta,
@@ -296,8 +297,9 @@ class BinaryMLExplainer(BaseMLExplainer):
                 self.x_train, self.y_train, feature, ax, color
             )
 
+            # x_train restricted to `features`: its columns match the SHAP columns
             ax, _ = plot_shap_values_categorical_binary(
-                self.x_train, feature, self.shap_values_train, ax
+                self.x_train[self.features], feature, self.shap_values_train, ax
             )
 
             demo_mode = kwargs.get("demo_mode", False)
