@@ -52,10 +52,6 @@ Optional extras
    * - Extra
      - Installs
      - Needed for
-   * - ``streamlit``
-     - streamlit
-     - ``explain(demo_mode=True)``, which renders the figures in a Streamlit app
-       (deprecated: see :doc:`migration`)
    * - ``llm``
      - transformers, torch, accelerate, and bitsandbytes on Linux
      - ``predict_with_text_explanation(mode="llm")`` and
@@ -64,9 +60,10 @@ Optional extras
 
 .. code-block:: bash
 
-   pip install "mlexplainer[streamlit]"
    pip install "mlexplainer[llm]"
-   pip install "mlexplainer[streamlit,llm]"
+
+The ``streamlit`` extra was removed in 2.0.0: the explainers return their figures,
+render them with ``st.pyplot(fig)`` (see :doc:`migration`).
 
 Without the ``llm`` extra, text explanations remain available in template mode
 (``mode="template"``).
@@ -82,7 +79,7 @@ dependency groups, installed by default by ``uv sync``.
    git clone https://github.com/ZacharieBuisson1/mlexplainer.git
    cd mlexplainer
    uv sync                       # test and lint groups
-   uv sync --all-extras          # also streamlit and the LLM stack
+   uv sync --all-extras          # also the LLM stack
    uv run pytest
 
 To build this documentation locally:

@@ -3,24 +3,6 @@
 from pandas import DataFrame, Series, merge
 
 from mlexplainer._deprecation import warn_deprecated
-from mlexplainer.utils.feature_types import is_categorical_dtype
-
-
-def calculate_min_max_value(dataframe: DataFrame, feature: str):
-    """
-    Calculate the minimum and maximum values of a feature in a DataFrame.
-
-    Args:
-        dataframe (DataFrame): The DataFrame containing the feature.
-        feature (str): The name of the feature to calculate min and max values.
-
-    Returns:
-        tuple: A tuple containing the minimum and maximum values of the feature.
-    """
-    if is_categorical_dtype(dataframe[feature].dtype):
-        return 0, dataframe[feature].value_counts().shape[0] - 1
-
-    return dataframe[feature].min(), dataframe[feature].max()
 
 
 def get_index(column_name: str, dataframe: DataFrame) -> int:

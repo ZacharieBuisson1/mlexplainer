@@ -55,6 +55,24 @@ Validation
 Visualization
 -------------
 
+Every plotting function returns a matplotlib ``Figure``, draws on ``ax`` when it is
+given, and never calls ``plt.show()``. ``explain()`` assembles them, one panel per
+class.
+
+Feature plots
+~~~~~~~~~~~~~
+
+.. automodule:: mlexplainer.visualization.feature_plots
+   :members:
+   :show-inheritance:
+
+Style
+~~~~~
+
+.. automodule:: mlexplainer.visualization.style
+   :members:
+   :show-inheritance:
+
 SHAP plots
 ~~~~~~~~~~
 

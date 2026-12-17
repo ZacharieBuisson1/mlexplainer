@@ -32,8 +32,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Display inside a Streamlit app (demo_mode=True).
-streamlit = ["streamlit>=1.40"]
 # Natural-language explanations with a local LLM (mlexplainer.interpretation).
 llm = [
     "accelerate>=1.1",
@@ -112,8 +110,6 @@ select = ["E", "F", "I", "UP", "B", "A", "ARG", "BLE", "SIM", "PLC0415", "RUF", 
 "docs/source/conf.py" = ["A001"]
 # Lazy import of the [llm] extra (transformers/torch), on purpose.
 "mlexplainer/interpretation/model_cache.py" = ["PLC0415"]
-# Lazy import of the [streamlit] extra, on purpose (bug B1).
-"mlexplainer/visualization/streamlit_display.py" = ["PLC0415"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["mlexplainer"]
@@ -142,6 +138,6 @@ python-version = "3.12"
 exclude = [".claude"]  # other worktrees, same reason as ruff's extend-exclude above
 
 [tool.ty.analysis]
-# Optional extras, not installed by the dev/lint/test groups: [streamlit] (lazy
-# import, demo app) and [llm] (lazy import in interpretation/model_cache.py).
+# Not installed by the dev/lint/test groups: streamlit (the demo app in docs/demo,
+# its own uv project) and the [llm] extra (lazy import in interpretation/model_cache.py).
 allowed-unresolved-imports = ["streamlit", "streamlit.**", "torch", "transformers"]

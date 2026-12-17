@@ -7,7 +7,6 @@ import pandas as pd
 from pandas import DataFrame, Series
 
 from mlexplainer.utils.data_processing import (
-    calculate_min_max_value,
     get_index,
     get_index_of_features,
     target_groupby_category,
@@ -32,18 +31,6 @@ class TestDataProcessing(unittest.TestCase):
             }
         )
         self.target = Series([0, 1, 0, 1, 0], name="target")
-
-    def test_calculate_min_max_value_numerical(self):
-        """Test calculate_min_max_value for numerical feature."""
-        min_val, max_val = calculate_min_max_value(self.df, "numerical")
-        self.assertEqual(min_val, 1.0)
-        self.assertEqual(max_val, 5.0)
-
-    def test_calculate_min_max_value_categorical(self):
-        """Test calculate_min_max_value for categorical feature."""
-        min_val, max_val = calculate_min_max_value(self.df, "categorical")
-        self.assertEqual(min_val, 0)
-        self.assertEqual(max_val, 2)  # 3 categories - 1
 
     def test_get_index_valid_column(self):
         """Test get_index with valid column."""

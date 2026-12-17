@@ -21,6 +21,7 @@ from matplotlib.figure import Figure
 from pandas import DataFrame, MultiIndex, concat
 
 from mlexplainer.explainers.shap.result import ShapResult
+from mlexplainer.visualization._figures import root_figure
 
 #: Columns of :func:`shap_drift` that :func:`plot_shap_drift` can plot.
 DriftMetric = Literal["wasserstein", "delta_mean_abs", "delta_share", "psi"]
@@ -285,16 +286,6 @@ def shap_drift(
     return result
 
 
-def _root_figure(ax: Axes) -> Figure:
-    """Top-level figure holding ``ax``, also when ``ax`` lives in a subfigure."""
-    figure = ax.get_figure()
-    while figure is not None and not isinstance(figure, Figure):
-        figure = figure.get_figure()
-    if figure is None:
-        raise ValueError("ax is not attached to a figure.")
-    return figure
-
-
 def plot_shap_drift(
     drift: DataFrame,
     *,
@@ -377,7 +368,7 @@ def plot_shap_drift(
         )
         ax = figure.add_subplot()
     else:
-        figure = _root_figure(ax)
+        figure = root_figure(ax)
 
     signed = metric in _SIGNED_METRICS
     if signed:

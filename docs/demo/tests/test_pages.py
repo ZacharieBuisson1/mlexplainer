@@ -57,7 +57,7 @@ def test_classification_page(page: str, dataset: str) -> None:
 
     at = click(at, "Train XGBoost Model")
     assert_clean(at)
-    # The example feature is explained right after training (demo_mode figures).
+    # The example feature is explained right after training (figures of explain(), rendered with st.pyplot).
     nb_figures = len(at.get("image"))
     assert nb_figures, "no figure displayed after training"
 

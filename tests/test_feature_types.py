@@ -1,7 +1,7 @@
 """Feature type detection (#45): every dtype, under pandas 2 and pandas 3."""
 
 import warnings
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import matplotlib
 import numpy as np
@@ -9,7 +9,8 @@ import pandas as pd
 import pytest
 
 from mlexplainer.core._features import detect_features
-from mlexplainer.core.base_explainer import BaseMLExplainer
+from mlexplainer.explainers.shap.binary import BinaryMLExplainer
+from mlexplainer.explainers.shap.result import ShapResult
 from mlexplainer.utils import FeatureTypes, split_feature_types
 from mlexplainer.utils.feature_types import nullable_numerics_to_float
 
@@ -101,12 +102,16 @@ def test_split_feature_types_keeps_the_order_of_features():
     assert result.unsupported == []
 
 
-class _Explainer(BaseMLExplainer):
-    def explain(self, **kwargs):
-        return None
+class _Explainer(BinaryMLExplainer):
+    """SHAP values all zero: feature typing never touches the model."""
 
-    def correctness_features(self, q="auto", **kwargs):
-        return pd.DataFrame()
+    def _compute_shap(self, data: pd.DataFrame) -> ShapResult:
+        return ShapResult(
+            shap_values=np.zeros((len(data), data.shape[1], 1)),
+            base_values=np.zeros(1),
+            feature_names=list(data.columns),
+            output_names=[1],
+        )
 
 
 @pytest.mark.parametrize("case", list(DTYPE_CASES))
@@ -117,7 +122,7 @@ def test_explainer_feature_lists_by_dtype(case):
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        explainer = _Explainer(df, y, [case], model=UNUSED_MODEL)
+        explainer = _Explainer(UNUSED_MODEL, x_train=df, y_train=y, features=[case])
 
     assert (case in explainer.numerical_features) == (kind == "numerical")
     assert (case in explainer.categorical_features) == (
@@ -132,7 +137,12 @@ def test_explainer_warns_for_each_ignored_feature():
     y = pd.Series(np.arange(N) % 2)
 
     with pytest.warns(UserWarning, match="ignored by explain") as record:
-        _Explainer(df, y, ["float32", "datetime64", "timedelta64"], model=UNUSED_MODEL)
+        _Explainer(
+            UNUSED_MODEL,
+            x_train=df,
+            y_train=y,
+            features=["float32", "datetime64", "timedelta64"],
+        )
 
     assert len(record) == 1
     message = str(record[0].message)
@@ -147,7 +157,7 @@ def test_explainer_does_not_warn_for_unsupported_columns_not_explained():
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
-        _Explainer(df, y, ["float32"], model=UNUSED_MODEL)
+        _Explainer(UNUSED_MODEL, x_train=df, y_train=y, features=["float32"])
 
 
 class _ModelWithFeatureNames:
@@ -201,10 +211,6 @@ def test_nullable_numerics_to_float_returns_input_when_nothing_to_cast():
 def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
     """A float32/int32/Int64 DataFrame is really explained, not skipped (#45)."""
     xgboost = pytest.importorskip("xgboost")
-    import matplotlib.pyplot as plt
-
-    from mlexplainer import BinaryMLExplainer
-
     rng = np.random.default_rng(0)
     x = pd.DataFrame(
         {
@@ -224,13 +230,9 @@ def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
     assert explainer.numerical_features == ["a", "b"]
     assert x.dtypes.equals(user_dtypes)
 
-    with (
-        patch("matplotlib.pyplot.show"),
-        patch("matplotlib.pyplot.subplots", wraps=plt.subplots) as spy,
-    ):
-        explainer.explain(show=True)
+    figures = explainer.explain()
     # one figure for the global importance, one per explained feature
-    assert spy.call_count == 3
+    assert list(figures) == ["global", "a", "b"]
 
     # numerical features are validated by intervals: bounds on every group but
     # the missing one

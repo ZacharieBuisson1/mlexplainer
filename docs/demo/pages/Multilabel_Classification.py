@@ -2,7 +2,6 @@
 
 import os
 
-import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.figure import Figure
 from numpy import nan
@@ -12,6 +11,7 @@ from sklearn.preprocessing import LabelEncoder
 from xgboost import XGBClassifier
 
 from mlexplainer import MulticlassMLExplainer
+from mlexplainer.visualization import PlotStyle
 
 st.set_page_config(
     page_title="Multiclass Classification - MLExplainer Demo", page_icon="📈"
@@ -19,10 +19,12 @@ st.set_page_config(
 
 
 def show_figures(figures: dict[str, Figure]) -> None:
-    """Render the figures of explain(show=False) in the page, then close them."""
+    """Render the figures of explain() in the page.
+
+    explain() creates them outside pyplot: nothing to close.
+    """
     for fig in figures.values():
         st.pyplot(fig)
-        plt.close(fig)
 
 
 def load_dataset(dataset_name: str):
@@ -175,7 +177,7 @@ def main():
                     (
                         """multiclass_explainer = MulticlassMLExplainer(model=fitted_model, x_train=X_train[selected_features],"""
                         """ y_train=y_train, features=selected_features, global_explainer=True, local_explainer=True) \n"""
-                        """figures = multiclass_explainer.explain(features_to_explain=["PetalLengthCm"], q=5, figsize=(40, 20), show=False) \n"""
+                        """figures = multiclass_explainer.explain(features_to_explain=["PetalLengthCm"], q=5, style=PlotStyle(figsize=(40, 20))) \n"""
                         """for fig in figures.values(): st.pyplot(fig)"""
                     )
                 ),
@@ -207,8 +209,7 @@ def main():
                         "selected_feature_for_example"
                     ],
                     q=5,
-                    figsize=(45, 25),
-                    show=False,
+                    style=PlotStyle(figsize=(45, 25)),
                 )
             )
             st.markdown(
@@ -279,8 +280,7 @@ def main():
                             features_to_explain=st.session_state[
                                 "features_to_explain"
                             ],
-                            figsize=(40, 20),
-                            show=False,
+                            style=PlotStyle(figsize=(40, 20)),
                         )
                     )
 

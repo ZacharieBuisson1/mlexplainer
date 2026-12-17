@@ -28,7 +28,8 @@ class TestBinaryMLExplainer(unittest.TestCase):
         )
         self.y_train = Series(np.random.choice([0, 1], 100))
         self.features = ["numerical_feature", "categorical_feature"]
-        self.model = Mock()
+        # spec: a bare Mock would answer every attribute, feature_names_in_ included
+        self.model = Mock(spec=["predict_proba", "classes_"])
 
         # Mock SHAP values
         self.mock_shap_values = np.random.randn(100, len(self.features))
@@ -59,7 +60,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
 
     def test_initialization_non_binary_target(self):
         """Test error when target is not binary."""
-        y_non_binary = Series([0, 1, 2])  # Three classes
+        y_non_binary = Series(np.arange(100) % 3)  # Three classes
 
         with self.assertRaises(ValueError) as context:
             BinaryMLExplainer(
@@ -76,7 +77,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
 
     def test_initialization_single_class_target(self):
         """Test error when target has only one class."""
-        y_single_class = Series([0, 0, 0, 0])
+        y_single_class = Series(np.zeros(100, dtype=int))
 
         with self.assertRaises(ValueError) as context:
             BinaryMLExplainer(
@@ -90,117 +91,6 @@ class TestBinaryMLExplainer(unittest.TestCase):
             "binary target variable with exactly two unique values",
             str(context.exception),
         )
-
-    @patch("mlexplainer.explainers.shap.binary.compute_shap")
-    @patch("mlexplainer.explainers.shap.binary.plt")
-    @patch("mlexplainer.core.base_explainer.plt")
-    def test_explain_global_only(self, mock_display_plt, mock_plt, mock_compute_shap):
-        """Test explain method with global explainer only."""
-        mock_compute_shap.return_value = self.mock_shap_result
-
-        # Mock subplots to return proper fig, ax tuple
-        mock_fig = Mock()
-        mock_ax = Mock()
-        mock_plt.subplots.return_value = (mock_fig, mock_ax)
-
-        explainer = BinaryMLExplainer(
-            x_train=self.x_train,
-            y_train=self.y_train,
-            features=self.features,
-            model=self.model,
-            global_explainer=True,
-            local_explainer=False,
-        )
-
-        explainer.explain(show=True)
-
-        # Should call plotting functions
-        self.assertTrue(mock_display_plt.show.called)
-        self.assertTrue(mock_plt.subplots.called)
-
-    @patch("mlexplainer.explainers.shap.binary.compute_shap")
-    @patch("mlexplainer.explainers.shap.binary.plt")
-    @patch("mlexplainer.explainers.shap.binary.plot_feature_target_numerical_binary")
-    @patch("mlexplainer.explainers.shap.binary.plot_shap_values_numerical_binary")
-    @patch("mlexplainer.explainers.shap.binary.plot_feature_target_categorical_binary")
-    @patch("mlexplainer.explainers.shap.binary.plot_shap_values_categorical_binary")
-    def test_explain_local_numerical(
-        self,
-        mock_cat_shap_plot,
-        mock_cat_target_plot,
-        mock_shap_plot,
-        mock_target_plot,
-        mock_plt,
-        mock_compute_shap,
-    ):
-        """Test explain method with numerical features."""
-        mock_compute_shap.return_value = self.mock_shap_result
-
-        # Mock matplotlib components
-        mock_fig = Mock()
-        mock_ax = Mock()
-        mock_plt.subplots.return_value = (mock_fig, mock_ax)
-        mock_target_plot.return_value = mock_ax
-        mock_shap_plot.return_value = (mock_ax, Mock())  # Returns tuple (ax, other)
-        mock_cat_target_plot.return_value = mock_ax
-        mock_cat_shap_plot.return_value = (mock_ax, Mock())
-
-        explainer = BinaryMLExplainer(
-            x_train=self.x_train,
-            y_train=self.y_train,
-            features=self.features,
-            model=self.model,
-            global_explainer=False,
-            local_explainer=True,
-        )
-
-        explainer.explain(show=False)
-
-        # Should call numerical plotting functions
-        self.assertTrue(mock_target_plot.called)
-        self.assertTrue(mock_shap_plot.called)
-
-    @patch("mlexplainer.explainers.shap.binary.compute_shap")
-    @patch("mlexplainer.explainers.shap.binary.plt")
-    @patch("mlexplainer.explainers.shap.binary.plot_feature_target_categorical_binary")
-    @patch("mlexplainer.explainers.shap.binary.plot_shap_values_categorical_binary")
-    @patch("mlexplainer.explainers.shap.binary.plot_feature_target_numerical_binary")
-    @patch("mlexplainer.explainers.shap.binary.plot_shap_values_numerical_binary")
-    def test_explain_local_categorical(
-        self,
-        mock_num_shap_plot,
-        mock_num_target_plot,
-        mock_shap_plot,
-        mock_target_plot,
-        mock_plt,
-        mock_compute_shap,
-    ):
-        """Test explain method with categorical features."""
-        mock_compute_shap.return_value = self.mock_shap_result
-
-        # Mock matplotlib components
-        mock_fig = Mock()
-        mock_ax = Mock()
-        mock_plt.subplots.return_value = (mock_fig, mock_ax)
-        mock_target_plot.return_value = mock_ax
-        mock_shap_plot.return_value = (mock_ax, Mock())  # Returns tuple (ax, other)
-        mock_num_target_plot.return_value = mock_ax
-        mock_num_shap_plot.return_value = (mock_ax, Mock())
-
-        explainer = BinaryMLExplainer(
-            x_train=self.x_train,
-            y_train=self.y_train,
-            features=self.features,
-            model=self.model,
-            global_explainer=False,
-            local_explainer=True,
-        )
-
-        explainer.explain(show=False)
-
-        # Should call categorical plotting functions
-        self.assertTrue(mock_target_plot.called)
-        self.assertTrue(mock_shap_plot.called)
 
     @patch("mlexplainer.explainers.shap.binary.compute_shap")
     def test_correctness_features(self, mock_compute_shap):

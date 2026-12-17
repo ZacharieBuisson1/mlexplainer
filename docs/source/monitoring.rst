@@ -42,7 +42,7 @@ The example below runs as it is with ``mlexplainer`` and ``xgboost`` installed.
    x_prod = x_train.copy()
    x_prod["tenure"] = x_prod["tenure"] + 1.5
 
-   explainer = BinaryMLExplainer(x_train, y_train, features, model)
+   explainer = BinaryMLExplainer(model, x_train=x_train, y_train=y_train)
    current = compute_shap(model, x_prod[features])
    drift = shap_drift(explainer.shap_result, current)
    fig = plot_shap_drift(drift, top_n=10)

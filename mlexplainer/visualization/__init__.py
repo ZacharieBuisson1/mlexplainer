@@ -1,25 +1,19 @@
-"""Visualization utilities for ML explainers."""
+"""Explanation figures: SHAP values over the observed target, global importance.
 
-from .shap_plots import (
-    plot_shap_values_categorical_binary,
-    plot_shap_values_categorical_multilabel,
-    plot_shap_values_numerical_binary,
-    plot_shap_values_numerical_multilabel,
+Every function returns a matplotlib ``Figure`` and draws on ``ax`` when it is
+given. None calls ``plt.show()`` or changes the global state of matplotlib.
+"""
+
+from .feature_plots import (
+    plot_categorical_feature,
+    plot_global_importance,
+    plot_numerical_feature,
 )
-from .target_plots import (
-    plot_feature_target_categorical_binary,
-    plot_feature_target_categorical_multilabel,
-    plot_feature_target_numerical_binary,
-    plot_feature_target_numerical_multilabel,
-)
+from .style import PlotStyle
 
 __all__ = [
-    "plot_feature_target_categorical_binary",
-    "plot_feature_target_categorical_multilabel",
-    "plot_feature_target_numerical_binary",
-    "plot_feature_target_numerical_multilabel",
-    "plot_shap_values_categorical_binary",
-    "plot_shap_values_categorical_multilabel",
-    "plot_shap_values_numerical_binary",
-    "plot_shap_values_numerical_multilabel",
+    "PlotStyle",
+    "plot_categorical_feature",
+    "plot_global_importance",
+    "plot_numerical_feature",
 ]

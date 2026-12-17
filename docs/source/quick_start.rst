@@ -33,16 +33,13 @@ Explain the model on a dataset
 
    from mlexplainer import BinaryMLExplainer
 
-   explainer = BinaryMLExplainer(
-       x_train=x_train,
-       y_train=y_train,
-       features=list(x_train.columns),
-       model=model,
-   )
-   figures = explainer.explain(q=10, show=False)
+   explainer = BinaryMLExplainer(model, x_train=x_train, y_train=y_train)
+   figures = explainer.explain(q=10)
 
-With ``show=False``, ``explain()`` returns a dict of matplotlib figures, without
-displaying them: ``"global"``, then one key per explained feature. It draws:
+The model comes first, every other argument by keyword. ``features`` defaults to the
+features the model was trained on. ``explain()`` returns a dict of matplotlib
+figures and never displays them: ``"global"``, then one key per explained feature. It
+draws:
 
 * a global importance chart: the share of the mean absolute SHAP value of each
   feature;
@@ -50,12 +47,19 @@ displaying them: ``"global"``, then one key per explained feature. It draws:
   values of that feature;
 * for each categorical feature, the same per category.
 
-Save them (``figures["age"].savefig("age.png")``) or show them in a notebook. Without
-``show``, ``explain()`` calls ``plt.show()`` and returns ``None``, as in 1.1, with a
-``FutureWarning``: ``show=False`` becomes the default in 2.0.0 (see :doc:`migration`).
-Useful keyword arguments: ``features_to_explain`` (a subset of ``features``), ``q``
-(number of quantiles, default 20, or ``"auto"``), ``figsize``, ``dpi`` and
-``threshold_nb_values``.
+Save them (``figures["age"].savefig("age.png")``), render them with ``st.pyplot(fig)``
+or display one in a notebook as the last expression of a cell. The figures are created
+outside pyplot: ``plt.show()`` ignores them and there is nothing to close. Useful
+keyword arguments: ``features_to_explain`` (a subset of ``features``), ``q`` (number of
+quantiles, ``"auto"`` by default), ``threshold_nb_values`` and ``style``, a
+:class:`~mlexplainer.visualization.style.PlotStyle` for the size, the resolution, the
+colors and the format of the target axis:
+
+.. code-block:: python
+
+   from mlexplainer.visualization import PlotStyle
+
+   figures = explainer.explain(["age"], style=PlotStyle(figsize=(10, 5), dpi=120))
 
 Check that the SHAP values agree with the data:
 
@@ -158,13 +162,10 @@ Key concepts
   category of their own.
 * Any other dtype, such as datetimes, is skipped with a warning.
 
-``features`` lists the model's input columns, in any order; ``x_train`` may hold
-other columns. The explainers work on a copy and never modify ``x_train``.
-
-**Current limitations**, tracked for 2.0.0:
-
-* ``features`` must contain every input of the model: a subset makes the model raise
-  an error (`#62 <https://github.com/ZacharieBuisson1/mlexplainer/issues/62>`_).
+``features`` defaults to the inputs of the model: ``model.feature_names_in_``, or what
+XGBoost, LightGBM and CatBoost expose, else the columns of ``x_train``. When given, it
+lists every input of the model, in the model's order; ``x_train`` may hold other
+columns. The explainers work on a copy and never modify ``x_train``.
 
 Next steps
 ----------
