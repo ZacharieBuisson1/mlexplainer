@@ -238,7 +238,7 @@ uv run ruff check .               # PAS `ruff check mlexplainer/` : tests/ et do
 uv run ruff format --check .
 uv run ty check                   # sans chemin, donc tests/ inclus (bloquant)
 uv audit --locked --preview-features audit-command
-uv run pytest --cov --cov-report=term-missing --cov-fail-under=63
+uv run pytest --cov --cov-report=term-missing --cov-fail-under=90
 # Le wheel s'importe seul, sans groupes de dev ni extras.
 # Ce test aurait détecté les 1.0.x cassées par `import streamlit`.
 uv build --no-sources

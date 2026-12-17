@@ -70,9 +70,9 @@ jobs:
         run: uv lock --locked
       - run: uv sync --locked --no-default-groups --group test
       - name: Tests + coverage
-        # The floor is the measured level rounded down (63.80 % on 3.12, 63.14 %
-        # without catboost/lightgbm). Ratchet it up, never down.
-        run: uv run --no-sync pytest --cov --cov-report=term-missing --cov-fail-under=63
+        # Measured: 97.84 % on 3.12, 97.82 % on 3.15 without catboost. The floor
+        # leaves a margin below that. Ratchet it up, never down.
+        run: uv run --no-sync pytest --cov --cov-report=term-missing --cov-fail-under=90
 
   test-lowest:
     name: test (lowest direct dependencies)
