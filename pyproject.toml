@@ -1,6 +1,6 @@
 [project]
 name = "mlexplainer"
-version = "1.2.0"
+version = "2.0.0"
 description = "Model interpretability for tabular ML models, built on Shapley values (SHAP)."
 readme = "README.md"
 license = "MIT"
