@@ -9,7 +9,7 @@ requires-python = ">=3.12"
 # The pages' "llm" mode then shows an error and points to the template mode.
 dependencies = [
     "matplotlib>=3.8",
-    "mlexplainer[streamlit]",
+    "mlexplainer",
     "numpy>=1.26",
     "pandas>=2.2",
     "scikit-learn>=1.4",

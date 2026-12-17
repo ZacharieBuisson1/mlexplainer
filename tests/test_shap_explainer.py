@@ -257,12 +257,16 @@ class TestBinaryMLExplainerImports(TestCase):
     def test_import_visualization_functions(self):
         """Test that visualization functions can be imported."""
         from mlexplainer.visualization import (
-            plot_feature_target_categorical_binary,
-            plot_shap_values_numerical_binary,
+            PlotStyle,
+            plot_categorical_feature,
+            plot_global_importance,
+            plot_numerical_feature,
         )
 
-        self.assertTrue(plot_shap_values_numerical_binary)
-        self.assertTrue(plot_feature_target_categorical_binary)
+        self.assertTrue(PlotStyle)
+        self.assertTrue(plot_numerical_feature)
+        self.assertTrue(plot_categorical_feature)
+        self.assertTrue(plot_global_importance)
 
 
 if __name__ == "__main__":

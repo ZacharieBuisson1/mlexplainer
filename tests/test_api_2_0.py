@@ -8,31 +8,25 @@ Each opt-in runs without any warning under ``warnings.simplefilter("error")``.
 
 import importlib
 import inspect
-import sys
-import types
 import warnings
-from typing import Any, Literal
+from typing import Any
 
 import matplotlib
 
 matplotlib.use("Agg")
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
-import shap
-from matplotlib.figure import Figure
-from matplotlib.patches import Rectangle
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from xgboost import XGBClassifier
 
 from mlexplainer import (
-    BaseMLExplainer,
     BinaryMLExplainer,
     BinaryMLPredictor,
     MulticlassMLExplainer,
     MulticlassMLPredictor,
+    ShapResult,
 )
 
 
@@ -143,33 +137,27 @@ def test_depr_multilabel_predictor_warns():
 # --- Positional arguments (#62) ----------------------------------------------
 
 
-def test_depr_explainer_positional_args_warn():
-    x, y, _ = make_data()
+@pytest.mark.parametrize("cls", [BinaryMLExplainer, MulticlassMLExplainer])
+def test_62_explainer_model_first_then_keyword_only(cls):
+    """2.0.0 (D9): model first, every other argument keyword-only."""
+    x, y_binary, y_multi = make_data()
+    y = y_binary if cls is BinaryMLExplainer else y_multi
     model = xgb().fit(x, y)
-    features = list(x.columns)
 
-    with pytest.warns(
-        DeprecationWarning, match=r"Passing x_train, y_train, features, model to"
-    ) as record:
-        legacy = BinaryMLExplainer(x, y, features, model)
-    assert_points_at_this_file(record)
-    assert "BinaryMLExplainer" in str(record[0].message)
+    # the 1.x positional order, and any positional argument after model
+    with pytest.raises(TypeError, match="positional"):
+        cls(x, y, list(x.columns), model)  # ty: ignore[too-many-positional-arguments, missing-argument] - the 1.x order, removed on purpose
+    with pytest.raises(TypeError, match="positional"):
+        cls(model, x, y)  # ty: ignore[too-many-positional-arguments, missing-argument] - positional after model, removed on purpose
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        explainer = BinaryMLExplainer(
-            x_train=x, y_train=y, features=features, model=model
-        )
-    np.testing.assert_array_equal(legacy.shap_values_train, explainer.shap_values_train)
-
-
-def test_depr_explainer_keyword_after_first_positional_still_warns():
-    """2.0.0 puts model first (D9): x_train by position would break, it warns."""
-    x, y, _ = make_data()
-    model = xgb().fit(x, y)
-    with pytest.warns(DeprecationWarning, match=r"Passing x_train to") as record:
-        BinaryMLExplainer(x, y_train=y, features=list(x.columns), model=model)
-    assert_points_at_this_file(record)
+        explainer = cls(model, x_train=x, y_train=y)
+        by_keyword = cls(x_train=x, y_train=y, features=list(x.columns), model=model)
+    np.testing.assert_array_equal(
+        explainer.shap_values_train, by_keyword.shap_values_train
+    )
+    assert not hasattr(cls.__init__, "__wrapped__")  # no deprecation decorator
 
 
 @pytest.mark.parametrize(
@@ -228,28 +216,7 @@ def test_depr_positional_decorator_keeps_signature(cls):
     assert "args" not in parameters
 
 
-# --- explain(show=...) and demo_mode (#60) -----------------------------------
-
-
-@pytest.fixture
-def shown(monkeypatch):
-    """Record the figures passed to plt.show() instead of displaying them."""
-    figures = []
-    monkeypatch.setattr(plt, "show", lambda *a, **k: figures.append(plt.gcf()))
-    yield figures
-    plt.close("all")
-
-
-@pytest.fixture
-def no_show(monkeypatch):
-    """plt.show() must not be called at all."""
-
-    def fail(*args, **kwargs):
-        raise AssertionError("plt.show() called")
-
-    monkeypatch.setattr(plt, "show", fail)
-    yield
-    plt.close("all")
+# --- explain() returns the figures, show and demo_mode removed (#60) ----------
 
 
 def make_explainer(
@@ -258,93 +225,38 @@ def make_explainer(
     x, y_binary, y_multi = make_data()
     if kind == "binary":
         return BinaryMLExplainer(
-            x_train=x,
-            y_train=y_binary,
-            features=list(x.columns),
-            model=xgb().fit(x, y_binary),
-            **kwargs,
+            xgb().fit(x, y_binary), x_train=x, y_train=y_binary, **kwargs
         )
     return MulticlassMLExplainer(
-        x_train=x,
-        y_train=y_multi,
-        features=list(x.columns),
-        model=xgb().fit(x, y_multi),
-        **kwargs,
+        xgb().fit(x, y_multi), x_train=x, y_train=y_multi, **kwargs
     )
 
 
-def global_bars(fig: Figure) -> dict[str, float]:
-    """Bar widths of the global importance figure, by feature."""
-    fig.canvas.draw()
-    (ax,) = fig.axes
-    labels = [t.get_text() for t in ax.get_yticklabels()]
-    widths = [p.get_width() for p in ax.patches if isinstance(p, Rectangle)]
-    return dict(zip(labels, widths, strict=True))
-
-
 @pytest.mark.parametrize("kind", ["binary", "multiclass"])
-def test_depr_explain_show_false(kind, no_show):
-    explainer = make_explainer(kind)
-    n_open = len(plt.get_fignums())
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        figures = explainer.explain(["c", "a"], show=False, q=5)
-
-    # "global" first, then the features in the order asked for
-    assert list(figures) == ["global", "c", "a"]
-    assert all(isinstance(fig, Figure) for fig in figures.values())
-    # none of them is closed: the caller owns them
-    assert all(plt.fignum_exists(fig.number) for fig in figures.values())
-    assert len(plt.get_fignums()) == n_open + 3
-
-    # values: the global bars are the relative mean |SHAP|, computed here with
-    # shap directly (abs, then mean over samples and classes)
-    raw = np.asarray(shap.TreeExplainer(explainer.model).shap_values(explainer.x_train))
-    importance = np.abs(raw).reshape(raw.shape[0], raw.shape[1], -1).mean(axis=(0, 2))
-    expected = dict(
-        zip(explainer.features, 100 * importance / importance.sum(), strict=True)
-    )
-    assert global_bars(figures["global"]) == pytest.approx(expected, rel=1e-5)
+@pytest.mark.parametrize(
+    ("argument", "hint"),
+    [
+        ("show", "never displays"),
+        ("demo_mode", "st.pyplot"),
+        ("figsize", "PlotStyle"),
+        ("dpi", "PlotStyle"),
+        ("color", "PlotStyle"),
+    ],
+)
+def test_60_removed_explain_arguments_raise(kind, argument, hint):
+    explainer = make_explainer(kind, global_explainer=False)
+    kwargs: dict[str, Any] = {argument: True}
+    with pytest.raises(TypeError, match=hint) as error:
+        explainer.explain(["a"], **kwargs)
+    assert "migration.html" in str(error.value)
 
 
-def test_depr_explain_show_false_without_global(no_show):
+def test_60_unknown_explain_argument_raises():
+    """No **kwargs any more: a typo is a TypeError, not silently ignored."""
     explainer = make_explainer("binary", global_explainer=False)
-    figures = explainer.explain(show=False)
-    assert list(figures) == ["a", "b", "c"]
-
-
-@pytest.mark.parametrize("kind", ["binary", "multiclass"])
-def test_depr_explain_without_show_warns_and_keeps_1_1_behaviour(kind, shown):
-    explainer = make_explainer(kind)
-    with pytest.warns(FutureWarning, match="show=False") as record:
-        result = explainer.explain(["a", "c"])
-    assert_points_at_this_file(record)
-    assert result is None
-    # one plt.show() per figure, global first: as in 1.1.0
-    assert len(shown) == 3
-    assert shown[0].axes[0].get_title().startswith("Global Feature Importance")
-
-
-def test_depr_explain_show_true_does_not_warn(shown):
-    explainer = make_explainer("binary")
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        assert explainer.explain(["a"], show=True) is None
-    assert len(shown) == 2
-
-
-def test_depr_explain_demo_mode_warns(monkeypatch, no_show):
-    received: list[Figure] = []
-    fake_streamlit: Any = types.ModuleType("streamlit")
-    fake_streamlit.pyplot = received.append
-    monkeypatch.setitem(sys.modules, "streamlit", fake_streamlit)
-    explainer = make_explainer("binary", global_explainer=False)
-
-    with pytest.warns(DeprecationWarning, match="st.pyplot") as record:
-        figures = explainer.explain(["a"], show=False, demo_mode=True)
-    assert_points_at_this_file(record)
-    assert received == [figures["a"]]
+    kwargs: dict[str, Any] = {"quantiles": 5}
+    with pytest.raises(TypeError, match="quantiles"):
+        explainer.explain(["a"], **kwargs)
 
 
 # --- base_value, output_space and the 2.0 multiclass output (#61) -------------
@@ -498,16 +410,16 @@ def test_depr_multiclass_text_explanation_2_0_output():
 # --- string_features and utils.get_index (#58) --------------------------------
 
 
-class _Explainer(BaseMLExplainer):
-    """Smallest concrete explainer: the base class detects the feature types."""
+class _Explainer(BinaryMLExplainer):
+    """Explainer whose SHAP values are zeros: only the feature types matter here."""
 
-    def explain(self, **kwargs: Any) -> None:
-        return None
-
-    def correctness_features(
-        self, q: int | Literal["auto"] | None = None, *, as_frame: bool | None = None
-    ) -> dict:
-        return {}
+    def _compute_shap(self, data: pd.DataFrame) -> ShapResult:
+        return ShapResult(
+            shap_values=np.zeros((len(data), data.shape[1], 1)),
+            base_values=np.zeros(1),
+            feature_names=list(data.columns),
+            output_names=[1],
+        )
 
 
 def text_data() -> pd.DataFrame:
@@ -518,10 +430,10 @@ def text_data() -> pd.DataFrame:
 def test_depr_string_features_explainer():
     x = text_data()
     explainer = _Explainer(
+        RandomForestClassifier(),
         x_train=x,
         y_train=pd.Series(np.arange(len(x)) % 2),
         features=["a", "t"],
-        model=RandomForestClassifier(),
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")

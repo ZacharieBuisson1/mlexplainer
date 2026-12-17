@@ -750,11 +750,6 @@ dependencies = [
     { name = "shap" },
 ]
 
-[package.optional-dependencies]
-streamlit = [
-    { name = "streamlit" },
-]
-
 [package.metadata]
 requires-dist = [
     { name = "accelerate", marker = "extra == 'llm'", specifier = ">=1.1" },
@@ -764,11 +759,10 @@ requires-dist = [
     { name = "pandas", specifier = ">=2.2" },
     { name = "scikit-learn", specifier = ">=1.4" },
     { name = "shap", specifier = ">=0.50" },
-    { name = "streamlit", marker = "extra == 'streamlit'", specifier = ">=1.40" },
     { name = "torch", marker = "extra == 'llm'", specifier = ">=2.4" },
     { name = "transformers", marker = "extra == 'llm'", specifier = ">=4.56" },
 ]
-provides-extras = ["streamlit", "llm"]
+provides-extras = ["llm"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -805,7 +799,7 @@ source = { virtual = "." }
 default-groups = []
 dependencies = [
     { name = "matplotlib" },
-    { name = "mlexplainer", extra = ["streamlit"] },
+    { name = "mlexplainer" },
     { name = "numpy" },
     { name = "pandas" },
     { name = "scikit-learn" },
@@ -821,7 +815,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "matplotlib", specifier = ">=3.8" },
-    { name = "mlexplainer", extras = ["streamlit"], editable = "../../" },
+    { name = "mlexplainer", editable = "../../" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=2.2" },
     { name = "scikit-learn", specifier = ">=1.4" },

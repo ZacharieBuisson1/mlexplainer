@@ -1,7 +1,5 @@
 """Target without a name, named like a feature, or with another index (#49)."""
 
-from unittest.mock import patch
-
 import matplotlib
 import numpy as np
 import pandas as pd
@@ -86,8 +84,7 @@ def test_binary_explainer_with_unnamed_or_homonym_target(name):
         x_train=x.copy(), y_train=y, features=["c", "v"], model=model
     )
     results = explainer.correctness_features(q=5, as_frame=False)
-    with patch("matplotlib.pyplot.show"):
-        explainer.explain(show=True)
+    assert list(explainer.explain()) == ["global", "c", "v"]
 
     # modality "a" always has the positive class: above the mean, and the model
     # learnt it

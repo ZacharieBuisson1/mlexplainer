@@ -11,7 +11,6 @@ import matplotlib
 
 matplotlib.use("Agg")
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
@@ -23,15 +22,6 @@ from xgboost import XGBClassifier
 from mlexplainer import BinaryMLExplainer, MulticlassMLExplainer
 
 N = 600
-
-
-@pytest.fixture
-def shown_figures(monkeypatch):
-    """Record the figures passed to plt.show() instead of displaying them."""
-    figures = []
-    monkeypatch.setattr(plt, "show", lambda *a, **k: figures.append(plt.gcf()))
-    yield figures
-    plt.close("all")
 
 
 def make_data(seed: int = 0) -> pd.DataFrame:
@@ -96,19 +86,10 @@ def consistent(groups) -> bool:
     return flags[0] and flags[-1] and sum(flags) >= len(flags) - 1
 
 
-def figure_of(figures, feature: str):
-    """The local figure of `feature` (its x label starts with the feature name)."""
-    for figure in figures:
-        labels = [ax.get_xlabel() for ax in figure.axes]
-        if any(label.split(",")[0] == feature for label in labels):
-            return figure
-    raise AssertionError(f"No figure for {feature}")
-
-
 # --- #46 (B2): SHAP indexed on `features`, not on the columns of x_train ------
 
 
-def test_binary_shap_follow_features_not_x_train_columns(shown_figures):
+def test_binary_shap_follow_features_not_x_train_columns():
     """x_train in another order and with extra columns, model trained on [b, a]."""
     x = make_data()
     y = binary_target(x)
@@ -125,10 +106,10 @@ def test_binary_shap_follow_features_not_x_train_columns(shown_figures):
     assert consistent(correctness["a"])
     assert consistent(correctness["b"])
 
-    explainer.explain(show=True)
+    figures = explainer.explain()
 
     for j, feature in enumerate(features):
-        (points,) = scatter_points(figure_of(shown_figures, feature))
+        (points,) = scatter_points(figures[feature])
         np.testing.assert_allclose(points[:, 0], x[feature])
         np.testing.assert_allclose(points[:, 1], expected[:, j], rtol=1e-6)
 
@@ -168,7 +149,7 @@ def test_binary_shap_signs_follow_known_effects():
         assert np.abs(shap_values[:, 2]).mean() < np.abs(shap_values[:, 0]).mean()
 
 
-def test_multiclass_shap_follow_features_not_x_train_columns(shown_figures):
+def test_multiclass_shap_follow_features_not_x_train_columns():
     x = make_data()
     y = multiclass_target(x)
     features = ["c", "a"]
@@ -183,9 +164,9 @@ def test_multiclass_shap_follow_features_not_x_train_columns(shown_figures):
     correctness = explainer.correctness_features(q=5, as_frame=False)
     assert set(correctness) == set(features)
 
-    explainer.explain(show=True)
+    figures = explainer.explain()
 
-    points = scatter_points(figure_of(shown_figures, "a"))
+    points = scatter_points(figures["a"])
     assert len(points) == 3
     for i in range(3):  # SHAP column of `a` (position 1 in features)
         np.testing.assert_allclose(points[i][:, 0], x["a"])
@@ -205,7 +186,7 @@ def with_first_labels(x: pd.DataFrame, y: pd.Series, first: list):
     return x_perm, y_perm
 
 
-def test_multiclass_classes_follow_model_classes(shown_figures):
+def test_multiclass_classes_follow_model_classes():
     x = make_data()
     y = multiclass_target(x)
     features = ["a", "b"]
@@ -220,10 +201,10 @@ def test_multiclass_classes_follow_model_classes(shown_figures):
         model=model,
         global_explainer=False,
     )
-    explainer.explain(["a"], show=True)
+    figures = explainer.explain(["a"])
 
     assert list(explainer.modalities) == list(model.classes_) == [0, 1, 2]
-    figure = figure_of(shown_figures, "a")
+    figure = figures["a"]
     points = scatter_points(figure)
     labels = [ax.get_xlabel() for ax in figure.axes if ax.get_xlabel()]
     for k, label in enumerate(model.classes_):
@@ -255,7 +236,7 @@ def test_multiclass_correctness_independent_of_label_order():
     assert consistent(unsorted_result["a"][2])
 
 
-def test_binary_non_numeric_labels_use_positive_class(shown_figures):
+def test_binary_non_numeric_labels_use_positive_class():
     """Labels "no"/"yes": the SHAP explain model.classes_[1] == "yes"."""
     x = make_data()
     y_num = binary_target(x)
@@ -282,7 +263,8 @@ def test_binary_non_numeric_labels_use_positive_class(shown_figures):
     assert explainer.correctness_features(
         q=5, as_frame=False
     ) == reference.correctness_features(q=5, as_frame=False)
-    explainer.explain(show=True)
+    figures = explainer.explain()
+    assert list(figures) == features
 
 
 # --- #51 (B12): global importance and title ------------------------------------
@@ -296,7 +278,7 @@ def global_bars(figure) -> tuple[str, dict[str, float]]:
     return ax.get_title(), dict(zip(names, widths, strict=True))
 
 
-def test_multiclass_global_importance_abs_then_mean(shown_figures):
+def test_multiclass_global_importance_abs_then_mean():
     x = make_data()
     y = multiclass_target(x)
     features = ["a", "b", "c"]
@@ -304,11 +286,11 @@ def test_multiclass_global_importance_abs_then_mean(shown_figures):
     importance = np.abs(raw_shap(model, x[features])).mean(axis=(0, 2))
     expected = dict(zip(features, 100 * importance / importance.sum(), strict=True))
 
-    MulticlassMLExplainer(
+    figures = MulticlassMLExplainer(
         x_train=x, y_train=y, features=features, model=model, local_explainer=False
-    ).explain(show=True)
+    ).explain()
 
-    title, bars = global_bars(shown_figures[0])
+    title, bars = global_bars(figures["global"])
     assert title == (
         "Global Feature Importance for Multiclass Classification "
         "(Mean of the absolute SHAP values)"
@@ -316,7 +298,7 @@ def test_multiclass_global_importance_abs_then_mean(shown_figures):
     assert bars == pytest.approx(expected, rel=1e-5)
 
 
-def test_binary_global_importance(shown_figures):
+def test_binary_global_importance():
     x = make_data()
     y = binary_target(x)
     features = ["a", "b", "c"]
@@ -324,11 +306,11 @@ def test_binary_global_importance(shown_figures):
     importance = np.abs(raw_shap(model, x[features])).mean(axis=0)
     expected = dict(zip(features, 100 * importance / importance.sum(), strict=True))
 
-    BinaryMLExplainer(
+    figures = BinaryMLExplainer(
         x_train=x, y_train=y, features=features, model=model, local_explainer=False
-    ).explain(show=True)
+    ).explain()
 
-    _, bars = global_bars(shown_figures[0])
+    _, bars = global_bars(figures["global"])
     assert bars == pytest.approx(expected, rel=1e-5)
 
 
@@ -359,44 +341,44 @@ def categorical_labels(figure) -> set[str]:
 
 
 @pytest.mark.parametrize("explainer_class", [BinaryMLExplainer, MulticlassMLExplainer])
-def test_explain_does_not_modify_user_dataframe(shown_figures, explainer_class):
+def test_explain_does_not_modify_user_dataframe(explainer_class):
     x, y = data_with_category()
     features = ["a", "color"]
     model = fit(xgb_categorical(), x[features], y)
     snapshot = x.copy()
 
     explainer = explainer_class(x_train=x, y_train=y, features=features, model=model)
-    explainer.explain(show=True)
+    figures = explainer.explain()
     explainer.correctness_features(q=5, as_frame=False)
 
     pd.testing.assert_frame_equal(x, snapshot)  # values and dtypes
     assert x["color"].dtype == "category"
     model.predict(x[features])  # raised ValueError once color became object
     # Missing colors form an explicit category, not the string "nan"
-    labels = categorical_labels(figure_of(shown_figures, "color"))
+    labels = categorical_labels(figures["color"])
     assert "missing_value" in labels
     assert "nan" not in labels
 
 
-def test_categorical_plot_shap_values(shown_figures):
+def test_categorical_plot_shap_values():
     x, y = data_with_category()
     features = ["a", "color"]
     model = fit(xgb_categorical(), x[features], y)
     expected = raw_shap(model, x[features])
 
-    BinaryMLExplainer(
+    figures = BinaryMLExplainer(
         x_train=x, y_train=y, features=features, model=model, global_explainer=False
-    ).explain(show=True)
+    ).explain()
 
-    (points,) = scatter_points(figure_of(shown_figures, "color"))
+    (points,) = scatter_points(figures["color"])
     np.testing.assert_allclose(points[:, 1], expected[:, 1], rtol=1e-6)
 
 
 # --- #49 (multiclass part): text labels -----------------------------------------
 
 
-def test_multiclass_text_labels(shown_figures):
-    """Labels "low"/"mid"/"high": ymean_train no longer raises in __init__."""
+def test_multiclass_text_labels():
+    """Labels "low"/"mid"/"high": nothing computes the mean of the labels."""
     x = make_data()
     y = multiclass_target(x).map({0: "low", 1: "mid", 2: "high"})
     features = ["a", "b"]
@@ -410,13 +392,13 @@ def test_multiclass_text_labels(shown_figures):
         x_train=x, y_train=y, features=features, model=model, global_explainer=False
     )
     correctness = explainer.correctness_features(q=5, as_frame=False)
-    explainer.explain(["a"], show=True)
+    figures = explainer.explain(["a"])
 
     assert list(explainer.modalities) == ["high", "low", "mid"]  # model.classes_
     assert consistent(correctness["a"]["high"])
     assert consistent(correctness["a"]["low"])
     # Each subplot draws the target rate of its own class (dashed mean line)
-    figure = figure_of(shown_figures, "a")
+    figure = figures["a"]
     for ax, label in zip(figure.axes[:3], explainer.modalities, strict=True):
         assert f"binary target={label} VS all." in ax.get_xlabel()
         (mean_line,) = [c for c in ax.collections if c.get_linestyle()[0][1]]

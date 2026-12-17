@@ -1,142 +1,222 @@
-"""Tests for core module functionality."""
+"""BaseMLExplainer: validation, copies, feature detection (#60, #62)."""
 
-import unittest
+import warnings
+from typing import Any
 from unittest.mock import Mock
 
+import matplotlib
+
+matplotlib.use("Agg")
+
+import numpy as np
 import pandas as pd
+import pytest
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from pandas import DataFrame, Series
 
-from mlexplainer.core.base_explainer import BaseMLExplainer
+from mlexplainer.core.base_explainer import (
+    BaseMLExplainer,
+    Target,
+    model_feature_names,
+)
+from mlexplainer.explainers.shap.result import ShapResult
+from mlexplainer.visualization import PlotStyle
 
 
 class ConcreteMLExplainer(BaseMLExplainer):
-    """Concrete implementation of BaseMLExplainer for testing."""
+    """Smallest concrete explainer: SHAP values all zero, one target."""
 
-    def explain(self, **kwargs):
-        """Concrete implementation of explain method."""
-        return {"explained": True}
-
-    def correctness_features(self, q=None, *, as_frame=None):
-        """Concrete implementation of correctness_features method."""
-        return {feature: True for feature in self.features}
-
-
-class TestBaseMLExplainer(unittest.TestCase):
-    """Test cases for BaseMLExplainer."""
-
-    def setUp(self):
-        """Set up test data."""
-        self.x_train = DataFrame(
-            {
-                "numerical_feature": [1.0, 2.0, 3.0, 4.0, 5.0],
-                "categorical_feature": pd.Categorical(["A", "B", "A", "C", "B"]),
-                "string_feature": ["text1", "text2", "text3", "text4", "text5"],
-            }
-        )
-        self.y_train = Series([0, 1, 0, 1, 0])
-        self.features = ["numerical_feature", "categorical_feature"]
-        self.model = Mock()
-
-    def test_initialization_valid(self):
-        """Test valid initialization of BaseMLExplainer."""
-        explainer = ConcreteMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+    def _compute_shap(self, data: DataFrame) -> ShapResult:
+        return ShapResult(
+            shap_values=np.zeros((len(data), data.shape[1], 1)),
+            base_values=np.zeros(1),
+            feature_names=list(data.columns),
+            output_names=[1],
         )
 
-        self.assertIsInstance(explainer, BaseMLExplainer)
-        self.assertEqual(explainer.features, self.features)
-        self.assertEqual(explainer.model, self.model)
-        self.assertTrue(explainer.global_explainer)
-        self.assertTrue(explainer.local_explainer)
+    def _targets(self, y: Series, shap_values: np.ndarray) -> list[Target]:
+        return [Target(1, (y == 1).astype(int), shap_values[:, :, 0])]
 
-    def test_initialization_with_flags(self):
-        """Test initialization with custom flags."""
-        explainer = ConcreteMLExplainer(
-            self.x_train,
-            self.y_train,
-            self.features,
-            self.model,
-            global_explainer=False,
-            local_explainer=False,
+    def _layout(self, style: PlotStyle) -> tuple[Figure, list[Axes]]:
+        figure = Figure(figsize=style.figsize)
+        return figure, [figure.add_subplot()]
+
+
+FEATURES = ["numerical_feature", "categorical_feature"]
+
+
+@pytest.fixture
+def x_train() -> DataFrame:
+    return DataFrame(
+        {
+            "numerical_feature": [1.0, 2.0, 3.0, 4.0, 5.0],
+            "categorical_feature": pd.Categorical(["A", "B", "A", "C", "B"]),
+            "string_feature": ["text1", "text2", "text3", "text4", "text5"],
+        }
+    )
+
+
+@pytest.fixture
+def y_train() -> Series:
+    return Series([0, 1, 0, 1, 0])
+
+
+def build(x: Any, y: Any, features: Any = FEATURES, **kwargs: Any) -> BaseMLExplainer:
+    return ConcreteMLExplainer(
+        Mock(), x_train=x, y_train=y, features=features, **kwargs
+    )
+
+
+def test_initialization_valid(x_train, y_train):
+    explainer = build(x_train, y_train)
+    assert explainer.features == FEATURES
+    assert explainer.global_explainer
+    assert explainer.local_explainer
+    assert explainer.shap_result.shap_values.shape == (5, 2, 1)
+
+
+def test_initialization_with_flags(x_train, y_train):
+    explainer = build(x_train, y_train, global_explainer=False, local_explainer=False)
+    assert not explainer.global_explainer
+    assert not explainer.local_explainer
+    assert explainer.explain() == {}
+
+
+def test_feature_categorization(x_train, y_train):
+    explainer = build(x_train, y_train)
+    assert explainer.numerical_features == ["numerical_feature"]
+    # text features are explained as categorical ones (#45)
+    assert explainer.categorical_features == ["categorical_feature", "string_feature"]
+    with pytest.warns(DeprecationWarning):  # string_features (#89)
+        assert explainer.string_features == ["string_feature"]
+
+
+@pytest.mark.parametrize("missing", ["x_train", "y_train"])
+def test_60_none_input_raises_value_error(x_train, y_train, missing):
+    """x_train=None raised AttributeError before the validation (#60)."""
+    inputs = {"x_train": x_train, "y_train": y_train, missing: None}
+    with pytest.raises(ValueError, match="x_train and y_train must be provided"):
+        build(inputs["x_train"], inputs["y_train"])
+
+
+def test_wrong_input_types_raise_type_error(x_train, y_train):
+    with pytest.raises(TypeError, match="x_train must be a pandas DataFrame"):
+        build(x_train.to_numpy(), y_train)
+    with pytest.raises(TypeError, match="y_train must be a pandas Series"):
+        build(x_train, y_train.to_numpy())
+
+
+def test_length_mismatch_raises(x_train, y_train):
+    with pytest.raises(ValueError, match="same length: 5 and 4"):
+        build(x_train, y_train.iloc[:4])
+
+
+def test_invalid_no_features(x_train, y_train):
+    with pytest.raises(ValueError, match="At least one feature must be provided"):
+        build(x_train, y_train, [])
+
+
+@pytest.mark.parametrize(
+    "features",
+    [["nonexistent_feature"], ["numerical_feature", "nonexistent_feature"]],
+)
+def test_invalid_missing_features(x_train, y_train, features):
+    with pytest.raises(ValueError, match="All features must be present in x_train"):
+        build(x_train, y_train, features)
+
+
+def test_single_class_target_raises(x_train):
+    with pytest.raises(ValueError, match="at least two unique values"):
+        build(x_train, Series([1] * 5))
+
+
+def test_inputs_are_copied(x_train, y_train):
+    explainer = build(x_train, y_train)
+    assert explainer.x_train is not x_train
+    assert explainer.y_train is not y_train
+    explainer.x_train.loc[0, "numerical_feature"] = -1.0
+    assert x_train.loc[0, "numerical_feature"] == 1.0
+
+
+def test_explain_returns_figures(x_train, y_train):
+    explainer = build(x_train, y_train)
+    figures = explainer.explain()
+    assert list(figures) == ["global", *FEATURES]
+    assert all(isinstance(figure, Figure) for figure in figures.values())
+
+
+def test_explain_unknown_feature_raises(x_train, y_train):
+    """1.x silently skipped a feature of features_to_explain it did not know."""
+    with pytest.raises(ValueError, match="Unknown features \\['string_feature'\\]"):
+        build(x_train, y_train).explain(["string_feature"])
+
+
+def test_global_importance_without_any_shap_value(x_train, y_train):
+    """All SHAP values zero: no division by zero, every share is 0."""
+    importance = build(x_train, y_train).global_importance()
+    assert importance.to_dict() == dict.fromkeys(FEATURES, 0.0)
+
+
+# --- features read from the model (#62) ---------------------------------------
+
+
+class _Model:
+    """Bare model exposing only the given attributes."""
+
+    def __init__(self, **attributes: Any) -> None:
+        self.__dict__.update(attributes)
+
+    def predict_proba(self, X: Any, /) -> Any:
+        raise NotImplementedError  # never called
+
+
+class _Booster:
+    def __init__(self, names: list[str] | None) -> None:
+        self.feature_names = names
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        (_Model(feature_names_in_=np.array(["b", "a"])), ["b", "a"]),
+        (_Model(get_booster=lambda: _Booster(["b", "a"])), ["b", "a"]),
+        (_Model(get_booster=lambda: _Booster(None)), None),  # xgboost on numpy
+        (_Model(feature_name_=["b", "a"]), ["b", "a"]),  # lightgbm
+        (_Model(feature_names_=["b", "a"]), ["b", "a"]),  # catboost
+        (_Model(), None),
+        (Mock(), None),
+    ],
+)
+def test_62_model_feature_names(model, expected):
+    assert model_feature_names(model) == expected
+
+
+def test_62_features_default_to_the_model_ones(x_train, y_train):
+    model = _Model(feature_names_in_=np.array(FEATURES))
+    explainer = ConcreteMLExplainer(model, x_train=x_train, y_train=y_train)
+    assert explainer.features == FEATURES
+
+
+def test_62_features_default_to_x_train_columns(x_train, y_train):
+    explainer = ConcreteMLExplainer(_Model(), x_train=x_train, y_train=y_train)
+    assert explainer.features == list(x_train.columns)
+
+
+def test_62_model_features_missing_from_x_train(x_train, y_train):
+    model = _Model(feature_names_in_=np.array(["numerical_feature", "Column_1"]))
+    with pytest.raises(ValueError, match="x_train lacks: \\['Column_1'\\]"):
+        ConcreteMLExplainer(model, x_train=x_train, y_train=y_train)
+
+
+def test_62_features_in_another_order_than_the_model(x_train, y_train):
+    """A permutation would pair the SHAP columns with the wrong features."""
+    model = _Model(feature_names_in_=np.array(FEATURES))
+    with pytest.raises(ValueError, match="order of the model"):
+        ConcreteMLExplainer(
+            model, x_train=x_train, y_train=y_train, features=FEATURES[::-1]
         )
-
-        self.assertFalse(explainer.global_explainer)
-        self.assertFalse(explainer.local_explainer)
-
-    def test_feature_categorization(self):
-        """Test automatic feature categorization."""
-        explainer = ConcreteMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
-        )
-
-        self.assertEqual(explainer.numerical_features, ["numerical_feature"])
-        # text features are explained as categorical ones (#45)
-        self.assertEqual(
-            explainer.categorical_features, ["categorical_feature", "string_feature"]
-        )
-        with self.assertWarns(DeprecationWarning):  # string_features (#89)
-            self.assertEqual(explainer.string_features, ["string_feature"])
-
-    def test_invalid_x_train_none(self):
-        """Test error when x_train is None."""
-        with self.assertRaises(ValueError) as context:
-            # None on purpose: the invalid input under test, not a type error
-            ConcreteMLExplainer(None, self.y_train, self.features, self.model)  # ty: ignore[invalid-argument-type]
-
-        self.assertIn("X_train and y_train must be provided", str(context.exception))
-
-    def test_invalid_y_train_none(self):
-        """Test error when y_train is None."""
-        with self.assertRaises(ValueError) as context:
-            # None on purpose: the invalid input under test, not a type error
-            ConcreteMLExplainer(self.x_train, None, self.features, self.model)  # ty: ignore[invalid-argument-type]
-
-        self.assertIn("X_train and y_train must be provided", str(context.exception))
-
-    def test_invalid_no_features(self):
-        """Test error when no features provided."""
-        with self.assertRaises(ValueError) as context:
-            ConcreteMLExplainer(self.x_train, self.y_train, [], self.model)
-
-        self.assertIn("At least one feature must be provided", str(context.exception))
-
-    def test_invalid_missing_features(self):
-        """Test error when features not in x_train."""
-        invalid_features = ["nonexistent_feature"]
-        with self.assertRaises(ValueError) as context:
-            ConcreteMLExplainer(
-                self.x_train, self.y_train, invalid_features, self.model
-            )
-
-        self.assertIn("All features must be present in x_train", str(context.exception))
-        self.assertIn("nonexistent_feature", str(context.exception))
-
-    def test_mixed_valid_invalid_features(self):
-        """Test error when some features are missing."""
-        mixed_features = ["numerical_feature", "nonexistent_feature"]
-        with self.assertRaises(ValueError) as context:
-            ConcreteMLExplainer(self.x_train, self.y_train, mixed_features, self.model)
-
-        self.assertIn("All features must be present in x_train", str(context.exception))
-        self.assertIn("nonexistent_feature", str(context.exception))
-
-    def test_explain_method_exists(self):
-        """Test that explain method is implemented."""
-        explainer = ConcreteMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
-        )
-        result = explainer.explain()
-        self.assertEqual(result, {"explained": True})
-
-    def test_correctness_features_method_exists(self):
-        """Test that correctness_features method is implemented."""
-        explainer = ConcreteMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
-        )
-        result = explainer.correctness_features()
-        expected = {feature: True for feature in self.features}
-        self.assertEqual(result, expected)
-
-
-if __name__ == "__main__":
-    unittest.main()
+    # the model order, given explicitly, is fine
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ConcreteMLExplainer(model, x_train=x_train, y_train=y_train, features=FEATURES)

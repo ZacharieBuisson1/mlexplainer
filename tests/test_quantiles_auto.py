@@ -214,7 +214,7 @@ def test_17_explain_auto_labels_the_chosen_q(data, multiclass):
         global_explainer=False,
     )  # fmt: skip
 
-    figures = explainer.explain(q="auto", show=False)
+    figures = explainer.explain(q="auto")
 
     for feature in ["a", "b"]:
         labels = [ax.get_xlabel() for ax in figures[feature].axes]
