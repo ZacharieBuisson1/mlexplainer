@@ -2,8 +2,11 @@
 
 from collections.abc import Callable
 
+import numpy as np
 from pandas import DataFrame
 from shap import TreeExplainer
+
+from mlexplainer.explainers.shap.result import ShapResult, compute_shap
 
 
 class ShapWrapper:
@@ -11,6 +14,10 @@ class ShapWrapper:
     This class is designed to calculate SHAP values for a given model and
     features in a DataFrame. It uses the TreeExplainer from the SHAP library
     to compute the SHAP values based on the model's predictions.
+
+    Prefer :meth:`compute`, which returns a normalised :class:`ShapResult`
+    (always 3D, with the base values); :meth:`calculate` returns the raw output
+    of shap, whose shape depends on the model.
 
     Attributes:
         model (Callable): The model to be wrapped for SHAP value calculation.
@@ -34,16 +41,45 @@ class ShapWrapper:
             model=self.model, model_output=self.model_output
         )
 
-    def calculate(self, dataframe: DataFrame, features: list[str]) -> DataFrame:
-        """Calculate SHAP values for the given model and dataframe.
+    def calculate(
+        self, dataframe: DataFrame, features: list[str]
+    ) -> np.ndarray | list[np.ndarray]:
+        """Calculate raw SHAP values for the given model and dataframe.
 
         Args:
             dataframe (DataFrame): The input DataFrame containing features.
             features (list[str]): List of feature names to calculate SHAP values for.
 
         Returns:
-            DataFrame: A DataFrame containing SHAP values for the specified features.
+            np.ndarray | list[np.ndarray]: The raw output of
+            ``TreeExplainer.shap_values``: ``(n, f)`` or ``(n, f, n_outputs)``
+            depending on the model (a list of arrays with old shap versions).
+            See :meth:`compute` for a model-independent layout.
         """
-        # Example: calculate SHAP values for X using the model
         shap_values = self.shap_margin_explainer.shap_values(dataframe[features])
         return shap_values
+
+    def compute(
+        self,
+        dataframe: DataFrame,
+        features: list[str],
+        positive_class_only: bool = True,
+    ) -> ShapResult:
+        """Calculate normalised SHAP values for the given model and dataframe.
+
+        Args:
+            dataframe (DataFrame): The input DataFrame containing features.
+            features (list[str]): Features to explain, in the model order.
+            positive_class_only (bool): For a binary classifier, keep only the
+                positive class ``model.classes_[1]`` (default), otherwise both.
+
+        Returns:
+            ShapResult: values of shape ``(n_samples, len(features), n_outputs)``
+            (columns in ``features`` order) and the base values.
+        """
+        return compute_shap(
+            self.model,
+            dataframe[features],
+            positive_class_only=positive_class_only,
+            explainer=self.shap_margin_explainer,
+        )
