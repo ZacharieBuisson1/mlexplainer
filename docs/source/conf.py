@@ -2,6 +2,8 @@
 
 import os
 import sys
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _version
 
 sys.path.insert(0, os.path.abspath("../../"))
 
@@ -9,7 +11,12 @@ sys.path.insert(0, os.path.abspath("../../"))
 project = "MLExplainer"
 copyright = "2025, Zacharie Buisson"
 author = "Zacharie Buisson"
-release = "1.0.1"
+# Single source of truth: the version in pyproject.toml (installed metadata).
+try:
+    release = _version("mlexplainer")
+except PackageNotFoundError:
+    release = "unknown"
+version = ".".join(release.split(".")[:2])
 
 # -- General configuration ---------------------------------------------------
 extensions = [
