@@ -14,7 +14,7 @@ matplotlib = "^3.10.1"
 shap = "^0.47.1"
 pyarrow = "^19.0.1"
 seaborn = "^0.13.2"
-xgboost = "^3.0.4"
+xgboost = ">=3.0.4,<3.1.0"  # shap 0.47 cannot read the base_score format of xgboost >= 3.1
 transformers = {version = "~4.56.0", optional = true}
 torch = {version = "^2.4.0", optional = true}
 accelerate = {version = "^1.1.0", optional = true}

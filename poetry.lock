@@ -4744,4 +4744,4 @@ streamlit = ["streamlit"]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "5c5a22b8649da4937c6a15ac0a557c088658b206abe1df262898450ad424b356"
+content-hash = "3581571b5023a4af1172009e684a3ae9bb764083efbf65adb38764511677576b"
