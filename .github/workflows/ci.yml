@@ -51,10 +51,8 @@ jobs:
         os: [ubuntu-latest]
         # catboost has no cp315 wheel: its tests skip there (pytest.importorskip).
         python: ["3.12", "3.13", "3.14", "3.15"]
-        # Windows: both ends of the Python range. macOS: 3.12 only, because macOS
-        # runners often stay queued for over an hour; 3.15 is covered by Ubuntu and Windows.
+        # Windows: both ends of the Python range. macOS runs in macos.yml (not on PRs).
         include:
-          - { os: macos-latest, python: "3.12" }
           - { os: windows-latest, python: "3.12" }
           - { os: windows-latest, python: "3.15" }
     defaults:
@@ -64,9 +62,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: OpenMP (xgboost/lightgbm on macOS)
-        if: runner.os == 'macOS'
-        run: brew install libomp
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           python-version: ${{ matrix.python }}

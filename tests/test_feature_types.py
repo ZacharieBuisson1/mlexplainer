@@ -123,7 +123,8 @@ def test_explainer_feature_lists_by_dtype(case):
     assert (case in explainer.categorical_features) == (
         kind in ("categorical", "string")
     )
-    assert (case in explainer.string_features) == (kind == "string")
+    with pytest.warns(DeprecationWarning, match="string_features"):  # #89
+        assert (case in explainer.string_features) == (kind == "string")
 
 
 def test_explainer_warns_for_each_ignored_feature():
@@ -171,7 +172,8 @@ def test_predictor_feature_lists_by_dtype():
     predictor = _Predictor(_ModelWithFeatureNames(cases), df)
 
     assert predictor.numerical_features == ["int32", "float32", "Int64 with NA"]
-    assert predictor.string_features == ["default text", "string"]
+    with pytest.warns(DeprecationWarning, match="string_features"):  # #89
+        assert predictor.string_features == ["default text", "string"]
     # categorical features of a predictor come from the model metadata, or from
     # the category dtype only: no dtype is forced onto bool or text columns
     assert predictor.categorical_features == []
@@ -219,7 +221,9 @@ def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
     model = xgboost.XGBClassifier(n_estimators=5, max_depth=2).fit(x, y)
     user_dtypes = x.dtypes.copy()
 
-    explainer = BinaryMLExplainer(x, y, ["a", "b"], model)
+    explainer = BinaryMLExplainer(
+        x_train=x, y_train=y, features=["a", "b"], model=model
+    )
     assert explainer.numerical_features == ["a", "b"]
     assert x.dtypes.equals(user_dtypes)
 
@@ -227,7 +231,7 @@ def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
         patch("matplotlib.pyplot.show"),
         patch("matplotlib.pyplot.subplots", wraps=plt.subplots) as spy,
     ):
-        explainer.explain()
+        explainer.explain(show=True)
     # one figure for the global importance, one per explained feature
     assert spy.call_count == 3
 

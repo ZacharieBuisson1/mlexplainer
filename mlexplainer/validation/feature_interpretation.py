@@ -4,7 +4,6 @@ This module provides core validation functions to check interpretation consisten
 between actual target rates and SHAP values for different feature types.
 """
 
-import warnings
 from typing import Any
 
 from numpy import (
@@ -20,6 +19,7 @@ from numpy import (
 )
 from pandas import DataFrame, Index, MultiIndex, Series, concat, factorize, isna
 
+from mlexplainer._deprecation import warn_deprecated
 from mlexplainer.utils.quantiles import (
     QuantileSpec,
     assign_groups,
@@ -345,12 +345,11 @@ def warn_legacy_correctness(q: QuantileSpec, as_frame: bool | None) -> None:
             "adopt it now, or an explicit number of quantiles"
         )
     if changes:
-        warnings.warn(
+        warn_deprecated(
             "In mlexplainer 2.0.0, correctness_features() will "
             + "; it will also ".join(changes)
             + ".",
-            FutureWarning,
-            stacklevel=3,
+            category=FutureWarning,
         )
 
 

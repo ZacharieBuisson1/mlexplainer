@@ -17,7 +17,7 @@ import pandas as pd
 import pytest
 from xgboost import XGBClassifier
 
-from mlexplainer import BinaryMLExplainer, MultilabelMLExplainer
+from mlexplainer import BinaryMLExplainer, MulticlassMLExplainer
 from mlexplainer.utils.quantiles import (
     assign_groups,
     auto_quantiles,
@@ -189,7 +189,7 @@ def test_17_correctness_auto_binary(data):
 def test_17_correctness_auto_multiclass(data):
     x, _, y_multi = data
     model = fit(XGBClassifier(n_estimators=20, max_depth=3, random_state=0), x, y_multi)
-    explainer = MultilabelMLExplainer(
+    explainer = MulticlassMLExplainer(
         x_train=x, y_train=y_multi, features=["a", "b"], model=model
     )
 
@@ -203,29 +203,24 @@ def test_17_correctness_auto_multiclass(data):
 
 
 @pytest.mark.parametrize("multiclass", [False, True])
-def test_17_explain_auto_labels_the_chosen_q(data, monkeypatch, multiclass):
+def test_17_explain_auto_labels_the_chosen_q(data, multiclass):
     """The figures print the q chosen per feature: here 10 for 500 rows."""
     x, y, y_multi = data
     target = y_multi if multiclass else y
     model = fit(XGBClassifier(n_estimators=20, max_depth=3, random_state=0), x, target)
-    cls = MultilabelMLExplainer if multiclass else BinaryMLExplainer
+    cls = MulticlassMLExplainer if multiclass else BinaryMLExplainer
     explainer = cls(
         x_train=x, y_train=target, features=["a", "b"], model=model,
         global_explainer=False,
     )  # fmt: skip
-    labels = []
-    monkeypatch.setattr(
-        plt,
-        "show",
-        lambda *a, **k: labels.extend(ax.get_xlabel() for ax in plt.gcf().axes),
-    )
 
-    explainer.explain(q="auto")
-    plt.close("all")
+    figures = explainer.explain(q="auto", show=False)
 
     for feature in ["a", "b"]:
+        labels = [ax.get_xlabel() for ax in figures[feature].axes]
         prefix = f"{feature}, q={exhaustive_q(x[feature])}"
         assert any(label.startswith(prefix) for label in labels)
+    plt.close("all")
 
 
 # --- Non-regression cases of #50 and #52 with q="auto" ----------------------

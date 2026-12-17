@@ -156,12 +156,14 @@ result = predictor.predict_with_contributions(observation)
 
 ## Design Decisions
 
-### Why Not Include `base_value`?
+### `base_value` and `output_space` (since 1.2)
 
-Initially, the output included SHAP's `expected_value` (base value). However:
-- It adds complexity without significant value for production inference
-- Users primarily need: **prediction** and **feature contributions**
-- Base value is internal to SHAP's calculation and less interpretable
+Up to 1.1, the output left out SHAP's base value, which made additivity impossible
+to check (audit 02-B9). Since 1.2 (#89), both predictors return `base_value` and
+`output_space` (`"log_odds"` for boosting, `"probability"` for scikit-learn forests):
+`base_value + sum(contributions)` equals the raw output of the model in that space.
+`MulticlassMLPredictor` returns them in each entry of `result["labels"]`; the
+deprecated `MultilabelMLPredictor` keeps the 1.x layout, with the labels at the root.
 
 ### Why Not Include `contributions_pct` and `contributions_cumsum`?
 

@@ -1,0 +1,187 @@
+Migrating to 2.0
+================
+
+Version 2.0.0 changes some names, signatures and outputs. Version 1.2 announces
+each change with a warning, and already offers the new behaviour: code that runs
+without any of these warnings on 1.2 keeps working on 2.0.0.
+
+Two categories of warnings are used:
+
+* ``DeprecationWarning``: a name or a parameter that 2.0.0 removes;
+* ``FutureWarning``: a call that stays valid, but whose result changes in 2.0.0.
+
+Each warning points at the line of your code that triggers it. Python hides
+``DeprecationWarning`` outside ``__main__`` by default: to list them all, run your
+code or your tests with ``python -W error::DeprecationWarning`` or
+``pytest -W error::DeprecationWarning``.
+
+Summary
+-------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 15 45
+
+   * - 1.x code
+     - Warning
+     - 2.0 code, available since 1.2
+   * - ``MultilabelMLExplainer``
+     - Deprecation
+     - ``MulticlassMLExplainer``, same arguments
+   * - ``MultilabelMLPredictor``
+     - Deprecation
+     - ``MulticlassMLPredictor``, same arguments, 2.0 output (see below)
+   * - ``BinaryMLExplainer(x_train, y_train, features, model)``
+     - Deprecation
+     - ``BinaryMLExplainer(x_train=..., y_train=..., features=..., model=...)``
+   * - ``BinaryMLPredictor(model, x_train, pipeline)``
+     - Deprecation
+     - ``BinaryMLPredictor(model, x_train=..., pipeline=...)``
+   * - ``explainer.explain()``
+     - Future
+     - ``figures = explainer.explain(show=False)``, or ``show=True`` to keep
+       displaying
+   * - ``explainer.correctness_features()``, ``correctness_features(q=None)``
+     - Future
+     - ``explainer.correctness_features(q="auto", as_frame=True)`` (see below)
+   * - ``explainer.explain(demo_mode=True)``
+     - Deprecation
+     - ``st.pyplot(fig)`` for each figure of ``explain(show=False)``
+   * - ``explainer.string_features``, ``predictor.string_features``
+     - Deprecation
+     - ``categorical_features``
+   * - ``mlexplainer.utils.get_index(column, df)``
+     - Deprecation
+     - ``mlexplainer.utils.get_index_of_features(df, column)``
+
+Multiclass classes
+------------------
+
+``MultilabelMLExplainer`` and ``MultilabelMLPredictor`` explain **multiclass**
+models (one label among several per row); true multilabel models are not
+supported. They are renamed ``MulticlassMLExplainer`` and ``MulticlassMLPredictor``.
+The old names still work in 1.x: they warn when imported and when instantiated.
+
+.. code-block:: python
+
+   # 1.x
+   from mlexplainer import MultilabelMLExplainer, MultilabelMLPredictor
+
+   # 2.0
+   from mlexplainer import MulticlassMLExplainer, MulticlassMLPredictor
+
+``MulticlassMLExplainer`` gives exactly the same results as
+``MultilabelMLExplainer``. ``MulticlassMLPredictor`` returns the 2.0 output: the
+labels move under a ``"labels"`` key, apart from the values of the observation.
+
+.. code-block:: python
+
+   result = predictor.predict_with_contributions(observation)
+
+   # 1.x, MultilabelMLPredictor
+   result["gold"]["prediction"]
+   result["values_after_processing"]
+
+   # 2.0, MulticlassMLPredictor
+   result["labels"]["gold"]["prediction"]
+   result["values_after_processing"]
+
+Keyword arguments
+-----------------
+
+In 2.0.0, the model becomes the first argument of the explainers, and every other
+argument is keyword-only, for the explainers and the predictors. Passing arguments by
+keyword works with every version:
+
+.. code-block:: python
+
+   explainer = BinaryMLExplainer(
+       x_train=x_train, y_train=y_train, features=features, model=model
+   )
+   predictor = BinaryMLPredictor(model, x_train=x_train, pipeline=pipeline)
+
+Since the order of the explainer arguments changes, 1.2 also warns when ``x_train``
+alone is passed by position.
+
+Figures returned by ``explain()``
+---------------------------------
+
+In 1.x, ``explain()`` calls ``plt.show()`` for each figure and returns ``None``. In
+2.0.0, it returns the figures without displaying them, so that it works in a script
+or a server. Choose now with ``show``:
+
+* ``show=False``: no ``plt.show()``; ``explain()`` returns a dict of matplotlib
+  figures, ``"global"`` first (when ``global_explainer=True``), then one key per
+  explained feature, in the order of ``features_to_explain``. The figures stay open:
+  close them with ``plt.close(fig)`` when you are done.
+* ``show=True``: the 1.x behaviour, without the warning.
+
+.. code-block:: python
+
+   figures = explainer.explain(show=False, q=10)
+   figures["global"].savefig("importance.png")
+   for feature, fig in figures.items():
+       fig.savefig(f"{feature}.png")
+
+Consistency checks
+------------------
+
+In 1.x, ``correctness_features()`` returns a dict of tuples, and its default
+``q=None`` makes one group per distinct value: hundreds of one-row groups for a
+continuous feature. In 2.0.0, it returns a ``DataFrame``, and ``q=None`` means
+``q="auto"``, the largest number of quantiles up to 20 that keeps at least 50 rows
+in every group. Both are available since 1.2:
+
+.. code-block:: python
+
+   # 1.x
+   checks = explainer.correctness_features(q=10)
+   checks["age"]  # [('-2.069', '-1.097', True), ...]
+
+   # 2.0
+   checks = explainer.correctness_features(q="auto", as_frame=True)
+   checks.loc["age"]               # one row per group of "age"
+   checks.query("not consistent")  # the groups to look at
+
+The ``DataFrame`` is indexed by ``(feature, group)``, with a ``class`` level first
+for ``MulticlassMLExplainer``, and has the columns ``lower``, ``upper``,
+``target_rate``, ``shap_mean``, ``n`` and ``consistent``. ``consistent`` holds the
+boolean of the 1.x tuples. 1.2 warns when ``as_frame`` is omitted or when ``q`` is
+``None``. ``as_frame=False`` with an explicit ``q`` keeps the 1.x dict without
+warning, until 2.0.0.
+
+Streamlit
+---------
+
+``demo_mode=True`` sent each figure to Streamlit. Render the returned figures
+yourself instead:
+
+.. code-block:: python
+
+   import matplotlib.pyplot as plt
+   import streamlit as st
+
+   for fig in explainer.explain(show=False).values():
+       st.pyplot(fig)
+       plt.close(fig)
+
+Predictor outputs
+-----------------
+
+Both predictors add two keys, without removing any (no change needed):
+
+* ``base_value``: the SHAP base value, rounded like the contributions;
+* ``output_space``: ``"log_odds"`` for boosting models (XGBoost, LightGBM, CatBoost,
+  scikit-learn gradient boosting), ``"probability"`` for scikit-learn forests.
+
+``base_value + sum(contributions.values())`` equals the raw output of the model in
+``output_space``. With ``MultilabelMLPredictor``, the two keys are inside each label
+entry, so that the root keeps only the labels and the two ``values_*`` keys.
+
+Removed helpers
+---------------
+
+* ``string_features`` was the text subset of ``categorical_features``. Text features
+  are explained as categorical ones: use ``categorical_features``.
+* ``mlexplainer.utils.get_index(column, df)`` becomes
+  ``get_index_of_features(df, column)``: note the order of the arguments.

@@ -74,7 +74,8 @@ class TestBaseMLExplainer(unittest.TestCase):
         self.assertEqual(
             explainer.categorical_features, ["categorical_feature", "string_feature"]
         )
-        self.assertEqual(explainer.string_features, ["string_feature"])
+        with self.assertWarns(DeprecationWarning):  # string_features (#89)
+            self.assertEqual(explainer.string_features, ["string_feature"])
 
     def test_invalid_x_train_none(self):
         """Test error when x_train is None."""

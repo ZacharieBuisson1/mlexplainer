@@ -20,20 +20,23 @@ class TestShapExplainer(TestCase):
 
     def test_get_index_valid_column(self):
         """TEST - Test the get_index function with a valid column."""
-        self.assertEqual(get_index("B", self.df), 1)
+        with self.assertWarns(DeprecationWarning):  # get_index (#89)
+            self.assertEqual(get_index("B", self.df), 1)
 
     def test_get_index_invalid_column(self):
         """TEST - Test the get_index function with an invalid column."""
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ValueError), self.assertWarns(DeprecationWarning):
             get_index("D", self.df)
 
     def test_get_index_first_column(self):
         """TEST - Test the get_index function with the first column."""
-        self.assertEqual(get_index("A", self.df), 0)
+        with self.assertWarns(DeprecationWarning):  # get_index (#89)
+            self.assertEqual(get_index("A", self.df), 0)
 
     def test_get_index_last_column(self):
         """TEST - Test the get_index function with the last column."""
-        self.assertEqual(get_index("C", self.df), 2)
+        with self.assertWarns(DeprecationWarning):  # get_index (#89)
+            self.assertEqual(get_index("C", self.df), 2)
 
     def test_value_in_quantile(self):
         """TEST - Test the is_in_quantile function with a value in the quantile."""
@@ -245,11 +248,11 @@ class TestBinaryMLExplainerImports(TestCase):
 
         self.assertTrue(BaseMLExplainer)
 
-    def test_import_multilabel_functions(self):
-        """Test that multilabel explainer can be imported."""
-        from mlexplainer.explainers.shap import MultilabelMLExplainer
+    def test_import_multiclass_functions(self):
+        """Test that the multiclass explainer can be imported."""
+        from mlexplainer.explainers.shap import MulticlassMLExplainer
 
-        self.assertTrue(MultilabelMLExplainer)
+        self.assertTrue(MulticlassMLExplainer)
 
     def test_import_visualization_functions(self):
         """Test that visualization functions can be imported."""

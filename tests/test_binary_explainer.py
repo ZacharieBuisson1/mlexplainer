@@ -52,7 +52,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         self.assertIsInstance(explainer, BinaryMLExplainer)
@@ -66,7 +69,12 @@ class TestBinaryMLExplainer(unittest.TestCase):
         y_non_binary = Series([0, 1, 2])  # Three classes
 
         with self.assertRaises(ValueError) as context:
-            BinaryMLExplainer(self.x_train, y_non_binary, self.features, self.model)
+            BinaryMLExplainer(
+                x_train=self.x_train,
+                y_train=y_non_binary,
+                features=self.features,
+                model=self.model,
+            )
 
         self.assertIn(
             "binary target variable with exactly two unique values",
@@ -78,7 +86,12 @@ class TestBinaryMLExplainer(unittest.TestCase):
         y_single_class = Series([0, 0, 0, 0])
 
         with self.assertRaises(ValueError) as context:
-            BinaryMLExplainer(self.x_train, y_single_class, self.features, self.model)
+            BinaryMLExplainer(
+                x_train=self.x_train,
+                y_train=y_single_class,
+                features=self.features,
+                model=self.model,
+            )
 
         self.assertIn(
             "binary target variable with exactly two unique values",
@@ -87,7 +100,8 @@ class TestBinaryMLExplainer(unittest.TestCase):
 
     @patch("mlexplainer.explainers.shap.binary.compute_shap")
     @patch("mlexplainer.explainers.shap.binary.plt")
-    def test_explain_global_only(self, mock_plt, mock_compute_shap):
+    @patch("mlexplainer.core.base_explainer.plt")
+    def test_explain_global_only(self, mock_display_plt, mock_plt, mock_compute_shap):
         """Test explain method with global explainer only."""
         mock_compute_shap.return_value = self.mock_shap_result
 
@@ -97,18 +111,18 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_plt.subplots.return_value = (mock_fig, mock_ax)
 
         explainer = BinaryMLExplainer(
-            self.x_train,
-            self.y_train,
-            self.features,
-            self.model,
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
             global_explainer=True,
             local_explainer=False,
         )
 
-        explainer.explain()
+        explainer.explain(show=True)
 
         # Should call plotting functions
-        self.assertTrue(mock_plt.show.called)
+        self.assertTrue(mock_display_plt.show.called)
         self.assertTrue(mock_plt.subplots.called)
 
     @patch("mlexplainer.explainers.shap.binary.compute_shap")
@@ -139,15 +153,15 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_cat_shap_plot.return_value = (mock_ax, Mock())
 
         explainer = BinaryMLExplainer(
-            self.x_train,
-            self.y_train,
-            self.features,
-            self.model,
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
             global_explainer=False,
             local_explainer=True,
         )
 
-        explainer.explain()
+        explainer.explain(show=False)
 
         # Should call numerical plotting functions
         self.assertTrue(mock_target_plot.called)
@@ -181,15 +195,15 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_num_shap_plot.return_value = (mock_ax, Mock())
 
         explainer = BinaryMLExplainer(
-            self.x_train,
-            self.y_train,
-            self.features,
-            self.model,
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
             global_explainer=False,
             local_explainer=True,
         )
 
-        explainer.explain()
+        explainer.explain(show=False)
 
         # Should call categorical plotting functions
         self.assertTrue(mock_target_plot.called)
@@ -201,7 +215,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         result = explainer.correctness_features()
@@ -219,7 +236,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         # This should work since all features in self.features exist in x_train
@@ -232,7 +252,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, ["numerical_feature"], self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=["numerical_feature"],
+            model=self.model,
         )
 
         result = explainer.correctness_features()
@@ -249,7 +272,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, ["categorical_feature"], self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=["categorical_feature"],
+            model=self.model,
         )
 
         result = explainer.correctness_features()
@@ -266,12 +292,16 @@ class TestBinaryMLExplainer(unittest.TestCase):
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = BinaryMLExplainer(
-            self.x_train, self.y_train, self.features, self.model
+            x_train=self.x_train,
+            y_train=self.y_train,
+            features=self.features,
+            model=self.model,
         )
 
         self.assertIn("numerical_feature", explainer.numerical_features)
         self.assertIn("categorical_feature", explainer.categorical_features)
-        self.assertIn("string_feature", explainer.string_features)
+        with self.assertWarns(DeprecationWarning):  # string_features (#89)
+            self.assertIn("string_feature", explainer.string_features)
 
 
 if __name__ == "__main__":

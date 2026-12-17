@@ -2,7 +2,9 @@
 
 import os
 
+import matplotlib.pyplot as plt
 import streamlit as st
+from matplotlib.figure import Figure
 from numpy import nan
 from pandas import read_csv
 from pandas.api.types import is_string_dtype
@@ -13,6 +15,13 @@ from mlexplainer.explainers.shap.binary import BinaryMLExplainer
 st.set_page_config(
     page_title="Binary Classification - MLExplainer Demo", page_icon="📊"
 )
+
+
+def show_figures(figures: dict[str, Figure]) -> None:
+    """Render the figures of explain(show=False) in the page, then close them."""
+    for fig in figures.values():
+        st.pyplot(fig)
+        plt.close(fig)
 
 
 def load_dataset(dataset_name: str):
@@ -186,7 +195,8 @@ def main():
                     (
                         """binary_explainer = BinaryMLExplainer(model=model, x_train=dataframe[selected_features], y_train=dataframe_target, """
                         """features=selected_features, global_explainer=True, local_explainer=True) \n"""
-                        f"""binary_explainer.explain(features_to_explain=["{'Sex' if selected_dataset == "titanic" else "Age"}"])"""
+                        f"""figures = binary_explainer.explain(features_to_explain=["{'Sex' if selected_dataset == "titanic" else "Age"}"], show=False) \n"""
+                        """for fig in figures.values(): st.pyplot(fig)"""
                     )
                 ),
                 language="python",
@@ -211,11 +221,13 @@ def main():
                 global_explainer=False,
                 local_explainer=True,
             )
-            binary_explainer.explain(
-                features_to_explain=st.session_state[
-                    "selected_feature_for_example"
-                ],
-                demo_mode=True,
+            show_figures(
+                binary_explainer.explain(
+                    features_to_explain=st.session_state[
+                        "selected_feature_for_example"
+                    ],
+                    show=False,
+                )
             )
             if selected_dataset == "titanic":
                 st.markdown(
@@ -292,12 +304,14 @@ def main():
                 )
 
                 with st.spinner("Explanation with SHAP values..."):
-                    binary_explainer.explain(
-                        q=q,
-                        features_to_explain=st.session_state[
-                            "features_to_explain"
-                        ],
-                        demo_mode=True,
+                    show_figures(
+                        binary_explainer.explain(
+                            q=q,
+                            features_to_explain=st.session_state[
+                                "features_to_explain"
+                            ],
+                            show=False,
+                        )
                     )
 
 

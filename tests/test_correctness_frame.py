@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 from xgboost import XGBClassifier
 
-from mlexplainer import BinaryMLExplainer, MultilabelMLExplainer
+from mlexplainer import BinaryMLExplainer, MulticlassMLExplainer
 from mlexplainer.explainers.shap.result import compute_shap
 from mlexplainer.validation.feature_interpretation import (
     CONSISTENCY_COLUMNS,
@@ -67,7 +67,7 @@ def binary():
 @pytest.fixture(scope="module")
 def multiclass():
     x, _, y_multi = make_data()
-    return MultilabelMLExplainer(
+    return MulticlassMLExplainer(
         x_train=x, y_train=y_multi, features=FEATURES, model=fit(x, y_multi)
     )
 

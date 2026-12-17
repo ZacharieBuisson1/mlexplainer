@@ -1,7 +1,5 @@
 """Utility functions for quantile calculations in ML Explainer."""
 
-import os
-import warnings
 from typing import Literal
 
 from numpy import (
@@ -21,16 +19,14 @@ from numpy import (
 )
 from pandas import DataFrame, Series, isna, merge
 
+from mlexplainer._deprecation import warn_deprecated
+
 QuantileSpec = int | Literal["auto"] | None
 """Accepted values of ``q``: a number of quantiles, ``"auto"`` or ``None``.
 
 ``None`` groups value by value. ``"auto"`` lets :func:`auto_quantiles` choose
 the number of quantiles from the size of the data.
 """
-
-# Warnings of this module point at the first frame outside the package: the
-# depth of the call stack depends on the public function the user called.
-_PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
 
 # Why this module does not call Series.quantile nor qcut (#45)
 # -------------------------------------------------------------
@@ -139,12 +135,12 @@ def auto_quantiles(x: Series, *, max_q: int = 20, min_group_size: int = 50) -> i
             if _smallest_group_size(values, q) >= min_group_size:
                 return q
 
-    warnings.warn(
+    # attributed to the user's line, whatever the depth of the call
+    warn_deprecated(
         f"Feature {x.name!r}: {values.size} non-missing values are too few for "
         f'q="auto" to leave {min_group_size} observations in every group; '
         "2 quantiles are used, and their target rates are noisy.",
-        UserWarning,
-        skip_file_prefixes=(_PACKAGE_DIR,),
+        category=UserWarning,
     )
     return 2
 

@@ -168,6 +168,31 @@ def normalize_shap_output(
     )
 
 
+def explained_output_space(explainer: TreeExplainer) -> str:
+    """Space of the outputs explained by ``explainer``.
+
+    For each output, ``base_value + sum(SHAP values)`` equals the model output
+    in this space.
+
+    Args:
+        explainer (TreeExplainer): Explainer built on a classifier.
+
+    Returns:
+        str: ``"probability"`` for a scikit-learn forest or a single tree (or an
+        explainer built with ``model_output="probability"``); ``"log_odds"``
+        for boosting (XGBoost, LightGBM, CatBoost, scikit-learn gradient
+        boosting), whose raw output is the margin: the log-odds of
+        ``model.classes_[1]`` for a binary model, the softmax logit of each
+        class for a multiclass one.
+    """
+    model_output = getattr(explainer, "model_output", "raw")
+    if isinstance(model_output, str) and model_output in _PROBABILITY_OUTPUTS:
+        return "probability"
+    # shap records what the trees output; None for an XGBoost multiclass model.
+    tree_output = getattr(getattr(explainer, "model", None), "tree_output", None)
+    return "probability" if tree_output == "probability" else "log_odds"
+
+
 def compute_shap(
     model: Any,
     data: DataFrame,

@@ -7,10 +7,11 @@ one-row DataFrame, can apply a scikit-learn ``Pipeline`` to raw input, and retur
 JSON-serialisable dict. See :doc:`quick_start` and :doc:`explainers_examples`.
 
 Contributions are raw SHAP values for the positive class (``model.classes_[1]``),
-rounded to 4 decimals by default: log-odds for boosting models (XGBoost, LightGBM,
-CatBoost, scikit-learn gradient boosting), probability for scikit-learn random
-forests. The SHAP base value is not part of the result yet
-(`#61 <https://github.com/ZacharieBuisson1/mlexplainer/issues/61>`_).
+rounded to 4 decimals by default, in the unit given by ``output_space``:
+``"log_odds"`` for boosting models (XGBoost, LightGBM, CatBoost, scikit-learn
+gradient boosting), ``"probability"`` for scikit-learn random forests.
+``base_value + sum(contributions)`` equals the raw output of the model in that
+unit.
 
 Base class
 ----------
@@ -31,8 +32,9 @@ Binary classification
 Multiclass classification
 -------------------------
 
-Despite its name, ``MultilabelMLPredictor`` handles multiclass models (one label among
-several per row), not true multilabel models.
+``MulticlassMLPredictor`` handles multiclass models (one label among several per
+row), not true multilabel models. ``MultilabelMLPredictor`` is its deprecated former
+name, which keeps the 1.x output (see :doc:`migration`).
 
 .. automodule:: mlexplainer.predictors.multilabel_predictor
    :members:

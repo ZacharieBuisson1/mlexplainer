@@ -1,19 +1,28 @@
-"""Multilabel Classification Demo page for MLExplainer application."""
+"""Multiclass Classification Demo page for MLExplainer application."""
 
 import os
 
+import matplotlib.pyplot as plt
 import streamlit as st
+from matplotlib.figure import Figure
 from numpy import nan
 from pandas import Series, read_csv
 from pandas.api.types import is_string_dtype
 from sklearn.preprocessing import LabelEncoder
 from xgboost import XGBClassifier
 
-from mlexplainer.explainers.shap.multilabel import MultilabelMLExplainer
+from mlexplainer import MulticlassMLExplainer
 
 st.set_page_config(
-    page_title="Multilabel Classification - MLExplainer Demo", page_icon="📈"
+    page_title="Multiclass Classification - MLExplainer Demo", page_icon="📈"
 )
+
+
+def show_figures(figures: dict[str, Figure]) -> None:
+    """Render the figures of explain(show=False) in the page, then close them."""
+    for fig in figures.values():
+        st.pyplot(fig)
+        plt.close(fig)
 
 
 def load_dataset(dataset_name: str):
@@ -46,7 +55,7 @@ def load_dataset(dataset_name: str):
 
 
 def main():
-    st.title("Multilabel Classification Demo")
+    st.title("Multiclass Classification Demo")
     st.info(
         (
             "This demo is still work in progress. If you find any issue, open in github "
@@ -164,9 +173,10 @@ def main():
             st.code(
                 (
                     (
-                        """multilabel_explainer = MultilabelMLExplainer(model=fitted_model, x_train=X_train[selected_features],"""
+                        """multiclass_explainer = MulticlassMLExplainer(model=fitted_model, x_train=X_train[selected_features],"""
                         """ y_train=y_train, features=selected_features, global_explainer=True, local_explainer=True) \n"""
-                        """multilabel_explainer.explain(features_to_explain=["PetalLengthCm"], q=5, figsize=(40, 20))"""
+                        """figures = multiclass_explainer.explain(features_to_explain=["PetalLengthCm"], q=5, figsize=(40, 20), show=False) \n"""
+                        """for fig in figures.values(): st.pyplot(fig)"""
                     )
                 ),
                 language="python",
@@ -181,7 +191,7 @@ def main():
                     "PetalLengthCm"
                 ]
 
-            multilabel_explainer = MultilabelMLExplainer(
+            multiclass_explainer = MulticlassMLExplainer(
                 model=st.session_state["model"],
                 x_train=st.session_state["train"][
                     st.session_state["selected_features"]
@@ -191,13 +201,15 @@ def main():
                 global_explainer=False,
                 local_explainer=True,
             )
-            multilabel_explainer.explain(
-                features_to_explain=st.session_state[
-                    "selected_feature_for_example"
-                ],
-                q=5,
-                figsize=(45, 25),
-                demo_mode=True,
+            show_figures(
+                multiclass_explainer.explain(
+                    features_to_explain=st.session_state[
+                        "selected_feature_for_example"
+                    ],
+                    q=5,
+                    figsize=(45, 25),
+                    show=False,
+                )
             )
             st.markdown(
                 
@@ -249,7 +261,7 @@ def main():
             )
 
             if st.button("Explain XGBoost Model"):
-                multilabel_explainer = MultilabelMLExplainer(
+                multiclass_explainer = MulticlassMLExplainer(
                     model=st.session_state["model"],
                     x_train=st.session_state["train"][
                         st.session_state["selected_features"]
@@ -261,13 +273,15 @@ def main():
                 )
 
                 with st.spinner("Explanation with SHAP values..."):
-                    multilabel_explainer.explain(
-                        q=q,
-                        features_to_explain=st.session_state[
-                            "features_to_explain"
-                        ],
-                        demo_mode=True,
-                        figsize=(40, 20),
+                    show_figures(
+                        multiclass_explainer.explain(
+                            q=q,
+                            features_to_explain=st.session_state[
+                                "features_to_explain"
+                            ],
+                            figsize=(40, 20),
+                            show=False,
+                        )
                     )
 
 

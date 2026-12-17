@@ -12,6 +12,7 @@ single predictions with the predictors.
    about
    installation
    quick_start
+   migration
 
 .. toctree::
    :maxdepth: 1
@@ -26,3 +27,4 @@ single predictions with the predictors.
    explainers
    predictors
    interpretation
+   monitoring
