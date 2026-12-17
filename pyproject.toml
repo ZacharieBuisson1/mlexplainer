@@ -23,7 +23,7 @@ classifiers = [
 # No upper bound: a library must not prevent its users from upgrading.
 dependencies = [
     "matplotlib>=3.8",
-    "numpy>=1.26",
+    "numpy>=2.0",  # shap >= 0.50 requires numpy >= 2
     "pandas>=2.2",
     "scikit-learn>=1.4",
     # 0.50: first release that reads the base_score of xgboost >= 3.1

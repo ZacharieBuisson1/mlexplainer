@@ -760,10 +760,10 @@ requires-dist = [
     { name = "accelerate", marker = "extra == 'llm'", specifier = ">=1.1" },
     { name = "bitsandbytes", marker = "sys_platform == 'linux' and extra == 'llm'", specifier = ">=0.45" },
     { name = "matplotlib", specifier = ">=3.8" },
-    { name = "numpy", specifier = ">=1.26" },
+    { name = "numpy", specifier = ">=2.0" },
     { name = "pandas", specifier = ">=2.2" },
     { name = "scikit-learn", specifier = ">=1.4" },
-    { name = "shap", specifier = ">=0.47" },
+    { name = "shap", specifier = ">=0.50" },
     { name = "streamlit", marker = "extra == 'streamlit'", specifier = ">=1.40" },
     { name = "torch", marker = "extra == 'llm'", specifier = ">=2.4" },
     { name = "transformers", marker = "extra == 'llm'", specifier = ">=4.56" },
@@ -779,7 +779,7 @@ dev = [
     { name = "pytest", specifier = ">=9.0" },
     { name = "pytest-cov", specifier = ">=7.0" },
     { name = "ruff", specifier = ">=0.17" },
-    { name = "ty", specifier = ">=1.5.0" },
+    { name = "ty", specifier = ">=1.5" },
     { name = "xgboost", specifier = ">=3.0" },
 ]
 docs = [
@@ -789,7 +789,7 @@ docs = [
 ]
 lint = [
     { name = "ruff", specifier = ">=0.17" },
-    { name = "ty", specifier = ">=1.5.0" },
+    { name = "ty", specifier = ">=1.5" },
 ]
 test = [
     { name = "catboost", marker = "python_full_version < '3.15'", specifier = ">=1.2.8" },
