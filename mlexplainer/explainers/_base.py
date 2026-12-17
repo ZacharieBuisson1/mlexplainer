@@ -10,7 +10,7 @@ and how their panels are laid out (:meth:`BaseMLExplainer._layout`).
 import functools
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Hashable
-from typing import TYPE_CHECKING, Any, NamedTuple, Never
+from typing import Any, NamedTuple, Never
 
 import numpy as np
 from matplotlib.axes import Axes
@@ -18,37 +18,31 @@ from matplotlib.figure import Figure
 from pandas import DataFrame, Index, Series
 
 from mlexplainer._deprecation import warn_deprecated
-from mlexplainer.core._features import model_feature_names, resolve_feature_names
-from mlexplainer.core.model import ClassifierModel
-from mlexplainer.utils.feature_types import (
+from mlexplainer.core._feature_types import (
     nullable_numerics_to_float,
     split_feature_types,
 )
-from mlexplainer.utils.quantiles import QuantileSpec, assign_groups
-from mlexplainer.validation.feature_interpretation import (
+from mlexplainer.core._features import (
+    check_single_output,
+    model_feature_names,
+    resolve_feature_names,
+)
+from mlexplainer.core.model import ClassifierModel
+from mlexplainer.core.shap import ShapResult
+from mlexplainer.validation.consistency import (
     MIGRATION_GUIDE,
     concat_consistency_frames,
     feature_consistency_frame,
     reject_removed_arguments,
 )
+from mlexplainer.validation.grouping import QuantileSpec, assign_groups
 from mlexplainer.visualization import (
     PlotStyle,
     plot_categorical_feature,
     plot_global_importance,
     plot_numerical_feature,
 )
-from mlexplainer.visualization.target_plots import is_binned
-
-if TYPE_CHECKING:
-    # Type only: importing mlexplainer.explainers at runtime would be circular,
-    # the explainers subclass BaseMLExplainer. The subclasses compute the SHAP.
-    from mlexplainer.explainers.shap.result import ShapResult
-
-_STRING_FEATURES_MESSAGE = (
-    "string_features is deprecated and will be removed in mlexplainer 2.0.0: text "
-    "features are explained as categorical ones, use categorical_features (text, "
-    "boolean and category features)."
-)
+from mlexplainer.visualization._target_plots import is_binned
 
 # Keyword arguments of explain() in 1.x, removed in 2.0.0, and their replacement.
 _REMOVED_EXPLAIN_ARGUMENTS = {
@@ -159,7 +153,8 @@ class BaseMLExplainer(ABC):
         Raises:
             ValueError: If ``x_train`` or ``y_train`` is None, if they differ in
                 length, if a feature is not a column of ``x_train``, if
-                ``features`` is empty or not in the order of the model, or if
+                ``features`` is empty or not in the order of the model, if the
+                model has several outputs (multilabel, not supported), or if
                 the target does not suit the explainer.
             TypeError: If ``x_train`` is not a DataFrame or ``y_train`` not a
                 Series.
@@ -181,6 +176,7 @@ class BaseMLExplainer(ABC):
                 f"and {len(y_train)}."
             )
         features = self._resolve_features(model, x_train, features)
+        check_single_output(model)
         self._check_target(y_train)
 
         self.model = model
@@ -193,12 +189,10 @@ class BaseMLExplainer(ABC):
         self.x_train = nullable_numerics_to_float(x_train.copy())
         self.y_train = y_train.copy()
 
-        # Text and boolean features are explained as categorical ones;
-        # string_features (deprecated) is their text subset.
+        # Text and boolean features are explained as categorical ones.
         feature_types = split_feature_types(self.x_train)
         self.numerical_features = feature_types.numerical
         self.categorical_features = feature_types.categorical
-        self._string_features: list[str] = feature_types.string
 
         ignored = [f for f in self.features if f in feature_types.unsupported]
         if ignored:
@@ -256,7 +250,7 @@ class BaseMLExplainer(ABC):
             raise ValueError("y_train must have at least two unique values.")
 
     @abstractmethod
-    def _compute_shap(self, data: DataFrame) -> "ShapResult":
+    def _compute_shap(self, data: DataFrame) -> ShapResult:
         """SHAP values of the model on ``data``, the columns of ``features``.
 
         Args:
@@ -295,21 +289,6 @@ class BaseMLExplainer(ABC):
             tuple[Figure, list[Axes]]: The figure and its axes, in the order of
             the targets.
         """
-
-    @property
-    def string_features(self) -> list[str]:
-        """Deprecated: text features, a subset of ``categorical_features``.
-
-        Text features are explained as categorical ones: use
-        ``categorical_features``. Removed in 2.0.0.
-        """
-        warn_deprecated(_STRING_FEATURES_MESSAGE)
-        return self._string_features
-
-    @string_features.setter
-    def string_features(self, value: list[str]) -> None:
-        warn_deprecated(_STRING_FEATURES_MESSAGE)
-        self._string_features = value
 
     def global_importance(self) -> Series:
         """Share of each feature in the mean absolute SHAP value, in percent.
@@ -358,7 +337,7 @@ class BaseMLExplainer(ABC):
             q (int | "auto" | None): Number of quantiles of a numerical feature
                 with more than ``threshold_nb_values`` distinct values.
                 ``"auto"`` (or None) chooses it per feature with
-                :func:`~mlexplainer.utils.quantiles.auto_quantiles`, as
+                :func:`~mlexplainer.validation.auto_quantiles`, as
                 :meth:`correctness_features` does. Defaults to ``"auto"``.
             threshold_nb_values (int): Up to this number of distinct values, a
                 numerical feature has one group per value. Defaults to 15.
@@ -440,7 +419,9 @@ class BaseMLExplainer(ABC):
         groups: Series | None = None
         label = feature
         if feature in self.numerical_features:
-            groups, used_q = assign_groups(x, q, threshold_nb_values)
+            groups, used_q = assign_groups(
+                x, q=q, threshold_nb_values=threshold_nb_values
+            )
             if is_binned(x, groups):
                 label = f"{feature}, q={used_q}"
         elif feature not in self.categorical_features:
@@ -455,7 +436,7 @@ class BaseMLExplainer(ABC):
             if groups is not None:
                 plot_numerical_feature(
                     x,
-                    shap_values,
+                    shap_values=shap_values,
                     y=target.y,
                     groups=groups,
                     ax=ax,
@@ -464,7 +445,12 @@ class BaseMLExplainer(ABC):
                 )
             else:
                 plot_categorical_feature(
-                    x, shap_values, y=target.y, ax=ax, style=style, xlabel=xlabel
+                    x,
+                    shap_values=shap_values,
+                    y=target.y,
+                    ax=ax,
+                    style=style,
+                    xlabel=xlabel,
                 )
         return figure
 
@@ -481,7 +467,7 @@ class BaseMLExplainer(ABC):
         Args:
             q (int | "auto" | None): Number of quantiles for numerical features.
                 ``"auto"`` (or None) chooses it per feature with
-                :func:`~mlexplainer.utils.quantiles.auto_quantiles`: the largest
+                :func:`~mlexplainer.validation.auto_quantiles`: the largest
                 q up to 20 that leaves at least 50 observations in every group.
                 Defaults to ``"auto"``.
             **kwargs: Removed arguments: ``as_frame`` (2.0.0) raises a
@@ -492,7 +478,7 @@ class BaseMLExplainer(ABC):
             ``(class, feature, group)`` for a multiclass one, with the columns
             ``lower``, ``upper``, ``target_rate``, ``shap_mean``, ``n`` and
             ``consistent`` (see
-            :func:`~mlexplainer.validation.feature_interpretation.feature_consistency_frame`).
+            :func:`~mlexplainer.validation.feature_consistency_frame`).
 
         Raises:
             TypeError: If ``as_frame`` or another unknown argument is passed.
@@ -518,5 +504,5 @@ class BaseMLExplainer(ABC):
                     q=q,
                 )
         return concat_consistency_frames(
-            frames, ["class", "feature"] if per_class else ["feature"]
+            frames, names=["class", "feature"] if per_class else ["feature"]
         )

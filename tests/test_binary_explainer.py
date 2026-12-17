@@ -7,8 +7,8 @@ import numpy as np
 import pandas as pd
 from pandas import DataFrame, Series
 
-from mlexplainer.explainers.shap.binary import BinaryMLExplainer
-from mlexplainer.explainers.shap.result import ShapResult
+from mlexplainer.core.shap import ShapResult
+from mlexplainer.explainers.binary import BinaryMLExplainer
 
 
 class TestBinaryMLExplainer(unittest.TestCase):
@@ -40,7 +40,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
             output_names=[1],
         )
 
-    @patch("mlexplainer.explainers.shap.binary.compute_shap")
+    @patch("mlexplainer.explainers.binary.compute_shap")
     def test_initialization_valid_binary(self, mock_compute_shap):
         """Test valid initialization with binary target."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -92,7 +92,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
             str(context.exception),
         )
 
-    @patch("mlexplainer.explainers.shap.binary.compute_shap")
+    @patch("mlexplainer.explainers.binary.compute_shap")
     def test_correctness_features(self, mock_compute_shap):
         """Test correctness_features method."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -111,7 +111,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
             set(result.index.get_level_values("feature")), set(self.features)
         )
 
-    @patch("mlexplainer.explainers.shap.binary.compute_shap")
+    @patch("mlexplainer.explainers.binary.compute_shap")
     def test_correctness_features_invalid_feature(self, mock_compute_shap):
         """Test correctness_features with invalid feature in features list."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -127,7 +127,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
         result = explainer.correctness_features()
         self.assertIsInstance(result, DataFrame)
 
-    @patch("mlexplainer.explainers.shap.binary.compute_shap")
+    @patch("mlexplainer.explainers.binary.compute_shap")
     def test_correctness_features_numerical(self, mock_compute_shap):
         """Test correctness_features with numerical feature."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -145,7 +145,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
         # one row per group, every row counted once
         self.assertEqual(result.loc["numerical_feature", "n"].sum(), len(self.x_train))
 
-    @patch("mlexplainer.explainers.shap.binary.compute_shap")
+    @patch("mlexplainer.explainers.binary.compute_shap")
     def test_correctness_features_categorical(self, mock_compute_shap):
         """Test correctness_features with categorical feature."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -166,7 +166,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
             self.x_train["categorical_feature"].nunique(dropna=False),
         )
 
-    @patch("mlexplainer.explainers.shap.binary.compute_shap")
+    @patch("mlexplainer.explainers.binary.compute_shap")
     def test_feature_categorization(self, mock_compute_shap):
         """Test that features are correctly categorized."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -180,8 +180,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
 
         self.assertIn("numerical_feature", explainer.numerical_features)
         self.assertIn("categorical_feature", explainer.categorical_features)
-        with self.assertWarns(DeprecationWarning):  # string_features (#89)
-            self.assertIn("string_feature", explainer.string_features)
+        self.assertIn("string_feature", explainer.categorical_features)
 
 
 if __name__ == "__main__":

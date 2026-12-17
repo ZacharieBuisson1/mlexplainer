@@ -7,8 +7,8 @@ import numpy as np
 import pandas as pd
 from pandas import DataFrame, Series
 
-from mlexplainer.explainers.shap.multilabel import MulticlassMLExplainer
-from mlexplainer.explainers.shap.result import ShapResult
+from mlexplainer.core.shap import ShapResult
+from mlexplainer.explainers.multiclass import MulticlassMLExplainer
 
 
 class TestMulticlassMLExplainer(unittest.TestCase):
@@ -26,13 +26,13 @@ class TestMulticlassMLExplainer(unittest.TestCase):
                 "string_feature": np.random.choice(["text1", "text2", "text3"], 100),
             }
         )
-        # Multilabel target with multiple numeric classes
+        # Multiclass target with multiple numeric classes
         self.y_train = Series(np.random.choice([0, 1, 2], 100))
         self.features = ["numerical_feature", "categorical_feature"]
         # spec: a bare Mock would answer every attribute, feature_names_in_ included
         self.model = Mock(spec=["predict_proba", "classes_"])
 
-        # Mock SHAP values for multilabel (3D array for multi-output)
+        # Mock SHAP values for multiclass (3D array, one output per class)
         self.mock_shap_values = np.random.randn(100, len(self.features), 3)
         self.mock_shap_result = ShapResult(
             shap_values=self.mock_shap_values,
@@ -41,9 +41,9 @@ class TestMulticlassMLExplainer(unittest.TestCase):
             output_names=[0, 1, 2],
         )
 
-    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
-    def test_initialization_valid_multilabel(self, mock_compute_shap):
-        """Test valid initialization with multilabel target."""
+    @patch("mlexplainer.explainers.multiclass.compute_shap")
+    def test_initialization_valid_multiclass(self, mock_compute_shap):
+        """Test valid initialization with a multiclass target."""
         mock_compute_shap.return_value = self.mock_shap_result
 
         explainer = MulticlassMLExplainer(
@@ -76,7 +76,7 @@ class TestMulticlassMLExplainer(unittest.TestCase):
 
         self.assertIn("at least two unique values", str(context.exception))
 
-    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    @patch("mlexplainer.explainers.multiclass.compute_shap")
     def test_correctness_features(self, mock_compute_shap):
         """Test correctness_features method."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -99,7 +99,7 @@ class TestMulticlassMLExplainer(unittest.TestCase):
                     result.loc[(modality, feature), "n"].sum(), len(self.x_train)
                 )
 
-    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    @patch("mlexplainer.explainers.multiclass.compute_shap")
     def test_correctness_features_valid(self, mock_compute_shap):
         """Test correctness_features with valid features."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -118,7 +118,7 @@ class TestMulticlassMLExplainer(unittest.TestCase):
             set(result.index.get_level_values("feature")), set(self.features)
         )
 
-    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    @patch("mlexplainer.explainers.multiclass.compute_shap")
     def test_correctness_features_numerical(self, mock_compute_shap):
         """Test correctness_features with numerical feature."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -139,7 +139,7 @@ class TestMulticlassMLExplainer(unittest.TestCase):
             list(explainer.modalities),
         )
 
-    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    @patch("mlexplainer.explainers.multiclass.compute_shap")
     def test_correctness_features_categorical(self, mock_compute_shap):
         """Test correctness_features with categorical feature."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -160,7 +160,7 @@ class TestMulticlassMLExplainer(unittest.TestCase):
             list(explainer.modalities),
         )
 
-    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    @patch("mlexplainer.explainers.multiclass.compute_shap")
     def test_modalities_extraction(self, mock_compute_shap):
         """Test that modalities are correctly extracted from y_train."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -177,7 +177,7 @@ class TestMulticlassMLExplainer(unittest.TestCase):
             sorted(explainer.modalities), sorted(expected_modalities)
         )
 
-    @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
+    @patch("mlexplainer.explainers.multiclass.compute_shap")
     def test_feature_categorization(self, mock_compute_shap):
         """Test that features are correctly categorized."""
         mock_compute_shap.return_value = self.mock_shap_result
@@ -191,8 +191,7 @@ class TestMulticlassMLExplainer(unittest.TestCase):
 
         self.assertIn("numerical_feature", explainer.numerical_features)
         self.assertIn("categorical_feature", explainer.categorical_features)
-        with self.assertWarns(DeprecationWarning):  # string_features (#89)
-            self.assertIn("string_feature", explainer.string_features)
+        self.assertIn("string_feature", explainer.categorical_features)
 
 
 if __name__ == "__main__":

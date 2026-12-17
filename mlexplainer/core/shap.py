@@ -25,28 +25,34 @@ from shap import TreeExplainer
 # the base value of the negative class is 1 - base, otherwise (margin) it is -base.
 _PROBABILITY_OUTPUTS = frozenset({"probability", "predict_proba"})
 
+__all__ = ["ShapResult", "compute_shap", "explained_output_space"]
 
-@dataclass(frozen=True)
+
+@dataclass(frozen=True, kw_only=True)
 class ShapResult:
     """SHAP values of a model on a dataset, in a fixed layout.
 
-    Attributes:
-        shap_values (np.ndarray): SHAP values, always of shape
-            ``(n_samples, n_features, n_outputs)``.
-        base_values (np.ndarray): Expected value of each output, shape
-            ``(n_outputs,)``. For every sample and output,
-            ``base_values + shap_values.sum(axis=1)`` is the model output in the
-            space explained by shap (margin for boosting, probability for a
-            random forest).
-        feature_names (list[str]): Name of each column of ``shap_values`` (axis 1).
-        output_names (list): Label of each output (axis 2): the matching entries
-            of ``model.classes_`` when the model exposes them.
+    Every field is keyword-only: ``ShapResult(shap_values=..., base_values=...,
+    feature_names=..., output_names=...)``.
     """
 
     shap_values: np.ndarray
+    """SHAP values, always of shape ``(n_samples, n_features, n_outputs)``."""
+
     base_values: np.ndarray
+    """Expected value of each output, shape ``(n_outputs,)``.
+
+    For every sample and output, ``base_values + shap_values.sum(axis=1)`` is the
+    model output in the space explained by shap (margin for boosting, probability
+    for a random forest).
+    """
+
     feature_names: list[str]
+    """Name of each column of ``shap_values`` (axis 1)."""
+
     output_names: list[Hashable]
+    """Label of each output (axis 2): the matching entries of ``model.classes_``
+    when the model exposes them."""
 
     def __post_init__(self):
         if self.shap_values.ndim != 3:
@@ -195,8 +201,8 @@ def explained_output_space(explainer: TreeExplainer) -> str:
 
 def compute_shap(
     model: Any,
-    data: DataFrame,
     *,
+    data: DataFrame,
     positive_class_only: bool = True,
     explainer: TreeExplainer | None = None,
 ) -> ShapResult:

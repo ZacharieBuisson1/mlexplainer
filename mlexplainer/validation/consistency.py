@@ -1,7 +1,7 @@
 """Consistency between target rates and SHAP values, group by group.
 
 The core of ``correctness_features()``: each feature is cut into groups by
-:func:`~mlexplainer.utils.quantiles.assign_groups` (or modality by modality),
+:func:`~mlexplainer.validation.assign_groups` (or modality by modality),
 then a ``groupby`` gives the target rate and the mean SHAP value of each group.
 """
 
@@ -11,7 +11,13 @@ from numpy import argsort, asarray, full, inf, isnan, nan, ndarray, sign, where
 from numpy.typing import ArrayLike
 from pandas import DataFrame, Index, MultiIndex, Series, concat, factorize, isna
 
-from mlexplainer.utils.quantiles import QuantileSpec, assign_groups
+from mlexplainer.validation.grouping import QuantileSpec, assign_groups
+
+__all__ = [
+    "CONSISTENCY_COLUMNS",
+    "concat_consistency_frames",
+    "feature_consistency_frame",
+]
 
 CONSISTENCY_COLUMNS = ["lower", "upper", "target_rate", "shap_mean", "n", "consistent"]
 """Columns of the DataFrame returned by ``correctness_features()``."""
@@ -92,7 +98,7 @@ def _numerical_frame(
     threshold_nb_values: float,
 ) -> DataFrame:
     """Groups of a numerical feature: the missing one, then in increasing order."""
-    groups, used_q = assign_groups(values, q, threshold_nb_values)
+    groups, used_q = assign_groups(values, q=q, threshold_nb_values=threshold_nb_values)
     stats = _group_stats(
         groups.to_numpy(dtype=float, na_value=nan), y_binary, shap_values, ymean
     )
@@ -137,6 +143,7 @@ def _categorical_frame(
 
 def feature_consistency_frame(
     x_train: DataFrame,
+    *,
     y_binary: Series,
     feature: str,
     feature_shap_values: ndarray | Series,
@@ -148,7 +155,7 @@ def feature_consistency_frame(
     """Target rate and mean SHAP value of every group of a feature.
 
     A numerical feature is cut by
-    :func:`~mlexplainer.utils.quantiles.assign_groups`, the groups of the
+    :func:`~mlexplainer.validation.assign_groups`, the groups of the
     plots of ``explain()``; a categorical feature is grouped modality by
     modality. Missing values form a group of their own.
 
@@ -162,7 +169,7 @@ def feature_consistency_frame(
         ymean_binary (float): Mean of the binary target values.
         q (int | "auto" | None): Number of quantiles for numerical features,
             or "auto" (or None) to choose it per feature with
-            :func:`~mlexplainer.utils.quantiles.auto_quantiles`. Defaults to
+            :func:`~mlexplainer.validation.auto_quantiles`. Defaults to
             "auto".
         threshold_nb_values (int): Up to this number of distinct values, a
             numerical feature is grouped value by value. Defaults to 15.
@@ -205,7 +212,7 @@ def feature_consistency_frame(
 
 
 def concat_consistency_frames(
-    frames: dict[Any, DataFrame], names: list[str]
+    frames: dict[Any, DataFrame], *, names: list[str]
 ) -> DataFrame:
     """Stack the frames of feature_consistency_frame into one DataFrame.
 

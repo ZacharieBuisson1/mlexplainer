@@ -10,6 +10,8 @@ from typing import Literal
 
 from matplotlib import ticker
 
+__all__ = ["Color", "PlotStyle", "TargetFormat"]
+
 Color = str | tuple[float, float, float] | tuple[float, float, float, float]
 """A matplotlib color: a name (``"tab:green"``), a hex string or an RGB(A) tuple."""
 
@@ -17,7 +19,7 @@ TargetFormat = Literal["percent", "number"]
 """Format of the target axis: a rate in percent, or a number in the target unit."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PlotStyle:
     """Look of the explanation figures.
 

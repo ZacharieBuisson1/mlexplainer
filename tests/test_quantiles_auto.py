@@ -18,7 +18,7 @@ import pytest
 from xgboost import XGBClassifier
 
 from mlexplainer import BinaryMLExplainer, MulticlassMLExplainer
-from mlexplainer.utils.quantiles import assign_groups, auto_quantiles, group_values
+from mlexplainer.validation.grouping import assign_groups, auto_quantiles
 
 
 def exhaustive_q(x: pd.Series, max_q: int = 20, min_group_size: int = 50) -> int:
@@ -36,7 +36,7 @@ def exhaustive_q(x: pd.Series, max_q: int = 20, min_group_size: int = 50) -> int
 
 def group_sizes(x: pd.Series, q) -> pd.Series:
     """Size of each non-missing group of assign_groups."""
-    groups, _ = assign_groups(x, q)
+    groups, _ = assign_groups(x, q=q)
     return groups.dropna().value_counts()
 
 
@@ -45,7 +45,7 @@ def test_17_auto_uniforme(n, expected_q):
     x = pd.Series(np.arange(float(n)), name="x")
 
     q = auto_quantiles(x)
-    groups, used_q = assign_groups(x, "auto")
+    groups, used_q = assign_groups(x, q="auto")
 
     assert q == used_q == expected_q == exhaustive_q(x)
     assert groups.value_counts().tolist() == [50] * expected_q
@@ -69,7 +69,7 @@ def test_17_auto_nan():
     x = pd.Series(rng.normal(size=1000), name="x")
     x[rng.random(1000) < 0.3] = np.nan
 
-    groups, q = assign_groups(x, "auto")
+    groups, q = assign_groups(x, q="auto")
 
     assert q == exhaustive_q(x.dropna())
     assert q == exhaustive_q(x)  # NaN are ignored by the search
@@ -92,10 +92,9 @@ def test_17_auto_trop_petit():
 def test_17_auto_warning_points_at_the_caller():
     """Raised deep in the library, the warning names the user's line."""
     x = pd.Series(np.arange(60.0), name="age")
-    y = pd.Series(np.arange(60) % 2, name="target")
 
     with pytest.warns(UserWarning, match="'age'") as record:
-        group_values(x, y, "auto")
+        assign_groups(x, q="auto")
 
     assert record[0].filename == __file__
 
@@ -116,25 +115,24 @@ def test_17_auto_few_values_stays_value_by_value():
     """Up to threshold_nb_values distinct values, "auto" groups value by value."""
     x = pd.Series(np.tile(np.arange(10.0), 100))
 
-    groups, q = assign_groups(x, "auto")
+    groups, q = assign_groups(x, q="auto")
 
     assert q is None  # no quantile: grouped value by value
     pd.testing.assert_series_equal(groups, x)
 
 
-def test_17_auto_group_values_uses_the_auto_q():
+def test_17_auto_assign_groups_uses_the_auto_q():
     rng = np.random.default_rng(42)
     x = pd.Series(rng.normal(size=500))
     x[rng.random(500) < 0.2] = np.nan
-    y = pd.Series((rng.random(500) < 0.3).astype(int))
 
-    stats, q = group_values(x, y, "auto")
+    groups, q = assign_groups(x, q="auto")
 
     assert q == exhaustive_q(x)
-    assert stats["group"].isna().sum() == 1  # the missing group
-    assert stats["count"].sum() == 500
-    assert stats.dropna(subset="group")["count"].min() >= 50
-    assert stats["group"].notna().sum() == q
+    assert groups.isna().sum() == x.isna().sum()  # the missing group
+    counts = groups.value_counts()
+    assert counts.min() >= 50
+    assert len(counts) == q
 
 
 # --- correctness_features(q="auto") and explain(q="auto") -------------------

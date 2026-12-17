@@ -13,8 +13,8 @@ import pytest
 from xgboost import XGBClassifier
 
 from mlexplainer import BinaryMLExplainer, MulticlassMLExplainer
-from mlexplainer.explainers.shap.result import compute_shap
-from mlexplainer.validation.feature_interpretation import (
+from mlexplainer.core.shap import compute_shap
+from mlexplainer.validation.consistency import (
     CONSISTENCY_COLUMNS,
     MIGRATION_GUIDE,
     concat_consistency_frames,
@@ -77,7 +77,9 @@ def test_correctness_frame_values(binary):
     """q=5 on `a`: target rate, mean SHAP and size against plain numpy."""
     x, y, _ = make_data()
     a = x["a"].to_numpy()
-    shap_a = compute_shap(binary.model, x[FEATURES]).output(0)[:, FEATURES.index("a")]
+    shap_a = compute_shap(binary.model, data=x[FEATURES]).output(0)[
+        :, FEATURES.index("a")
+    ]
     bounds = np.quantile(a, [0.2, 0.4, 0.6, 0.8])
     lower_edges = np.array([-np.inf, *bounds])
     upper_edges = np.array([*bounds, np.inf])
@@ -104,7 +106,7 @@ def test_correctness_frame_values(binary):
 def test_frame_categorical_values(binary):
     """`cat`: one row per modality in order of appearance, missing one included."""
     x, y, _ = make_data()
-    shap_cat = compute_shap(binary.model, x[FEATURES]).output(0)[
+    shap_cat = compute_shap(binary.model, data=x[FEATURES]).output(0)[
         :, FEATURES.index("cat")
     ]
 
@@ -151,7 +153,7 @@ def test_frame_layout_multiclass(multiclass, q):
 def test_frame_multiclass_uses_the_shap_of_each_class(multiclass):
     x, _, y_multi = make_data()
     shap_values = compute_shap(
-        multiclass.model, x[FEATURES], positive_class_only=False
+        multiclass.model, data=x[FEATURES], positive_class_only=False
     ).shap_values
     a = x["a"].to_numpy()
 
@@ -195,7 +197,7 @@ def test_frame_bool_and_numeric_groups_stay_apart(binary):
 
 
 def test_frame_empty():
-    frame = concat_consistency_frames({}, ["class", "feature"])
+    frame = concat_consistency_frames({}, names=["class", "feature"])
 
     assert frame.empty
     assert list(frame.columns) == CONSISTENCY_COLUMNS

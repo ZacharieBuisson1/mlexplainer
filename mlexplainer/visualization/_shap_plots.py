@@ -14,7 +14,7 @@ from mlexplainer.visualization.style import PlotStyle
 
 
 def draw_shap_scatter(
-    ax: Axes, positions: Series, shap_values: np.ndarray, *, style: PlotStyle
+    ax: Axes, *, positions: Series, shap_values: np.ndarray, style: PlotStyle
 ) -> Axes:
     """Scatter the SHAP values on a twin axis of ``ax``, centered on zero.
 

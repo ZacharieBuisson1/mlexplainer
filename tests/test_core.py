@@ -14,8 +14,8 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from pandas import DataFrame, Series
 
-from mlexplainer.core.base_explainer import BaseMLExplainer, Target
-from mlexplainer.explainers.shap.result import ShapResult
+from mlexplainer.core.shap import ShapResult
+from mlexplainer.explainers._base import BaseMLExplainer, Target
 from mlexplainer.visualization import PlotStyle
 
 
@@ -83,8 +83,6 @@ def test_feature_categorization(x_train, y_train):
     assert explainer.numerical_features == ["numerical_feature"]
     # text features are explained as categorical ones (#45)
     assert explainer.categorical_features == ["categorical_feature", "string_feature"]
-    with pytest.warns(DeprecationWarning):  # string_features (#89)
-        assert explainer.string_features == ["string_feature"]
 
 
 @pytest.mark.parametrize("missing", ["x_train", "y_train"])

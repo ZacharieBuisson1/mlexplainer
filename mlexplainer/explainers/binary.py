@@ -1,7 +1,7 @@
 """BinaryMLExplainer: global SHAP analysis of a binary classifier.
 
 Everything but the target and the layout lives in
-:class:`~mlexplainer.core.base_explainer.BaseMLExplainer`.
+:class:`~mlexplainer.explainers.BaseMLExplainer`.
 """
 
 from collections.abc import Hashable
@@ -12,11 +12,13 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from pandas import DataFrame, Series
 
-from mlexplainer.core.base_explainer import BaseMLExplainer, Target
-from mlexplainer.explainers.shap.result import ShapResult, compute_shap, model_classes
+from mlexplainer.core.shap import ShapResult, compute_shap, model_classes
+from mlexplainer.explainers._base import BaseMLExplainer, Target
 from mlexplainer.visualization import PlotStyle
 from mlexplainer.visualization._classes import sorted_labels
 from mlexplainer.visualization._figures import new_figure
+
+__all__ = ["BinaryMLExplainer"]
 
 
 class BinaryMLExplainer(BaseMLExplainer):
@@ -45,7 +47,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
     def _compute_shap(self, data: DataFrame) -> ShapResult:
         # the positive class only: one output, (n, features, 1)
-        return compute_shap(self.model, data)
+        return compute_shap(self.model, data=data)
 
     @cached_property
     def positive_class(self) -> Hashable:

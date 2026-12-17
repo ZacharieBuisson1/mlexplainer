@@ -5,7 +5,7 @@ Three questions every explainer and predictor answers the same way:
 - **Which features, in which order?** :func:`resolve_feature_names` reads the
   names recorded by the model, then falls back on the columns of ``x_train``.
 - **Of which type?** :func:`detect_features` splits them with
-  :func:`~mlexplainer.utils.feature_types.split_feature_types` (``pandas.api.types``)
+  :func:`~mlexplainer.core._feature_types.split_feature_types` (``pandas.api.types``)
   and records the ``category`` dtypes of ``x_train``.
 - **How to give a new observation the dtypes of training?**
   :func:`cast_categories` recodes each ``category`` feature with the categories of
@@ -23,9 +23,10 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, cast, get_args
 
+import numpy as np
 from pandas import CategoricalDtype, DataFrame
 
-from mlexplainer.utils.feature_types import split_feature_types
+from mlexplainer.core._feature_types import split_feature_types
 
 OnUnknown = Literal["warn", "raise", "ignore"]
 """What to do with a category unseen in ``x_train``: warn, raise or stay silent."""
@@ -122,7 +123,6 @@ class FeatureSet:
         names (list[str]): Every input of the model, in the model order.
         numerical (list[str]): Numeric, non-boolean features.
         categorical (list[str]): ``category``, boolean and text features.
-        string (list[str]): Text features, a subset of ``categorical``.
         unsupported (list[str]): Features of any other dtype (datetime...).
         categories (dict[str, CategoricalDtype]): ``category`` dtype of each
             ``category`` feature of ``x_train``: an observation is cast to it.
@@ -131,9 +131,64 @@ class FeatureSet:
     names: list[str]
     numerical: list[str] = field(default_factory=list)
     categorical: list[str] = field(default_factory=list)
-    string: list[str] = field(default_factory=list)
     unsupported: list[str] = field(default_factory=list)
     categories: dict[str, CategoricalDtype] = field(default_factory=dict)
+
+
+MULTI_OUTPUT_MESSAGE = (
+    "Multi-output (multilabel) models are not supported: mlexplainer explains a "
+    "binary or a multiclass classifier, one label per observation. Explain each "
+    "output with its own model instead, e.g. each estimator of "
+    "MultiOutputClassifier.estimators_."
+)
+
+
+def check_single_output(model: object) -> None:
+    """Raise a ValueError for a multi-output (multilabel) model.
+
+    The model is multi-output when it records several outputs: scikit-learn's
+    ``n_outputs_ > 1``, or ``classes_`` holding one array per output, as
+    ``MultiOutputClassifier`` does. Only attributes are read, the model is not
+    called; the predictors also check the shape of ``predict_proba`` when they
+    predict (:func:`check_probabilities`).
+
+    Args:
+        model: Fitted classifier.
+
+    Raises:
+        ValueError: If the model has several outputs.
+    """
+    n_outputs = getattr(model, "n_outputs_", 1)
+    classes = getattr(model, "classes_", None)
+    multi_output = (
+        isinstance(n_outputs, int) and not isinstance(n_outputs, bool) and n_outputs > 1
+    ) or (isinstance(classes, list | tuple) and any(np.ndim(c) > 0 for c in classes))
+    if multi_output:
+        raise ValueError(MULTI_OUTPUT_MESSAGE)
+
+
+def check_probabilities(probabilities: object) -> np.ndarray:
+    """``predict_proba`` output as a 2D array, or a ValueError for multi-output.
+
+    Args:
+        probabilities: Output of ``model.predict_proba``.
+
+    Returns:
+        np.ndarray: The probabilities, shape ``(n_samples, n_classes)``.
+
+    Raises:
+        ValueError: If the model returned one array per output (a list, or a
+            3D array), or anything but a 2D array.
+    """
+    if isinstance(probabilities, list | tuple):
+        raise ValueError(MULTI_OUTPUT_MESSAGE)
+    array = np.asarray(probabilities)
+    if array.ndim != 2:
+        raise ValueError(
+            f"predict_proba returned an array of shape {array.shape}, expected "
+            f"(n_samples, n_classes). {MULTI_OUTPUT_MESSAGE}"
+        )
+    return array
 
 
 def detect_features(model: object, x_train: DataFrame) -> FeatureSet:
@@ -151,7 +206,7 @@ def detect_features(model: object, x_train: DataFrame) -> FeatureSet:
         ValueError: See :func:`resolve_feature_names`.
     """
     names = resolve_feature_names(model, x_train)
-    types = split_feature_types(x_train, names)
+    types = split_feature_types(x_train, features=names)
     categories: dict[str, CategoricalDtype] = {}
     for name in names:
         dtype = x_train[name].dtype
@@ -161,7 +216,6 @@ def detect_features(model: object, x_train: DataFrame) -> FeatureSet:
         names=names,
         numerical=types.numerical,
         categorical=types.categorical,
-        string=types.string,
         unsupported=types.unsupported,
         categories=categories,
     )

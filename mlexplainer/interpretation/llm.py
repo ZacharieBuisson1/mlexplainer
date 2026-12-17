@@ -1,17 +1,36 @@
-"""LLM-based text explanation generator using Qwen2.5-1.5B-Instruct."""
+"""LLM-based text explanation generator using Qwen2.5-1.5B-Instruct.
+
+.. warning::
+
+   Experimental. The text depends on the model and on its sampling, and the
+   options and the prompts of :class:`TextExplainerLLM` may change in a minor
+   version, outside the semver guarantees of the rest of the package. Use
+   :class:`~mlexplainer.interpretation.TextExplainerTemplate` for a stable,
+   reproducible text.
+"""
 
 from typing import Any, ClassVar
 
-from mlexplainer.interpretation.base import BaseTextExplainer
-from mlexplainer.interpretation.model_cache import (
+from mlexplainer.interpretation._model_cache import (
     LLMModelCache,
     require_llm_extra,
     validate_quantization,
 )
+from mlexplainer.interpretation.base import BaseTextExplainer
+
+__all__ = ["TextExplainerLLM"]
 
 
 class TextExplainerLLM(BaseTextExplainer):
-    """LLM-based text explanation generator.
+    """LLM-based text explanation generator (experimental).
+
+    .. warning::
+
+       Experimental: the generated text is not reproducible unless
+       ``temperature=0``, and the options and prompts of this class may change
+       in a minor version. Check the explanations before showing them to end
+       users; :class:`~mlexplainer.interpretation.TextExplainerTemplate` gives a
+       stable text.
 
     Uses Qwen2.5-1.5B-Instruct (by default) to generate fluent, natural language
     explanations of model predictions with feature contributions.
@@ -123,15 +142,15 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
     def __init__(
         self,
         language: str = "fr",
+        *,
         model_name: str = "Qwen/Qwen2.5-1.5B-Instruct",
         quantization: str | None = None,  # Default None for Mac compatibility
         max_new_tokens: int = 300,
         temperature: float = 0.5,  # Balanced between coherence and creativity
-        *,
         trust_remote_code: bool = False,
         revision: str | None = None,
         model_cache: LLMModelCache | None = None,
-    ):
+    ) -> None:
         """Initialize the LLM-based text explainer.
 
         No model is loaded here: loading happens on the first explanation.
@@ -182,11 +201,14 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
     def generate_explanation(
         self,
         prediction: float,
+        *,
         contributions: dict[str, float],
         values: dict[str, Any],
         top_n: int = 3,
         target_name: str | None = None,
-        **kwargs: Any,
+        output_space: str | None = None,
+        max_new_tokens: int | None = None,
+        temperature: float | None = None,
     ) -> str:
         """Generate a natural language explanation using LLM.
 
@@ -198,14 +220,12 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
             top_n (int): Number of top contributing features to include. Default: 3.
                 The prompt asks for exactly that many factors.
             target_name (Optional[str]): Human-readable name for the target variable.
-            **kwargs (Any): Additional parameters:
-
-                - max_new_tokens (int): Override default max tokens.
-                - temperature (float): Override default temperature (0: greedy).
-                - output_space (str): 'log_odds', 'probability' or None (default).
-                  Unit given to the LLM next to each contribution.
-
-                Other keys are ignored.
+            output_space (str | None): 'log_odds', 'probability' or None
+                (default). Unit given to the LLM next to each contribution.
+            max_new_tokens (int | None): Override ``self.max_new_tokens`` for
+                this call. Default: None, the value of the constructor.
+            temperature (float | None): Override ``self.temperature`` for this
+                call (0: greedy). Default: None, the value of the constructor.
 
         Returns:
             str: Natural language explanation of the prediction.
@@ -215,9 +235,9 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
             ImportError: If the model needs a dependency that is not installed.
             RuntimeError: If model loading or LLM generation fails.
         """
-        output_space = self._validate_output_space(kwargs.get("output_space"))
-        max_tokens = kwargs.get("max_new_tokens", self.max_new_tokens)
-        temperature = kwargs.get("temperature", self.temperature)
+        output_space = self._validate_output_space(output_space)
+        max_tokens = self.max_new_tokens if max_new_tokens is None else max_new_tokens
+        temperature = self.temperature if temperature is None else temperature
         if temperature < 0:
             raise ValueError(f"temperature must be >= 0, got: {temperature}")
 
@@ -227,7 +247,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
 
         model, tokenizer = self.model_cache.get_model(
             self.model_name,
-            self.quantization,
+            quantization=self.quantization,
             trust_remote_code=self.trust_remote_code,
             revision=self.revision,
         )
@@ -285,7 +305,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
                 "positive class" if self.language == "en" else "classe positive"
             )
 
-        top_features = self.top_features(contributions, values, top_n)
+        top_features = self.top_features(contributions, values=values, top_n=top_n)
         n_factors = len(top_features)
         features_section = self._format_features_section(top_features, output_space)
 

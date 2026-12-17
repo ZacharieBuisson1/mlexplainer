@@ -8,7 +8,7 @@ pandas 3.
 """
 
 from collections.abc import Iterable
-from typing import NamedTuple
+from dataclasses import dataclass
 
 from pandas import CategoricalDtype, DataFrame
 from pandas.api.extensions import ExtensionDtype
@@ -21,7 +21,8 @@ from pandas.api.types import (
 )
 
 
-class FeatureTypes(NamedTuple):
+@dataclass(frozen=True, kw_only=True)
+class FeatureTypes:
     """Features of a DataFrame split by the way they are explained.
 
     Attributes:
@@ -29,15 +30,12 @@ class FeatureTypes(NamedTuple):
             float width, nullable or not). Explained by quantiles.
         categorical (list[str]): Categorical, boolean and text features.
             Explained modality by modality.
-        string (list[str]): Text features (``object`` or ``string``/``str``
-            dtype). A subset of ``categorical``, kept for backward compatibility.
         unsupported (list[str]): Features of any other dtype (datetime,
             timedelta, period, interval, complex...). They are not explained.
     """
 
     numerical: list[str]
     categorical: list[str]
-    string: list[str]
     unsupported: list[str]
 
 
@@ -52,7 +50,7 @@ def is_categorical_dtype(dtype: object) -> bool:
 
 
 def split_feature_types(
-    dataframe: DataFrame, features: Iterable[str] | None = None
+    dataframe: DataFrame, *, features: Iterable[str] | None = None
 ) -> FeatureTypes:
     """Split features by type, from the dtypes of a DataFrame.
 
@@ -60,7 +58,7 @@ def split_feature_types(
 
     1. ``category`` dtype: categorical;
     2. boolean (``bool`` or nullable ``boolean``): categorical;
-    3. text (``object``, ``string``, pandas 3 ``str``): categorical and string;
+    3. text (``object``, ``string``, pandas 3 ``str``): categorical;
     4. other numeric dtypes, except complex: numerical;
     5. anything else: unsupported.
 
@@ -74,15 +72,12 @@ def split_feature_types(
             of ``features``.
     """
     columns = list(dataframe.columns) if features is None else list(features)
-    result = FeatureTypes(numerical=[], categorical=[], string=[], unsupported=[])
+    result = FeatureTypes(numerical=[], categorical=[], unsupported=[])
 
     for column in columns:
         dtype = dataframe[column].dtype
-        if is_categorical_dtype(dtype) or is_bool_dtype(dtype):
+        if is_categorical_dtype(dtype) or is_bool_dtype(dtype) or is_text_dtype(dtype):
             result.categorical.append(column)
-        elif is_text_dtype(dtype):
-            result.categorical.append(column)
-            result.string.append(column)
         elif is_numeric_dtype(dtype) and not is_complex_dtype(dtype):
             result.numerical.append(column)
         else:

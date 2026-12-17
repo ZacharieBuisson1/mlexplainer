@@ -20,8 +20,11 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from pandas import DataFrame, MultiIndex, concat
 
-from mlexplainer.explainers.shap.result import ShapResult
+from mlexplainer.core.shap import ShapResult
 from mlexplainer.visualization._figures import root_figure
+from mlexplainer.visualization.style import PlotStyle
+
+__all__ = ["PSI_EPSILON", "DriftMetric", "plot_shap_drift", "shap_drift"]
 
 #: Columns of :func:`shap_drift` that :func:`plot_shap_drift` can plot.
 DriftMetric = Literal["wasserstein", "delta_mean_abs", "delta_share", "psi"]
@@ -37,9 +40,6 @@ _METRIC_LABELS: dict[str, str] = {
 }
 # Metrics that can be negative: bars colored by sign, with a zero line.
 _SIGNED_METRICS = frozenset({"delta_mean_abs", "delta_share"})
-
-_COLOR_POSITIVE = (1.0, 0.5, 0.34)
-_COLOR_NEGATIVE = (0.12, 0.53, 0.9)
 
 COLUMNS = [
     "mean_abs_ref",
@@ -175,8 +175,8 @@ def _check_compatible(reference: ShapResult, current: ShapResult) -> None:
 
 def shap_drift(
     reference: ShapResult,
-    current: ShapResult,
     *,
+    current: ShapResult,
     n_bins: int = 10,
 ) -> DataFrame:
     """Drift of the SHAP values of each feature between two datasets.
@@ -293,6 +293,7 @@ def plot_shap_drift(
     output: Hashable | None = None,
     top_n: int | None = 20,
     ax: Axes | None = None,
+    style: PlotStyle | None = None,
 ) -> Figure:
     """Horizontal bar chart of a drift metric, one bar per feature.
 
@@ -315,7 +316,13 @@ def plot_shap_drift(
             single output otherwise.
         top_n (int | None): Number of features to show, the ones with the
             largest absolute ``metric``. None shows them all. Defaults to 20.
-        ax (Axes | None): Axes to draw on. Defaults to a new figure.
+        ax (Axes | None): Axes to draw on. Defaults to a new figure, whose
+            height grows with the number of bars.
+        style (PlotStyle | None): Look of the chart, as for the other figures
+            of mlexplainer: ``positive_color`` and ``negative_color`` color the
+            bars, ``dpi`` sets the resolution of a new figure. The size of a
+            new figure adapts to the number of bars: pass ``ax`` to choose it.
+            Defaults to ``PlotStyle()``.
 
     Returns:
         Figure: The figure holding the chart (the top-level figure of ``ax``
@@ -362,9 +369,12 @@ def plot_shap_drift(
     values = values[order]
     names = [names[i] for i in order]
 
+    style = style or PlotStyle()
     if ax is None:
         figure = Figure(
-            figsize=(7.0, 1.5 + 0.35 * max(len(values), 1)), layout="constrained"
+            figsize=(7.0, 1.5 + 0.35 * max(len(values), 1)),
+            dpi=style.dpi,
+            layout="constrained",
         )
         ax = figure.add_subplot()
     else:
@@ -372,9 +382,11 @@ def plot_shap_drift(
 
     signed = metric in _SIGNED_METRICS
     if signed:
-        colors = [_COLOR_POSITIVE if v >= 0 else _COLOR_NEGATIVE for v in values]
+        colors = [
+            style.positive_color if v >= 0 else style.negative_color for v in values
+        ]
     else:
-        colors = [_COLOR_NEGATIVE] * len(values)
+        colors = [style.negative_color] * len(values)
     positions = np.arange(len(values))
     ax.barh(positions, values, height=0.6, color=colors)
     ax.set_yticks(positions, labels=names)

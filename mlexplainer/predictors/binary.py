@@ -9,8 +9,10 @@ from typing import Any
 
 import numpy as np
 
-from mlexplainer.core.base_predictor import BaseMLPredictor, _PreparedObservation
-from mlexplainer.explainers.shap.result import ShapResult
+from mlexplainer.core.shap import ShapResult
+from mlexplainer.predictors._base import BaseMLPredictor, _PreparedObservation
+
+__all__ = ["BinaryMLPredictor"]
 
 # Name of the single explained output inside the shared computation.
 _POSITIVE = "positive"
@@ -32,7 +34,7 @@ class BinaryMLPredictor(BaseMLPredictor):
         ... # the raw output of the model, in result['output_space']
 
     The constructor takes ``model`` first, then keyword-only arguments: see
-    :class:`~mlexplainer.core.base_predictor.BaseMLPredictor`.
+    :class:`~mlexplainer.predictors.BaseMLPredictor`.
     """
 
     @property

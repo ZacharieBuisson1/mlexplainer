@@ -4,12 +4,12 @@ Every function returns a matplotlib ``Figure`` and draws on ``ax`` when it is
 given. None calls ``plt.show()`` or changes the global state of matplotlib.
 """
 
-from .feature_plots import (
+from mlexplainer.visualization.feature_plots import (
     plot_categorical_feature,
     plot_global_importance,
     plot_numerical_feature,
 )
-from .style import PlotStyle
+from mlexplainer.visualization.style import PlotStyle
 
 __all__ = [
     "PlotStyle",

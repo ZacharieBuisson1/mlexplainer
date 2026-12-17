@@ -5,9 +5,11 @@ namespace, as a reader would paste them, so the second block can use the model
 trained by the first. A block that must not run (output shown as code, a snippet
 that needs an extra) carries a ``# doc: skip`` comment.
 
-Matplotlib uses the ``Agg`` backend: ``explain()`` returns its figures without
-displaying them, and a ``plt.show()`` would draw nothing here. Running the examples
-needs xgboost, which is in the ``test`` group, and no extra.
+The examples run in a temporary directory: the files they write (figures) never
+land in the repository. Matplotlib uses the ``Agg`` backend: ``explain()``
+returns its figures without displaying them, and a ``plt.show()`` would draw
+nothing here. Running the examples needs xgboost, which is in the ``test`` group,
+and no extra.
 """
 
 import re
@@ -93,7 +95,15 @@ def no_figures_left() -> Iterator[None]:
 
 
 @pytest.mark.parametrize("relative_path", sorted(DOCUMENTED_FILES))
-def test_90_documented_examples_run(relative_path: str, no_figures_left: None) -> None:
+def test_90_documented_examples_run(
+    relative_path: str,
+    no_figures_left: None,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The examples save figures (fig.savefig("drift.png")...): in a temporary
+    # directory, never in the repository.
+    monkeypatch.chdir(tmp_path)
     blocks = blocks_of(relative_path)
     assert blocks, f"no Python block found in {relative_path}"
 
