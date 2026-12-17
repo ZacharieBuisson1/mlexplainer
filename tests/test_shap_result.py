@@ -199,7 +199,7 @@ def test_binary_explainer_random_forest_not_all_neutral():
     explainer = BinaryMLExplainer(x, y, ["a", "b", "c"], model)
 
     assert explainer.shap_values_train.shape == (500, 3)
-    correctness = explainer.correctness_features(q=5)
+    correctness = explainer.correctness_features(q=5, as_frame=False)
 
     assert all(correctness["a"])
 

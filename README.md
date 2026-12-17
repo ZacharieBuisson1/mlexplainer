@@ -74,9 +74,12 @@ explainer = BinaryMLExplainer(
 # One global importance chart, then one chart per feature (target rate vs SHAP values).
 explainer.explain(q=10)
 
-# For each feature, a list of (lower_bound, upper_bound, is_consistent) per quantile:
-# is_consistent is True when the SHAP values and the observed target rate agree.
-checks = explainer.correctness_features(q=10)
+# One row per (feature, group): bounds, target rate, mean SHAP value, size, and
+# `consistent`, True when the SHAP values and the observed target rate agree.
+# q="auto" picks per feature the largest number of quantiles (up to 20) that keeps
+# at least 50 rows in every group.
+checks = explainer.correctness_features(q="auto", as_frame=True)
+checks.query("not consistent")
 ```
 
 `explain()` draws matplotlib figures and calls `plt.show()`: run it in a notebook or
@@ -96,8 +99,9 @@ Known limitations in this version, tracked for 2.0.0:
 - `features` must contain every input of the model: a subset makes the model raise
   an error. The explainers do not read the feature names from the model yet
   ([#62](https://github.com/ZacharieBuisson1/mlexplainer/issues/62)).
-- Pass an explicit `q` to `correctness_features()`: the default `q=None` creates one
-  group per distinct value. The result is a dict of tuples, not a DataFrame
+- `correctness_features()` returns a dict of tuples by default, and its default
+  `q=None` creates one group per distinct value. Both change in 2.0.0 and warn
+  (`FutureWarning`): pass `q="auto", as_frame=True` to get the 2.0 behaviour now
   ([#59](https://github.com/ZacharieBuisson1/mlexplainer/issues/59)).
 
 ## Explain a single prediction

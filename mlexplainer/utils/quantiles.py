@@ -1,5 +1,9 @@
 """Utility functions for quantile calculations in ML Explainer."""
 
+import os
+import warnings
+from typing import Literal
+
 from numpy import (
     arange,
     array,
@@ -16,6 +20,17 @@ from numpy import (
     unique,
 )
 from pandas import DataFrame, Series, isna, merge
+
+QuantileSpec = int | Literal["auto"] | None
+"""Accepted values of ``q``: a number of quantiles, ``"auto"`` or ``None``.
+
+``None`` groups value by value. ``"auto"`` lets :func:`auto_quantiles` choose
+the number of quantiles from the size of the data.
+"""
+
+# Warnings of this module point at the first frame outside the package: the
+# depth of the call stack depends on the public function the user called.
+_PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
 
 # Why this module does not call Series.quantile nor qcut (#45)
 # -------------------------------------------------------------
@@ -80,6 +95,60 @@ def _smallest_bin_share(x: Series, q: int) -> float:
     return counts.min() / len(x)
 
 
+def _smallest_group_size(values: ndarray, q: int) -> int:
+    """Size of the smallest non-empty group of assign_groups for q quantiles.
+
+    ``values`` are the non-missing values of the feature. Duplicated bounds
+    produce empty groups, which do not exist in the output of group_values:
+    they are ignored, so duplicated bounds are merged.
+    """
+    upper_bounds = array([*quantile(values, _group_levels(q)), inf])
+    groups = searchsorted(upper_bounds, values, side="left")
+    counts = bincount(groups, minlength=upper_bounds.size)
+    return int(counts[counts > 0].min())
+
+
+def auto_quantiles(x: Series, *, max_q: int = 20, min_group_size: int = 50) -> int:
+    """Largest number of quantiles whose groups are all large enough.
+
+    The rule behind ``q="auto"``. The target rate of a group of ``n`` rows has a
+    standard error of ``sqrt(p * (1 - p) / n)``: about 0.057 for ``p = 0.2`` and
+    ``n = 50``, the order of magnitude of the differences of target rate that
+    the plots and ``correctness_features()`` read. Hence the default of 50
+    observations per group, which gives 20 quantiles for 1,000 rows, 10 for 500
+    and 4 for 200.
+
+    Only the non-missing values of ``x`` are cut: missing values always form a
+    group of their own. Duplicated quantile bounds are merged, as in
+    :func:`assign_groups`, and the size of a group is counted after the merge.
+
+    Args:
+        x (Series): Values of a numerical feature.
+        max_q (int): Largest number of quantiles tried. Defaults to 20.
+        min_group_size (int): Minimum number of observations in every group.
+            Defaults to 50.
+
+    Returns:
+        int: The largest q from 2 to ``max_q`` whose smallest group has at least
+        ``min_group_size`` observations. When no such q exists, 2, with a
+        ``UserWarning`` that names the feature.
+    """
+    values = _non_missing_values(x)
+    if values.size > 0:
+        for q in range(max_q, 1, -1):
+            if _smallest_group_size(values, q) >= min_group_size:
+                return q
+
+    warnings.warn(
+        f"Feature {x.name!r}: {values.size} non-missing values are too few for "
+        f'q="auto" to leave {min_group_size} observations in every group; '
+        "2 quantiles are used, and their target rates are noisy.",
+        UserWarning,
+        skip_file_prefixes=(_PACKAGE_DIR,),
+    )
+    return 2
+
+
 def is_in_quantile(value: float, quantile_values: list[float]) -> float:
     """Return the quantile of a value, given a list of quantiles.
 
@@ -133,13 +202,14 @@ def nb_min_quantiles(x: Series, q: int | None = None) -> int:
 
 
 def uses_quantile_groups(
-    x: Series, q: int | None, threshold_nb_values: float = 15
+    x: Series, q: QuantileSpec, threshold_nb_values: float = 15
 ) -> bool:
     """Whether x is grouped by quantiles (True) or value by value (False).
 
     Args:
         x (Series): Feature values.
-        q (int | None): Number of quantiles. None groups value by value.
+        q (int | "auto" | None): Number of quantiles, or "auto" to choose it
+            with auto_quantiles. None groups value by value.
         threshold_nb_values (float): Up to this number of distinct values, the
             feature is grouped value by value. Defaults to 15.
 
@@ -150,13 +220,14 @@ def uses_quantile_groups(
 
 
 def assign_groups(
-    x: Series, q: int | None, threshold_nb_values: float = 15
-) -> tuple[Series, int | None]:
+    x: Series, q: QuantileSpec, threshold_nb_values: float = 15
+) -> tuple[Series, int | Literal["auto"] | None]:
     """Group of every observation of x: the grouping used by group_values.
 
     Args:
         x (Series): Feature values.
-        q (int | None): Number of quantiles. None groups value by value.
+        q (int | "auto" | None): Number of quantiles, or "auto" to choose it
+            with auto_quantiles. None groups value by value.
         threshold_nb_values (float): Up to this number of distinct values, the
             feature is grouped value by value. Defaults to 15.
 
@@ -165,13 +236,15 @@ def assign_groups(
             the group is the value itself. Cut into quantiles, it is the upper
             bound of the quantile of the value (``inf`` for the last one). NaN
             for missing values.
-        int | None: Number of quantiles used (q corrected by nb_min_quantiles),
-            or q unchanged when x is grouped value by value.
+        int | "auto" | None: Number of quantiles used (q corrected by
+            nb_min_quantiles, or chosen by auto_quantiles for "auto"), or q
+            unchanged when x is grouped value by value.
     """
     if not uses_quantile_groups(x, q, threshold_nb_values):
         return x.copy(), q
 
-    q = nb_min_quantiles(x, q)
+    # "auto" cuts the non-missing values only: no correction for missing ones
+    q = auto_quantiles(x) if q == "auto" else nb_min_quantiles(x, q)
     upper_bounds = array([*_quantile_values(x, _group_levels(q)), inf])
 
     # first upper bound >= value, as is_in_quantile (the bounds are sorted)
@@ -184,8 +257,8 @@ def assign_groups(
 
 
 def group_values(
-    x: Series, y: Series, q: int | None, threshold_nb_values: float = 15
-) -> tuple[DataFrame, int | None]:
+    x: Series, y: Series, q: QuantileSpec, threshold_nb_values: float = 15
+) -> tuple[DataFrame, int | Literal["auto"] | None]:
     """Create a new DataFrame of cut values.
     This function groups the values of a feature into quantiles and computes
     the mean of the target variable for each group. It also counts the number
@@ -195,7 +268,8 @@ def group_values(
     Args:
         x (Series): Feature values.
         y (Series): Target values.
-        q (int): Number of quantiles.
+        q (int | "auto" | None): Number of quantiles, or "auto" to choose it
+            with auto_quantiles. None groups value by value.
         threshold_nb_values (float): Up to this number of distinct values, the
             feature is grouped value by value. Defaults to 15.
 
@@ -212,7 +286,8 @@ def group_values(
     # fixed column names and positional target: whatever the name or the index
     # of y (#49)
     df = DataFrame({"value": x, "target": y.to_numpy()})
-    df["group"], q = assign_groups(df["value"], q, threshold_nb_values)
+    # named after x: a warning of auto_quantiles names the feature
+    df["group"], q = assign_groups(df["value"].rename(x.name), q, threshold_nb_values)
 
     # handle missing value
     replaced_nan_value = df["group"].min() - 10

@@ -5,10 +5,17 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 import pandas as pd
+import pytest
 from pandas import DataFrame, Series
 
 from mlexplainer.explainers.shap.multilabel import MultilabelMLExplainer
 from mlexplainer.explainers.shap.result import ShapResult
+
+# These tests cover the 1.x default of correctness_features(): the dict of tuples
+# and q=None. Its FutureWarning is tested in test_correctness_frame.py.
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:In mlexplainer 2.0.0, correctness_features:FutureWarning"
+)
 
 
 class TestMultilabelMLExplainer(unittest.TestCase):

@@ -13,6 +13,7 @@ from numpy import nan
 from pandas import DataFrame, Series, concat
 
 from mlexplainer.utils import group_values, target_groupby_category
+from mlexplainer.utils.quantiles import QuantileSpec
 from mlexplainer.visualization._classes import Labels, sorted_labels
 
 
@@ -127,19 +128,20 @@ def reformat_y_axis(
 def plot_feature_numerical_target(
     x: Series,
     y: Series,
-    q: int,
+    q: QuantileSpec,
     ax,
     delta: float,
     ymean: float,
     threshold_nb_values: float = 15,
     color: tuple[float, float, float] = (0.28, 0.18, 0.71),
-) -> tuple[Axes, int | None]:
+) -> tuple[Axes, QuantileSpec]:
     """Plot the relationship between a feature and the target variable.
 
     Args:
         x (Series): Feature values.
         y (Series): Target values.
-        q (int): Number of quantiles.
+        q (int | "auto" | None): Number of quantiles, "auto" to choose it
+            from the size of the data, or None to group value by value.
         ax: Matplotlib axis to plot on.
         delta (float): Delta value for adjusting plot limits.
         ymean (float): Mean of the target variable.
@@ -191,7 +193,7 @@ def plot_feature_target_numerical_binary(
     dataframe: DataFrame,
     target_serie: Series,
     feature: str,
-    q: int,
+    q: QuantileSpec,
     ax: Axes,
     delta: float,
     threshold_nb_values: float = 15,
@@ -204,7 +206,8 @@ def plot_feature_target_numerical_binary(
         dataframe (DataFrame): DataFrame containing the feature and target variable.
         target_serie (Series): Series representing the target variable.
         feature (str): The feature name to plot.
-        q (int): Number of quantiles.
+        q (int | "auto" | None): Number of quantiles, "auto" to choose it
+            from the size of the data, or None to group value by value.
         ax (Axes): Matplotlib axis to plot on.
         delta (float): Delta value for adjusting plot limits.
         threshold_nb_values (float): Threshold for number of unique values to
@@ -307,7 +310,7 @@ def plot_feature_target_numerical_multilabel(
     dataframe: DataFrame,
     target_serie: Series,
     feature: str,
-    q: int = 20,
+    q: QuantileSpec = 20,
     delta: float = 0.1,
     figsize: tuple = (15, 8),
     dpi: int = 100,
@@ -323,7 +326,9 @@ def plot_feature_target_numerical_multilabel(
         feature (str): The feature name to plot.
         modalities (list): List of unique target modalities.
         shap_values (ndarray, optional): SHAP values for the training features.
-        q (int, optional): Number of quantiles. Defaults to 20.
+        q (int | "auto" | None): Number of quantiles, "auto" to choose it
+            from the size of the data, or None to group value by value.
+            Defaults to 20.
         figsize (tuple, optional): Figure size for the plot. Defaults to (15, 8).
         dpi (int, optional): Dots per inch for the plot. Defaults to 100.
         modalities (Sequence, optional): Target labels, one subplot each, in this

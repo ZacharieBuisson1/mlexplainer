@@ -83,7 +83,7 @@ def test_binary_explainer_with_unnamed_or_homonym_target(name):
     model = xgboost.XGBClassifier(n_estimators=10, enable_categorical=True).fit(x, y)
 
     explainer = BinaryMLExplainer(x.copy(), y, ["c", "v"], model)
-    results = explainer.correctness_features(q=5)
+    results = explainer.correctness_features(q=5, as_frame=False)
     with patch("matplotlib.pyplot.show"):
         explainer.explain()
 
