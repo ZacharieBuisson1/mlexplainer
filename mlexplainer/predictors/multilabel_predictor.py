@@ -183,7 +183,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
     def predict_with_text_explanation(
         self,
         observation: DataFrame | dict[str, Any],
-        mode: str = "llm",
+        mode: str = "template",
         top_n: int = 3,
         language: str = "fr",
         feature_name_mapping: dict[str, str] | None = None,
@@ -197,7 +197,8 @@ class MultilabelMLPredictor(BaseMLPredictor):
         Args:
             observation (Union[DataFrame, Dict[str, Any]]): A single observation.
                 Can be a dict (e.g., from JSON) or a single-row DataFrame.
-            mode (str): Text generation mode ('llm' or 'template'). Default: 'llm'.
+            mode (str): Text generation mode ('template' or 'llm'). Default:
+                'template' (no extra needed); 'llm' needs the [llm] extra.
             top_n (int): Number of top contributing features per label. Default: 3.
             language (str): Language for explanations ('fr' or 'en'). Default: 'fr'.
             feature_name_mapping (Optional[Dict[str, str]]): Mapping from technical
@@ -207,7 +208,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
                 - decimals (int): Number of decimal places for SHAP contributions
                     (default: 4)
                 - max_new_tokens (int): LLM max tokens (default: 300, LLM mode only)
-                - temperature (float): LLM sampling temperature (default: 0.3, LLM mode
+                - temperature (float): LLM sampling temperature (default: 0.5, LLM mode
                     only)
 
         Returns:

@@ -116,7 +116,7 @@ class BinaryMLPredictor(BaseMLPredictor):
     def predict_with_text_explanation(
         self,
         observation: DataFrame | dict[str, Any],
-        mode: str = "llm",
+        mode: str = "template",
         top_n: int = 3,
         language: str = "fr",
         target_name: str | None = None,
@@ -132,7 +132,8 @@ class BinaryMLPredictor(BaseMLPredictor):
         Args:
             observation (Union[DataFrame, Dict[str, Any]]): A single observation.
                 Can be a dict (e.g., from JSON) or a single-row DataFrame.
-            mode (str): Text generation mode ('llm' or 'template'). Default: 'llm'.
+            mode (str): Text generation mode ('template' or 'llm'). Default:
+                'template' (no extra needed); 'llm' needs the [llm] extra.
             top_n (int): Number of top contributing features to include in explanation.
                 Default: 3.
             language (str): Language for explanation ('fr' or 'en'). Default: 'fr'.
@@ -145,7 +146,7 @@ class BinaryMLPredictor(BaseMLPredictor):
                 - decimals (int): Number of decimal places for SHAP contributions
                     (default: 4)
                 - max_new_tokens (int): LLM max tokens (default: 300, LLM mode only)
-                - temperature (float): LLM sampling temperature (default: 0.3, LLM mode
+                - temperature (float): LLM sampling temperature (default: 0.5, LLM mode
                     only)
 
         Returns:
@@ -167,9 +168,9 @@ class BinaryMLPredictor(BaseMLPredictor):
             ... )
             >>> print(result['explanation_text'])
             La probabilité de sortie (Exited) est de 38%. Cette prédiction s'explique
-            principalement par le nombre de produits (valeur: 1, contribution: +53%),
-            l'âge du client (valeur: 42 ans, contribution: +24%), et le statut de membre
-            actif (valeur: Oui, contribution: -48%).
+            principalement par le nombre de produits (valeur: 1, contribution: +0.53),
+            l'âge du client (valeur: 42 ans, contribution: +0.24), et le statut de
+            membre actif (valeur: Oui, contribution: -0.48).
 
         Raises:
             ValueError: If mode is not 'llm' or 'template'.
