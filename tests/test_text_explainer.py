@@ -11,8 +11,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from mlexplainer.core import BaseTextExplainer
-from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
+from mlexplainer.interpretation import (
+    BaseTextExplainer,
+    TextExplainerLLM,
+    TextExplainerTemplate,
+)
 from mlexplainer.interpretation.model_cache import LLMModelCache
 
 

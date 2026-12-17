@@ -2,7 +2,7 @@
 
 from typing import Any, ClassVar
 
-from mlexplainer.core.base_text_explainer import BaseTextExplainer
+from mlexplainer.interpretation.base import BaseTextExplainer
 from mlexplainer.interpretation.model_cache import (
     LLMModelCache,
     require_llm_extra,

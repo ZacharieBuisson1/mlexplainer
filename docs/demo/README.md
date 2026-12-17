@@ -44,3 +44,34 @@ uv lock
 The `[llm]` extra is not installed (torch plus a 3 GB model exceed the 2.7 GB of
 memory of a Community Cloud app): the "llm" mode of the text pages displays an
 error, the "template" mode works.
+
+### Deployment status (checked 2026-12-17, #90)
+
+The deployment settings live in the Community Cloud account of the app's owner,
+which cannot be read from the repository. Checked so far:
+
+| Check | How | Result |
+|---|---|---|
+| The lock matches `pyproject.toml`, including the `../..` path source | `uv lock --locked --project docs/demo` (also the `demo` CI job) | OK |
+| Every page runs its full scenario | `uv run --locked --group test pytest` in `docs/demo` (also the `demo` CI job) | OK, 16 tests |
+| Files Community Cloud expects next to the entrypoint | `Welcome.py`, `pages/`, `uv.lock`, `pyproject.toml`, `datasets/` are versioned in `docs/demo/` | OK; no `.streamlit/config.toml`, none needed |
+| The public app answers | `https://mlexplainer.streamlit.app/~/+/_stcore/health` | `ok`; the app reports Streamlit 1.68.0 |
+
+What these checks do not prove: that the app installs from `docs/demo/uv.lock`,
+and that mlexplainer comes from the repository (`../..`) rather than from PyPI.
+Streamlit 1.68.0 is the version of the lock, but also the latest release, so the
+version alone does not tell. The point stays open (unverified point 3 of
+`docs/technique/README.md`) until the owner checks, in the app settings and the
+deploy logs on [share.streamlit.io](https://share.streamlit.io):
+
+1. Repository `ZacharieBuisson1/mlexplainer`, branch `main`, main file path
+   `docs/demo/Welcome.py`, Python 3.12 or later.
+2. The "Processing dependencies" step of the logs names `uv.lock` (not a
+   `requirements.txt` or the root `pyproject.toml`), and installs `mlexplainer` from
+   the local path, editable, with no error.
+3. The four pages open, and the binary and multiclass scenarios run to the figures.
+
+If step 2 fails, a fallback to try is a `requirements.txt` next to `Welcome.py`,
+exported with `uv export --project docs/demo --no-hashes --frozen` (it lists the
+library as `-e ../../`). Whether Community Cloud resolves that relative path from
+`docs/demo/` is not verified either.

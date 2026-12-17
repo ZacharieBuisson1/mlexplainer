@@ -215,8 +215,12 @@ uv sync --group docs       # + Sphinx
   `pytest.importorskip("transformers")` pour la pile LLM. CatBoost avec
   `allow_writing_files=False`.
 - Seuil de couverture dans `ci.yml` (`--cov-fail-under`) : à relever, jamais à baisser.
-- Les exemples du README et de `docs/source/` doivent s'exécuter tels quels : les rejouer
-  quand l'API change.
+- Les exemples du README et de `docs/source/` doivent s'exécuter tels quels.
+  `tests/test_docs_examples.py` les exécute à chaque run (README, `quick_start.rst`,
+  `explainers_examples.rst`, sous `Agg`, sans extras) : les blocs Python d'un fichier
+  tournent dans l'ordre, dans un espace de noms partagé. Un nouveau guide `.rst` avec
+  du code s'ajoute à `DOCUMENTED_FILES` ; un bloc qui ne doit pas tourner porte
+  `# doc: skip`.
 
 ## La CI fait autorité
 
@@ -276,8 +280,8 @@ mlexplainer/
 │   ├── base_explainer.py       BaseMLExplainer : validation des entrées, types de features
 │   ├── base_predictor.py       BaseMLPredictor : features lues sur le modèle, pipeline,
 │   │                           préparation d'une observation (dict ou DataFrame d'une ligne)
-│   ├── base_text_explainer.py  BaseTextExplainer : tri des contributions, top N, format
-│   │                           des valeurs (à déplacer dans interpretation/ : #58)
+│   ├── base_text_explainer.py  ré-export déprécié de BaseTextExplainer (__getattr__ de
+│   │                           module, DeprecationWarning), à supprimer en 2.0.0
 │   └── model.py                ClassifierModel : Protocol qui n'exige que predict_proba
 ├── explainers/shap/
 │   ├── result.py               compute_shap() → ShapResult : point unique de normalisation SHAP
@@ -288,6 +292,8 @@ mlexplainer/
 │   ├── binary_predictor.py     BinaryMLPredictor
 │   └── multilabel_predictor.py MultilabelMLPredictor (multiclasse en réalité)
 ├── interpretation/             explications en langage naturel
+│   ├── base.py                     BaseTextExplainer : tri des contributions, top N, format
+│   │                               des valeurs (déplacé depuis core/ en 1.2.0, #90)
 │   ├── text_explainer_template.py  TextExplainerTemplate : phrase fixe, fr/en, sans extra
 │   ├── text_explainer_llm.py       TextExplainerLLM : LLM Hugging Face local, extra [llm]
 │   └── model_cache.py              LLMModelCache : cache borné, import paresseux de transformers/torch
