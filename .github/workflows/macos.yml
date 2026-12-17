@@ -50,4 +50,4 @@ jobs:
       - run: uv sync --locked --no-default-groups --group test
       - name: Tests + coverage
         # Same options as the test job of ci.yml.
-        run: uv run --no-sync pytest --cov --cov-report=term-missing --cov-fail-under=63
+        run: uv run --no-sync pytest --cov --cov-report=term-missing --cov-fail-under=90
