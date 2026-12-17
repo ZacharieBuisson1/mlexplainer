@@ -89,36 +89,23 @@ class TestNbMinQuantiles(TestCase):
             }
         )
 
-    def test_nb_min_quantiles_default(self):
-        """TEST - Test the nb_min_quantiles function with the default parameters."""
-        result = nb_min_quantiles(self.data["feature"])
-        self.assertIsInstance(result, int)
-        self.assertGreater(result, 0)
-        # 18 under every pandas version. pandas 2 used to give 10: its quantile
-        # edges landed a hair below some values and left empty bins (#45).
-        self.assertEqual(result, 18)
-
     def test_nb_min_quantiles_with_q(self):
         """TEST - nb_min_quantiles with a specific number of quantiles."""
         result = nb_min_quantiles(self.data["feature"], q=5)
         self.assertEqual(result, 5)
 
     def test_nb_min_quantiles_with_nan(self):
-        """TEST - Test the nb_min_quantiles function with nan values."""
-        # add nan values
+        """TEST - 5 NaN out of 20 rows: min(int(20 * 0.75) + 1, 20) = 16."""
         data_with_nan = self.data.copy()
         data_with_nan.loc[0:4, "feature"] = float("nan")
 
-        result = nb_min_quantiles(data_with_nan["feature"])
-        self.assertIsInstance(result, int)
-        self.assertGreater(result, 0)
-        # 10 under every pandas version (pandas 2 used to give 9, see above)
-        self.assertEqual(result, 10)
+        result = nb_min_quantiles(data_with_nan["feature"], q=20)
+        self.assertEqual(result, 16)
 
     def test_nb_min_quantiles_with_all_nan(self):
         """TEST - Test the nb_min_quantiles function with all nan values."""
         data_all_nan = DataFrame({"feature": [float("nan")] * 20})
-        result = nb_min_quantiles(data_all_nan["feature"])
+        result = nb_min_quantiles(data_all_nan["feature"], q=10)
         self.assertEqual(result, 1)
 
 
@@ -175,7 +162,7 @@ class TestGroupValues(TestCase):
         )
 
     def test_group_values_default(self):
-        """TEST - Test the group_values function with the default parameters."""
+        """TEST - q=None ("auto"): 3 distinct values are grouped value by value."""
         results, used_q = group_values(self.dataframe, self.target, q=None)
         self.assertIsInstance(results, DataFrame)
 
@@ -198,7 +185,8 @@ class TestGroupValues(TestCase):
             [round(target, 2) for target in results["target"].tolist()],
             [0.56, 0.5, 0.8],
         )
-        self.assertEqual(used_q, 5)
+        # 3 distinct values: grouped value by value, no quantile used
+        self.assertIsNone(used_q)
 
     def test_group_values_with_nan(self):
         """TEST - Test the group_values function with nan values."""

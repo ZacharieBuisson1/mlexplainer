@@ -1,125 +1,17 @@
-"""Tests for validation module functions."""
+"""feature_consistency_frame: groups, statistics and consistency of a feature.
+
+Values, not only shapes: the expected groups and statistics are recomputed with
+plain numpy masks, and the non-regression cases of #50 and #52 are kept.
+"""
 
 import itertools
-import unittest
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from mlexplainer.utils.quantiles import group_values
-from mlexplainer.validation.feature_interpretation import (
-    validate_single_feature_interpretation,
-)
-
-
-class TestValidationFeatureInterpretation(unittest.TestCase):
-    """Test the validate_single_feature_interpretation function."""
-
-    def setUp(self):
-        """Set up test data."""
-        # Create sample data
-        self.x_train = pd.DataFrame(
-            {
-                "numerical_feature": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-                "categorical_feature": [
-                    "A",
-                    "B",
-                    "A",
-                    "B",
-                    "A",
-                    "B",
-                    "A",
-                    "B",
-                    "A",
-                    "B",
-                ],
-            }
-        )
-        self.y_binary = pd.Series([0, 1, 0, 1, 0, 1, 0, 1, 0, 1])
-        self.feature_shap_values_num = pd.Series(
-            [0.1, -0.2, 0.3, -0.4, 0.5, -0.6, 0.7, -0.8, 0.9, -1.0]
-        )
-        self.feature_shap_values_cat = pd.Series(
-            [0.1, -0.2, 0.3, -0.4, 0.5, -0.6, 0.7, -0.8, 0.9, -1.0]
-        )
-        self.numerical_features = ["numerical_feature"]
-        self.ymean_binary = self.y_binary.mean()
-
-    def test_validate_numerical_feature(self):
-        """Test validation with numerical feature."""
-        result = validate_single_feature_interpretation(
-            x_train=self.x_train,
-            y_binary=self.y_binary,
-            feature="numerical_feature",
-            feature_shap_values=self.feature_shap_values_num,
-            numerical_features=self.numerical_features,
-            ymean_binary=self.ymean_binary,
-            q=None,
-        )
-
-        self.assertIsInstance(result, list)
-        self.assertTrue(len(result) > 0)
-        # Each element should be a tuple with 3 elements for numerical features
-        for item in result:
-            self.assertIsInstance(item, tuple)
-            self.assertEqual(len(item), 3)  # (start, end, is_consistent)
-
-    def test_validate_categorical_feature(self):
-        """Test validation with categorical feature."""
-        result = validate_single_feature_interpretation(
-            x_train=self.x_train,
-            y_binary=self.y_binary,
-            feature="categorical_feature",
-            feature_shap_values=self.feature_shap_values_cat,
-            numerical_features=self.numerical_features,
-            ymean_binary=self.ymean_binary,
-            q=None,
-        )
-
-        self.assertIsInstance(result, list)
-        self.assertTrue(len(result) > 0)
-        # Each element should be a tuple with 2 elements for categorical features
-        for item in result:
-            self.assertIsInstance(item, tuple)
-            self.assertEqual(len(item), 2)  # (category, is_consistent)
-
-    def test_validate_with_missing_values(self):
-        """Test validation with missing values."""
-        # Add missing values
-        x_train_with_nan = self.x_train.copy()
-        x_train_with_nan.loc[0, "numerical_feature"] = np.nan
-
-        result = validate_single_feature_interpretation(
-            x_train=x_train_with_nan,
-            y_binary=self.y_binary,
-            feature="numerical_feature",
-            feature_shap_values=self.feature_shap_values_num,
-            numerical_features=self.numerical_features,
-            ymean_binary=self.ymean_binary,
-            q=None,
-        )
-
-        self.assertIsInstance(result, list)
-        self.assertTrue(len(result) > 0)
-
-    def test_validate_with_quantiles(self):
-        """Test validation with specified number of quantiles."""
-        result = validate_single_feature_interpretation(
-            x_train=self.x_train,
-            y_binary=self.y_binary,
-            feature="numerical_feature",
-            feature_shap_values=self.feature_shap_values_num,
-            numerical_features=self.numerical_features,
-            ymean_binary=self.ymean_binary,
-            q=5,
-        )
-
-        self.assertIsInstance(result, list)
-        self.assertTrue(len(result) > 0)
-
-
-# --- Values, not only shapes (#52, #50) --------------------------------------
+from mlexplainer.utils.quantiles import auto_quantiles, group_values
+from mlexplainer.validation import CONSISTENCY_COLUMNS, feature_consistency_frame
 
 N = 1000
 
@@ -138,8 +30,8 @@ def _numerical_case(nan_share: float, seed: int = 0):
     return pd.DataFrame({"f": x}), y
 
 
-def _validate(x_train, y, shap_values, numerical, q):
-    return validate_single_feature_interpretation(
+def _frame(x_train, y, shap_values, numerical, q="auto"):
+    return feature_consistency_frame(
         x_train=x_train,
         y_binary=y,
         feature="f",
@@ -150,64 +42,184 @@ def _validate(x_train, y, shap_values, numerical, q):
     )
 
 
+# --- Small cases computed by hand ------------------------------------------
+
+
+def test_value_by_value_feature_by_hand():
+    """10 distinct values (<= 15): one group per value, statistics by hand."""
+    x_train = pd.DataFrame({"f": [1, 1, 2, 2, 3, 3, np.nan, np.nan]})
+    y = pd.Series([1, 1, 0, 1, 0, 0, 1, 0])
+    shap_values = np.array([0.4, 0.2, 0.1, 0.1, -0.3, -0.1, 0.0, 0.0])
+
+    frame = _frame(x_train, y, shap_values, numerical=True, q=5)
+
+    assert list(frame.columns) == CONSISTENCY_COLUMNS
+    assert frame.index.name == "group"
+    assert pd.isna(frame.index[0])
+    assert frame.index[1:].tolist() == ["1.0", "2.0", "3.0"]
+    assert frame["n"].tolist() == [2, 2, 2, 2]
+    np.testing.assert_allclose(frame["target_rate"], [0.5, 1.0, 0.5, 0.0])
+    np.testing.assert_allclose(frame["shap_mean"], [0.0, 0.3, 0.1, -0.2])
+    np.testing.assert_array_equal(frame["lower"], [np.nan, 1.0, 2.0, 3.0])
+    np.testing.assert_array_equal(frame["upper"], [np.nan, 1.0, 2.0, 3.0])
+    # ymean = 0.5: the missing group is neutral on both sides, value 2 is not
+    assert frame["consistent"].tolist() == [True, True, False, True]
+
+
+def test_categorical_feature_by_hand():
+    x_train = pd.DataFrame({"f": ["B", "A", "B", "A", "C", "C"]})
+    y = pd.Series([1, 0, 1, 0, 1, 0])
+    shap_values = np.array([0.2, -0.1, 0.4, -0.3, 0.1, 0.1])
+
+    frame = _frame(x_train, y, shap_values, numerical=False)
+
+    assert frame.index.tolist() == ["B", "A", "C"]  # order of appearance
+    assert frame["n"].tolist() == [2, 2, 2]
+    np.testing.assert_allclose(frame["target_rate"], [1.0, 0.0, 0.5])
+    np.testing.assert_allclose(frame["shap_mean"], [0.3, -0.2, 0.1])
+    assert frame[["lower", "upper"]].isna().all().all()
+    # C: target rate equal to the mean, SHAP above 0
+    assert frame["consistent"].tolist() == [True, True, False]
+
+
+def test_quantile_labels_by_hand():
+    """q=4 on 0..99: bounds 24.75, 49.5, 74.25; first group closed on the left."""
+    x_train = pd.DataFrame({"f": np.arange(100.0)})
+    y = pd.Series(np.arange(100) % 2)
+
+    frame = _frame(x_train, y, np.zeros(100), numerical=True, q=4)
+
+    assert frame.index.tolist() == [
+        "[0.0, 24.75]",
+        "(24.75, 49.5]",
+        "(49.5, 74.25]",
+        "(74.25, 99.0]",
+    ]
+    assert frame["n"].tolist() == [25, 25, 25, 25]
+    np.testing.assert_array_equal(frame["lower"], [0.0, 24.75, 49.5, 74.25])
+    np.testing.assert_array_equal(frame["upper"], [24.75, 49.5, 74.25, 99.0])
+
+
+def test_labels_keep_full_precision_when_rounding_merges_groups():
+    """Two values 1e-4 apart: rounded to 3 decimals, they would share a label."""
+    x_train = pd.DataFrame({"f": [0.1, 0.1001, 0.2] * 4})
+    y = pd.Series([0, 1, 1] * 4)
+
+    frame = _frame(x_train, y, np.zeros(12), numerical=True)
+
+    assert frame.index.tolist() == ["0.1", "0.1001", "0.2"]
+
+
+# --- Values on a real-size sample ------------------------------------------
+
+
 @pytest.mark.parametrize("nan_share", [0.0, 0.15])
-@pytest.mark.parametrize("q", [None, 4, 10, 20])
+@pytest.mark.parametrize("q", [None, "auto", 4, 10, 20])
 def test_numerical_consistent_shap_is_true_everywhere(nan_share, q):
     """SHAP = y - mean(y): every group, whatever it is, is consistent."""
     x_train, y = _numerical_case(nan_share)
     shap_values = (y - y.mean()).to_numpy()
 
-    result = _validate(x_train, y, shap_values, numerical=True, q=q)
+    frame = _frame(x_train, y, shap_values, numerical=True, q=q)
 
-    assert [r[2] for r in result] == [True] * len(result)
-    assert (result[0][0] == "missing") == (nan_share > 0)
+    assert frame["consistent"].all()
+    assert pd.isna(frame.index[0]) == (nan_share > 0)
+    assert frame["n"].sum() == N
 
 
 @pytest.mark.parametrize("nan_share", [0.0, 0.15])
-@pytest.mark.parametrize("q", [None, 10])
+@pytest.mark.parametrize("q", ["auto", 10])
 def test_numerical_inverted_shap_is_false_everywhere(nan_share, q):
     x_train, y = _numerical_case(nan_share)
     shap_values = (y.mean() - y).to_numpy()
 
-    result = _validate(x_train, y, shap_values, numerical=True, q=q)
+    frame = _frame(x_train, y, shap_values, numerical=True, q=q)
 
-    assert [r[2] for r in result] == [False] * len(result)
+    assert not frame["consistent"].any()
 
 
 @pytest.mark.parametrize("nan_share", [0.0, 0.15])
-@pytest.mark.parametrize("q", [4, 10, 20])
+@pytest.mark.parametrize("q", [4, 10, 20, "auto"])
 def test_numerical_groups_are_those_of_group_values(nan_share, q):
-    """Same groups as group_values: same count, same upper bounds (#52)."""
+    """Same groups as the plots: same count, upper bounds, sizes, rates (#52)."""
     x_train, y = _numerical_case(nan_share)
     x = x_train["f"]
-    shap_values = (y - y.mean()).to_numpy()
 
-    result = _validate(x_train, y, shap_values, numerical=True, q=q)
+    frame = _frame(x_train, y, (y - y.mean()).to_numpy(), numerical=True, q=q)
     stats, _ = group_values(x, y, q)
 
-    assert len(result) == len(stats)
-    finite = stats["group"].dropna().to_numpy()
-    expected_ends = [
-        str(round(float(x.max() if g == np.inf else g), 3)) for g in finite
-    ]
-    assert [r[1] for r in result if r[0] != "missing"] == expected_ends
+    assert len(frame) == len(stats)
+    # group_values: missing group first, then the upper bounds in increasing order
+    expected_upper = np.where(stats["group"] == np.inf, x.max(), stats["group"])
+    np.testing.assert_array_equal(frame["upper"], expected_upper)
+    assert frame["n"].tolist() == stats["count"].tolist()
+    np.testing.assert_allclose(frame["target_rate"], stats["target"])
+
+
+def test_none_means_auto():
+    """2.0.0: q=None chooses the number of quantiles as q="auto" (#59)."""
+    x_train, y = _numerical_case(0.15)
+    shap_values = (y - y.mean()).to_numpy()
+
+    by_none = _frame(x_train, y, shap_values, numerical=True, q=None)
+
+    pd.testing.assert_frame_equal(
+        by_none, _frame(x_train, y, shap_values, numerical=True, q="auto")
+    )
+    # groups of 50 rows at least among the non-missing ones, plus the missing group
+    n_present = x_train["f"].notna().sum()
+    assert auto_quantiles(x_train["f"]) == n_present // 50
+    assert len(by_none) == n_present // 50 + 1
+
+
+def test_500_continuous_rows_give_a_bounded_number_of_groups():
+    """Acceptance criterion of #59: 10 groups of 50 rows, not 500 groups of 1."""
+    x_train = pd.DataFrame({"f": np.random.default_rng(3).normal(size=500)})
+    y = pd.Series(np.arange(500) % 3 == 0, dtype=int)
+
+    frame = _frame(x_train, y, np.zeros(500), numerical=True)
+
+    assert len(frame) == 10
+    assert frame["n"].tolist() == [50] * 10
 
 
 @pytest.mark.parametrize("nan_share", [0.0, 0.15])
 def test_numerical_intervals_are_disjoint_and_increasing(nan_share):
     x_train, y = _numerical_case(nan_share)
-    result = _validate(x_train, y, (y - y.mean()).to_numpy(), numerical=True, q=10)
+    frame = _frame(x_train, y, (y - y.mean()).to_numpy(), numerical=True, q=10)
 
-    bounds = [(float(a), float(b)) for a, b, _ in result if a != "missing"]
-    assert bounds[0][0] == round(x_train["f"].min(), 3)
-    assert bounds[-1][1] == round(x_train["f"].max(), 3)
+    bounds = frame.dropna(subset="lower")[["lower", "upper"]].to_numpy()
+    assert bounds[0, 0] == x_train["f"].min()
+    assert bounds[-1, 1] == x_train["f"].max()
     for (start, end), (next_start, _) in itertools.pairwise(bounds):
         assert start <= end
         assert next_start == end  # (start, end]: consecutive, no overlap
 
 
-def test_numerical_repro_issue_52():
-    """15 % NaN, q=10, SHAP = sign(x): every non-missing group is True.
+@pytest.mark.parametrize("q", ["values", 0, -3, 2.5, True])
+def test_invalid_q_raises(q):
+    x_train, y = _numerical_case(0.0)
+
+    with pytest.raises(ValueError, match="q must be a positive number"):
+        _frame(x_train, y, np.zeros(N), numerical=True, q=q)
+
+
+def test_does_not_mutate_inputs():
+    x_train, y = _numerical_case(0.15)
+    x_before, y_before = x_train.copy(), y.copy()
+
+    _frame(x_train, y, (y - y.mean()).to_numpy(), numerical=True)
+
+    pd.testing.assert_frame_equal(x_train, x_before)
+    pd.testing.assert_series_equal(y, y_before)
+
+
+# --- Non-regression cases of #52 and #50 -----------------------------------
+
+
+@pytest.mark.parametrize("q", [10, "auto"])
+def test_numerical_repro_issue_52(q):
+    """15 % NaN, SHAP = sign(x): every non-missing group is consistent.
 
     Before the fix, 9 groups out of 10 were False, with overlapping intervals.
     """
@@ -217,11 +229,14 @@ def test_numerical_repro_issue_52():
     x[rng.random(N) < 0.15] = np.nan
     shap_values = np.sign(x.fillna(0).to_numpy())
 
-    result = _validate(pd.DataFrame({"f": x}), y, shap_values, numerical=True, q=10)
+    frame = _frame(pd.DataFrame({"f": x}), y, shap_values, numerical=True, q=q)
 
-    assert result[0][:2] == ("missing", "missing")
-    assert all(consistent for _, _, consistent in result[1:])
-    assert len(result) == 10
+    assert pd.isna(frame.index[0])
+    assert frame.iloc[0][["lower", "upper"]].isna().all()
+    assert frame["consistent"].iloc[1:].all()
+    # q=10 corrected for 15 % of NaN: 9 quantiles; "auto": 845 rows // 50
+    expected_groups = 9 if q == 10 else x.notna().sum() // 50
+    assert len(frame) - 1 == expected_groups
 
 
 def test_categorical_missing_modality_repro_issue_50():
@@ -230,13 +245,14 @@ def test_categorical_missing_modality_repro_issue_50():
     y = pd.Series([1, 1, 0, 0, 1, 1])
     shap_values = np.array([0.1, 0.1, -0.2, -0.2, -0.5, -0.5])
 
-    result = _validate(x_train, y, shap_values, numerical=False, q=None)
+    frame = _frame(x_train, y, shap_values, numerical=False)
 
-    # before the fix: (None, True), as NaN == NaN is False (empty masks)
-    assert result[:2] == [("a", True), ("b", True)]
-    missing_key, consistent = result[2]
-    assert pd.isna(missing_key)  # None (object) or nan (pandas 3 str)
-    assert consistent is False
+    # before the fix: True, as NaN == NaN is False (empty masks)
+    assert frame.index[:2].tolist() == ["a", "b"]
+    assert pd.isna(frame.index[2])
+    assert frame["consistent"].tolist() == [True, True, False]
+    assert frame["n"].tolist() == [2, 2, 2]
+    np.testing.assert_allclose(frame["shap_mean"], [0.1, -0.2, -0.5])
 
 
 @pytest.mark.parametrize(
@@ -253,11 +269,15 @@ def test_categorical_values_with_missing(dtype, inverted):
     y[rng.permutation(N)[:377]] = 1
     shap_values = (y - y.mean()).to_numpy() * (-1 if inverted else 1)
 
-    result = _validate(x_train, y, shap_values, numerical=False, q=None)
+    frame = _frame(x_train, y, shap_values, numerical=False)
 
-    assert len(result) == 4  # a, b, c and the missing modality
-    assert sum(pd.isna(key) for key, _ in result) == 1
-    assert [c for _, c in result] == [not inverted] * 4
+    assert len(frame) == 4  # a, b, c and the missing modality
+    assert frame.index.isna().sum() == 1
+    assert frame["consistent"].tolist() == [not inverted] * 4
+    for label, row in frame.iterrows():
+        mask = pd.isna(values) if pd.isna(label) else values == label
+        assert row["n"] == mask.sum()
+        assert row["target_rate"] == pytest.approx(y[mask].mean())
 
 
 def test_categorical_boolean_with_na():
@@ -267,10 +287,7 @@ def test_categorical_boolean_with_na():
     y = pd.Series([1, 1, 0, 0, 1, 0])
     shap_values = np.array([0.3, 0.3, -0.3, -0.3, 0.0, 0.0])
 
-    result = _validate(x_train, y, shap_values, numerical=False, q=None)
+    frame = _frame(x_train, y, shap_values, numerical=False)
 
-    assert [c for _, c in result] == [True, True, True]
-
-
-if __name__ == "__main__":
-    unittest.main()
+    assert frame.index[:2].tolist() == ["True", "False"]
+    assert frame["consistent"].tolist() == [True, True, True]
