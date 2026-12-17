@@ -5,7 +5,7 @@ import os
 
 import streamlit as st
 from numpy import nan
-from pandas import DataFrame, read_csv
+from pandas import Series, read_csv
 from pandas.api.types import is_string_dtype
 from sklearn.preprocessing import LabelEncoder
 from xgboost import XGBClassifier
@@ -102,7 +102,7 @@ def main():
         # Encode target labels
         label_encoder = LabelEncoder()
         dataset_target = label_encoder.fit_transform(df[target])
-        dataset_target = DataFrame(dataset_target, columns=[target]).squeeze()
+        dataset_target = Series(dataset_target, name=target)
         st.session_state["label_encoder"] = label_encoder
         st.session_state["label_names"] = label_encoder.classes_.tolist()
 
@@ -353,7 +353,7 @@ def main():
                             label: result[label]["prediction"]
                             for label in st.session_state["label_names"]
                         }
-                        predicted_label = max(label_probs, key=label_probs.get)
+                        predicted_label = max(label_probs, key=label_probs.__getitem__)
 
                         cols = st.columns(len(st.session_state["label_names"]))
                         for idx, label in enumerate(st.session_state["label_names"]):

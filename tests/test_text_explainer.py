@@ -6,6 +6,7 @@ import time
 import types
 import unittest
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -397,13 +398,14 @@ def _make_model():
 @pytest.fixture
 def fake_llm(monkeypatch):
     """Inject fake torch / transformers / bitsandbytes modules."""
-    torch = types.ModuleType("torch")
+    # Any: the fake modules get attributes a bare ModuleType does not declare.
+    torch: Any = types.ModuleType("torch")
     torch.float16 = "torch.float16"
     torch.bfloat16 = "torch.bfloat16"
     # scipy's array-API helpers look up torch.Tensor once "torch" is imported.
     torch.Tensor = type("Tensor", (), {})
 
-    transformers = types.ModuleType("transformers")
+    transformers: Any = types.ModuleType("transformers")
     transformers.AutoModelForCausalLM = MagicMock(name="AutoModelForCausalLM")
     transformers.AutoTokenizer = MagicMock(name="AutoTokenizer")
     transformers.BitsAndBytesConfig = MagicMock(name="BitsAndBytesConfig")
@@ -761,7 +763,7 @@ def test_cache_invalid_quantization(fake_llm):
 def test_cache_key_includes_every_loading_parameter(fake_llm, other):
     """Changing any loading parameter loads a separate entry."""
     cache = LLMModelCache(maxsize=None)
-    base = {"quantization": None}
+    base: dict[str, Any] = {"quantization": None}
     cache.get_model("test/model", **base)
     cache.get_model("test/model", **{**base, **other})
     assert fake_llm.from_pretrained.call_count == 2
