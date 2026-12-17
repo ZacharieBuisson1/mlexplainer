@@ -488,10 +488,8 @@ class TestMultilabelPredictorTextExplanation(unittest.TestCase):
         )
 
         observation = {"age": 35, "income": 50000, "NumOfProducts": 2}
-        # Use template mode to avoid LLM model download in CI
-        result = predictor.predict_with_text_explanation(
-            observation=observation, mode="template"
-        )
+        # Default mode is "template": no LLM, no [llm] extra needed
+        result = predictor.predict_with_text_explanation(observation=observation)
 
         # Should have explanation_text and top_features (default top_n=3)
         for label_name in self.label_names:
