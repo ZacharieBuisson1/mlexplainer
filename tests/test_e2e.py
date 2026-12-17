@@ -387,8 +387,8 @@ def test_multiclass_text_labels(shown_figures):
     explainer.explain(["a"])
 
     assert list(explainer.modalities) == ["high", "low", "mid"]  # model.classes_
-    assert all(ok for *_, ok in correctness["a"]["high"])
-    assert all(ok for *_, ok in correctness["a"]["low"])
+    assert consistent(correctness["a"]["high"])
+    assert consistent(correctness["a"]["low"])
     # Each subplot draws the target rate of its own class (dashed mean line)
     figure = figure_of(shown_figures, "a")
     for ax, label in zip(figure.axes[:3], explainer.modalities, strict=True):
