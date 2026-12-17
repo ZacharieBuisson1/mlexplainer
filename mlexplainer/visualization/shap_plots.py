@@ -129,7 +129,10 @@ def plot_shap_values_numerical_binary(
     y-axis (SHAP values) with the primary y-axis (mean target).
 
     Args:
-        x_train (DataFrame): Training feature values.
+        x_train (DataFrame): Training feature values. Its columns must be the
+            columns of ``shap_values_train``, in the same order (typically
+            ``x_train[features]``): the SHAP column of ``feature`` is looked up
+            by its position in ``x_train``.
         feature (str): The feature name to plot.
         shap_values_train (ndarray): SHAP values for the training features.
         delta (float): Delta value for adjusting plot limits.
@@ -224,7 +227,10 @@ def plot_shap_values_categorical_binary(
     y-axis (SHAP values) with the primary y-axis (mean target).
 
     Args:
-        x_train (DataFrame): Training feature values.
+        x_train (DataFrame): Training feature values. Its columns must be the
+            columns of ``shap_values_train``, in the same order (typically
+            ``x_train[features]``): the SHAP column of ``feature`` is looked up
+            by its position in ``x_train``.
         feature (str): The feature name to plot.
         shap_values_train (ndarray): SHAP values for the training features.
         ax (Axes): Matplotlib axis to plot on.
@@ -305,7 +311,10 @@ def plot_shap_values_numerical_multilabel(
     and aligns the secondary y-axis (SHAP values) with the primary y-axis (mean target).
 
     Args:
-        x_train (DataFrame): Training feature values.
+        x_train (DataFrame): Training feature values. Its columns must be the
+            columns of ``shap_values_train``, in the same order (typically
+            ``x_train[features]``): the SHAP column of ``feature`` is looked up
+            by its position in ``x_train``.
         y_train (Series): Training target values (multilabel).
         feature (str): The feature name to plot.
         shap_values_train (ndarray): SHAP values for the training features.
@@ -379,7 +388,10 @@ def plot_shap_values_categorical_multilabel(
     and aligns the secondary y-axis (SHAP values) with the primary y-axis (mean target).
 
     Args:
-        x_train (DataFrame): Training feature values.
+        x_train (DataFrame): Training feature values. Its columns must be the
+            columns of ``shap_values_train``, in the same order (typically
+            ``x_train[features]``): the SHAP column of ``feature`` is looked up
+            by its position in ``x_train``.
         y_train (Series): Training target values (multilabel).
         feature (str): The feature name to plot.
         shap_values_train (ndarray): SHAP values for the training features.
