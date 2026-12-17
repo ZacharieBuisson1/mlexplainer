@@ -1,34 +1,138 @@
-name: Create Release
+name: Release
 
+# Publishes to PyPI when a version tag is pushed. Tags carry no "v" prefix
+# (decision D11, same as the existing 0.1.x / 1.0.x tags):
+#   1.1.0     -> PyPI + GitHub Release
+#   1.1.0rc1  -> TestPyPI, then PyPI + GitHub Release marked as pre-release
+# To release: `uv version --bump minor` (or patch) in a PR, merge it, then
+#   git tag 1.1.0 && git push origin 1.1.0
 on:
-  pull_request:
-    types:
-      - closed
-    branches:
-      - main
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+      - "[0-9]+.[0-9]+.[0-9]+rc[0-9]+"
 
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+# One release per tag, never cancelled once started. The group name must differ
+# from the one ci.yml computes when called from here ("Release-refs/tags/<tag>"),
+# otherwise the called workflow would wait on its caller.
+concurrency:
+  group: publish-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  create-release:
+  ci:
+    name: CI
+    # The whole CI (lint, tests, lowest deps, build, uv audit) must be green on the
+    # tagged commit before anything is published.
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build + check tag
+    needs: ci
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Extract Tag Name
-        id: extract_tag_name
-        run: |
-          PR_TITLE="${{ github.event.pull_request.title }}"
-          TAG_NAME=$(echo "$PR_TITLE" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
-          echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
-
-      - name: Create Release
-        uses: actions/create-release@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          tag_name: ${{ steps.extract_tag_name.outputs.tag_name }}
-          release_name: Release ${{ steps.extract_tag_name.outputs.tag_name }}
-          draft: false
-          prerelease: false
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Tag matches the version in pyproject.toml
+        # Fails before any build or upload: a 1.1.0 tag on a 1.0.9 pyproject
+        # would otherwise publish the wrong version.
+        run: |
+          version="$(uv version --short)"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match the pyproject version $version"
+            exit 1
+          fi
+      - run: uv build --no-sources
+      - name: Smoke test (wheel and sdist import on their own, version matches the tag)
+        # Run outside the checkout: with the flat layout, `python -c` from the repo
+        # root would import ./mlexplainer instead of the installed package.
+        run: |
+          dist="$PWD/dist"
+          cd "$RUNNER_TEMP"
+          check='import os, mlexplainer as m; v = m.__version__; t = os.environ["GITHUB_REF_NAME"]; assert v == t, (v, t); assert "site-packages" in m.__file__, m.__file__; print(v, m.__file__)'
+          uv run --isolated --no-project --with "$dist"/*.whl python -c "$check"
+          uv run --isolated --no-project --with "$dist"/*.tar.gz python -c "$check"
+      # Not "dist": ci.yml, called above in the same run, already uploads an
+      # artifact under that name.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-dist
+          path: dist/
+          if-no-files-found: error
+
+  publish-testpypi:
+    name: Publish to TestPyPI (rc only)
+    needs: build
+    if: contains(github.ref_name, 'rc')
+    runs-on: ubuntu-latest
+    environment:
+      name: test-pypi
+      url: https://test.pypi.org/p/mlexplainer
+    permissions:
+      id-token: write  # OIDC, required by Trusted Publishing; job level only
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          # Lets a failed release be re-run: TestPyPI refuses a file it already has.
+          skip-existing: true
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: [build, publish-testpypi]
+    # publish-testpypi is skipped for a final tag and must succeed for an rc one.
+    if: >-
+      !cancelled()
+      && needs.build.result == 'success'
+      && (needs.publish-testpypi.result == 'success' || needs.publish-testpypi.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi  # protected: required reviewer (repo settings)
+      url: https://pypi.org/p/mlexplainer
+    permissions:
+      id-token: write  # OIDC, required by Trusted Publishing; job level only
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-dist
+          path: dist/
+      # No token: PyPI trusts the (repo, release.yml, environment pypi) triple.
+      # The action also signs and uploads PEP 740 attestations.
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+
+  github-release:
+    name: GitHub Release
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create the release and upload the assets
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-dist
+          path: dist/
+      - name: Create the release with generated notes (gh CLI, no third-party action)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" == *rc* ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --generate-notes \
+            "${prerelease[@]}"
