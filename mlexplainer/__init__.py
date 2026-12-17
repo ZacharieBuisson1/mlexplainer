@@ -1,7 +1,6 @@
 """MLExplainer: model interpretability for tabular ML models, built on SHAP."""
 
 from importlib.metadata import PackageNotFoundError, version
-from os import path
 
 # Core abstractions
 from .core import BaseMLExplainer, BaseMLPredictor
@@ -23,8 +22,6 @@ try:
     __version__ = version("mlexplainer")
 except PackageNotFoundError:  # source tree without installed metadata
     __version__ = "0+unknown"
-
-ROOT_DIR_MODULE = path.dirname(__file__)
 
 __all__ = [
     "BaseMLExplainer",
