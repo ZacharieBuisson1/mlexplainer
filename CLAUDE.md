@@ -281,35 +281,42 @@ d'intégration `dev`), commits conventionnels (`feat:`, `fix:`, `docs:`, `test:`
 ```
 mlexplainer/
 ├── __init__.py                 API publique (__all__) : BaseMLExplainer, BaseMLPredictor,
-│                               Binary/MulticlassMLExplainer, Binary/MulticlassMLPredictor,
-│                               compute_shap, ShapResult, shap_drift, plot_shap_drift,
+│                               Binary/Multiclass/RegressionMLExplainer,
+│                               Binary/Multiclass/RegressionMLPredictor, compute_shap, ShapResult, shap_drift, plot_shap_drift,
 │                               __version__ (importlib.metadata)
 ├── _deprecation.py             warn_deprecated : avertissement attribué au code de l'appelant
 │                               (skip_file_prefixes) ; sert aussi aux UserWarning
 ├── core/                       socle sans dépendance vers explainers/ ni predictors/
-│   ├── model.py                ClassifierModel : Protocol qui n'exige que predict_proba ;
-│   │                           OutputSpace (log_odds, probability ; identity, log pour #16)
+│   ├── model.py                ClassifierModel (predict_proba), RegressorModel (predict) :
+│   │                           Protocols ; OutputSpace (log_odds, probability, identity,
+│   │                           log), RegressionOutputSpace (identity, log, raw)
 │   ├── shap.py                 compute_shap() → ShapResult, explained_output_space() :
-│   │                           point unique de normalisation SHAP
+│   │                           point unique de normalisation SHAP ;
+│   │                           regression_output_space() (interne, #16)
 │   ├── _features.py            noms des features (feature_names_in_, feature_names_ de
 │   │                           CatBoost, puis x_train.columns), types, cast catégoriel,
 │   │                           catégories inconnues (on_unknown), refus des modèles
-│   │                           multi-sorties (check_single_output, check_probabilities)
+│   │                           multi-sorties (check_single_output, check_probabilities),
+│   │                           tâche du modèle (model_task, check_model_task)
 │   └── _feature_types.py       split_feature_types → FeatureTypes
 ├── explainers/
 │   ├── _base.py                BaseMLExplainer : validation, copie, features lues sur le
 │   │                           modèle, SHAP, global_importance, correctness_features,
 │   │                           explain() ; Target
 │   ├── binary.py               BinaryMLExplainer : _targets() (classe positive), 1 panneau
-│   └── multiclass.py           MulticlassMLExplainer : _targets() par classe, grille
+│   ├── multiclass.py           MulticlassMLExplainer : _targets() par classe, grille
+│   └── regression.py           RegressionMLExplainer : _targets() cible continue,
+│                               1 panneau, output_space détecté à l'init
 ├── predictors/
 │   ├── _base.py                BaseMLPredictor : tout le calcul, écrit une fois (préparation,
 │   │                           pipeline, SHAP via compute_shap, texte)
 │   ├── binary.py               BinaryMLPredictor
-│   └── multiclass.py           MulticlassMLPredictor
+│   ├── multiclass.py           MulticlassMLPredictor
+│   └── regression.py           RegressionMLPredictor : prediction = model.predict(x)
 ├── interpretation/             explications en langage naturel
 │   ├── base.py                 BaseTextExplainer : tri des contributions, top N, format
-│   ├── template.py             TextExplainerTemplate : phrase fixe, fr/en, sans extra
+│   ├── template.py             TextExplainerTemplate : phrase fixe, fr/en, sans extra ;
+│   │                           RegressionTextExplainerTemplate (« La prédiction est de X »)
 │   ├── llm.py                  TextExplainerLLM : expérimental, LLM Hugging Face local, extra [llm]
 │   └── _model_cache.py         LLMModelCache : cache borné, import paresseux de transformers/torch
 ├── validation/
@@ -373,6 +380,23 @@ Ce qu'il faut savoir avant de modifier le code :
   `predict_with_text_explanation()` n'a que des mots-clés explicites (un mot-clé
   inconnu lève `TypeError`), `mode="template"` par défaut ; `top_features()` du
   générateur de texte est publique.
+- **Régression** (#16) : `RegressionMLExplainer` et `RegressionMLPredictor`, typés
+  `RegressorModel`. Leur `__init__` passe le modèle à la base par
+  `cast(ClassifierModel, ...)`, car l'annotation de la base est figée par l'instantané ;
+  la base n'appelle jamais `predict_proba` (le predictor lit ses prédictions par le
+  hook `_predictions()`). La cible doit être numérique, sans NaN ; deux valeurs
+  distinctes donnent un `UserWarning`. `target_rate` de `correctness_features()` vaut
+  la moyenne de la cible (pas de colonne renommée) ; le style par défaut d'`explain()`
+  est `_default_style` (axe en nombre, « Mean Target »). `output_space` est détecté à
+  l'init par `regression_output_space()` : la somme des SHAP comparée à `predict` puis
+  à `log(predict)` (vérifié sur Poisson, Tweedie et Gamma de XGBoost, LightGBM et
+  CatBoost), sinon `"raw"` et un `UserWarning`. Le type de `output_space` de la base
+  predictor est `OutputSpace | RegressionOutputSpace`. Un régresseur donné à une
+  classe de classification, ou l'inverse, lève un `ValueError` (`check_model_task`,
+  hook `_model_task`) ; un modèle dont la tâche est inconnue (booster brut) passe.
+  Texte : `RegressionTextExplainerTemplate` (`_template_class`), contributions en
+  `+.6g` ; `mode="llm"` lève un `ValueError` (`_llm_mode = False`), ses prompts parlent
+  de probabilité.
 - **Texte** : les contributions sont citées en valeurs SHAP brutes signées
   (`+0.53`), jamais en pourcentage ; `show_unit=True` (predictor) ou `output_space`
   (générateur) ajoute l'unité. `TextExplainerLLM` est **expérimental** (docstring,
@@ -388,8 +412,8 @@ Ce qu'il faut savoir avant de modifier le code :
   catégorielle pour `category`, booléen et texte (`object`, `string`, `str` de pandas 3) ;
   tout autre dtype est ignoré avec un `UserWarning`. Explainers et predictors partagent
   cette détection.
-- **Binaire et multiclasse ne sont pas dupliqués** : ne pas réintroduire de
-  bloc commun dans les sous-classes. Vérifier avec
+- **Binaire, multiclasse et régression ne sont pas dupliqués** : ne pas réintroduire
+  de bloc commun dans les sous-classes. Vérifier avec
   `uvx pylint --disable=all --enable=duplicate-code mlexplainer/explainers mlexplainer/visualization`.
 - **Multiclasse, pas multilabel** : `Multiclass*` explique un classifieur à une
   étiquette parmi plusieurs. Un modèle multi-sorties (`n_outputs_ > 1`, `classes_`

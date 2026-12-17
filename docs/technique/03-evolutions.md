@@ -15,6 +15,7 @@ Les jalons 3 (1.2.0) et 4 (2.0.0) sont livrés. Les sections suivantes gardent l
 - **Arborescence 2.0** : `compute_shap()` vit dans `core/shap.py` ; les bases dans `explainers/_base.py` et `predictors/_base.py` ; la validation dans `validation/consistency.py` et `validation/grouping.py` (ex `utils/quantiles.py`) ; `utils/` n'existe plus. La table « ancien chemin → nouveau chemin » est dans `docs/source/migration.rst`.
 - **API figée** : chaque paquet public déclare `__all__`, les modules internes sont préfixés par `_`, tout argument après le premier est mot-clé, et `tests/test_public_api.py` compare l'API à l'instantané `tests/public_api.txt` (règle 9 du CLAUDE.md, D9).
 - **Multilabel** : un modèle multi-sorties lève un `ValueError` explicite ; il n'est pas prévu de le supporter.
+- **Livré en 2.2.0 (#16, régression)** : `RegressorModel`, `RegressionMLExplainer` et `RegressionMLPredictor` sur les bases communes, `RegressionTextExplainerTemplate`. `output_space` est détecté à l'init (`identity`, `log`, sinon `raw` avec un `UserWarning`) ; `target_rate` porte la moyenne de la cible, sans colonne renommée ; `mode="llm"` n'est pas disponible pour la régression. Écarts au ticket : pas de colonne `target_mean`, pas de prompt LLM de régression.
 - **Reste à faire** : #33 (comparaison des jeux, 2.1.0) et #16 (régression, 2.2.0), décrits aux §2 et §4. Ils s'ajoutent sans rupture sur la base commune : #33 étend `BaseMLExplainer` et `assign_groups(bins=...)`, #16 ajoute un `RegressorModel` et réutilise `OutputSpace`.
 
 ---
@@ -215,5 +216,5 @@ graph LR
 
 - Le déploiement Streamlit Community Cloud de la démo depuis `docs/demo/uv.lock` (point déjà ouvert dans la synthèse, §5).
 - Le nombre exact d'avertissements Sphinx sous Python 3.14 et Sphinx 9.2, la configuration de RTD : 19 en local sous Python 3.12 et Sphinx 9.1.
-- La détection empirique de `output_space` pour la régression (#16) sur les objectifs Tweedie et Gamma de chaque bibliothèque, qui n'a pas été essayée.
+- ~~La détection empirique de `output_space` pour la régression (#16) sur les objectifs Tweedie et Gamma de chaque bibliothèque.~~ Vérifiée en 2.2.0 par `tests/test_regression.py` : Poisson, Tweedie et Gamma de XGBoost et LightGBM, Poisson et Tweedie de CatBoost donnent `log`.
 - Le coût de `TreeExplainer` sur un gros jeu de production pour #34 : l'échantillonnage reste à la charge de l'utilisateur, et la doc devra le dire.

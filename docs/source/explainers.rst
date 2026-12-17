@@ -9,11 +9,20 @@ plots and consistency checks. See :doc:`quick_start` for a first example.
    BinaryMLExplainer(model, *, x_train, y_train, features=None,
                      global_explainer=True, local_explainer=True)
 
-``MulticlassMLExplainer`` takes the same arguments. Every argument after ``model`` is
-keyword-only. ``MulticlassMLExplainer`` handles multiclass targets (one label among
+``MulticlassMLExplainer`` and ``RegressionMLExplainer`` take the same arguments.
+Every argument after ``model`` is keyword-only. ``MulticlassMLExplainer`` handles multiclass targets (one label among
 several per row). Multilabel models (several labels per row, one output per label,
 such as a ``MultiOutputClassifier``) are not supported: the constructor raises a
 ``ValueError``.
+
+``RegressionMLExplainer`` explains a regressor (#16): the target is continuous, and
+each group of a feature is drawn and checked by the mean of the target, compared with
+its overall mean, on an axis in the unit of the target. ``correctness_features()``
+returns the same columns; ``target_rate`` holds the mean of the target in the group.
+``output_space`` (``"identity"``, ``"log"`` or ``"raw"``) says in which space the
+SHAP values add up to the model output. A classifier given to a regression explainer,
+or a regressor given to a classification one, raises a ``ValueError``. See
+:doc:`explainers_examples`.
 
 ``BaseMLExplainer`` is exported for subclassing: a subclass implements
 ``_compute_shap``, ``_targets`` and ``_layout``.
