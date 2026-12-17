@@ -11,7 +11,7 @@ import inspect
 import sys
 import types
 import warnings
-from typing import Any
+from typing import Any, Literal
 
 import matplotlib
 
@@ -118,10 +118,13 @@ def test_depr_multilabel_explainer_warns_and_matches_multiclass():
 
     np.testing.assert_array_equal(legacy.shap_values_train, explainer.shap_values_train)
     np.testing.assert_array_equal(legacy.modalities, explainer.modalities)
-    with warnings.catch_warnings():
-        # correctness_features may warn about its own 2.0 change (#59)
-        warnings.simplefilter("ignore", FutureWarning)
-        assert legacy.correctness_features(q=5) == explainer.correctness_features(q=5)
+    assert legacy.correctness_features(
+        q=5, as_frame=False
+    ) == explainer.correctness_features(q=5, as_frame=False)
+    pd.testing.assert_frame_equal(
+        legacy.correctness_features(q="auto", as_frame=True),
+        explainer.correctness_features(q="auto", as_frame=True),
+    )
 
 
 def test_depr_multilabel_predictor_warns():
@@ -501,7 +504,9 @@ class _Explainer(BaseMLExplainer):
     def explain(self, **kwargs: Any) -> None:
         return None
 
-    def correctness_features(self, q: int | None = None) -> dict:
+    def correctness_features(
+        self, q: int | Literal["auto"] | None = None, *, as_frame: bool | None = None
+    ) -> dict:
         return {}
 
 

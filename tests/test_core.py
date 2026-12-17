@@ -16,7 +16,7 @@ class ConcreteMLExplainer(BaseMLExplainer):
         """Concrete implementation of explain method."""
         return {"explained": True}
 
-    def correctness_features(self, q=None):
+    def correctness_features(self, q=None, *, as_frame=None):
         """Concrete implementation of correctness_features method."""
         return {feature: True for feature in self.features}
 

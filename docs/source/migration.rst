@@ -41,6 +41,9 @@ Summary
      - Future
      - ``figures = explainer.explain(show=False)``, or ``show=True`` to keep
        displaying
+   * - ``explainer.correctness_features()``, ``correctness_features(q=None)``
+     - Future
+     - ``explainer.correctness_features(q="auto", as_frame=True)`` (see below)
    * - ``explainer.explain(demo_mode=True)``
      - Deprecation
      - ``st.pyplot(fig)`` for each figure of ``explain(show=False)``
@@ -119,6 +122,33 @@ or a server. Choose now with ``show``:
    figures["global"].savefig("importance.png")
    for feature, fig in figures.items():
        fig.savefig(f"{feature}.png")
+
+Consistency checks
+------------------
+
+In 1.x, ``correctness_features()`` returns a dict of tuples, and its default
+``q=None`` makes one group per distinct value: hundreds of one-row groups for a
+continuous feature. In 2.0.0, it returns a ``DataFrame``, and ``q=None`` means
+``q="auto"``, the largest number of quantiles up to 20 that keeps at least 50 rows
+in every group. Both are available since 1.2:
+
+.. code-block:: python
+
+   # 1.x
+   checks = explainer.correctness_features(q=10)
+   checks["age"]  # [('-2.069', '-1.097', True), ...]
+
+   # 2.0
+   checks = explainer.correctness_features(q="auto", as_frame=True)
+   checks.loc["age"]               # one row per group of "age"
+   checks.query("not consistent")  # the groups to look at
+
+The ``DataFrame`` is indexed by ``(feature, group)``, with a ``class`` level first
+for ``MulticlassMLExplainer``, and has the columns ``lower``, ``upper``,
+``target_rate``, ``shap_mean``, ``n`` and ``consistent``. ``consistent`` holds the
+boolean of the 1.x tuples. 1.2 warns when ``as_frame`` is omitted or when ``q`` is
+``None``. ``as_frame=False`` with an explicit ``q`` keeps the 1.x dict without
+warning, until 2.0.0.
 
 Streamlit
 ---------

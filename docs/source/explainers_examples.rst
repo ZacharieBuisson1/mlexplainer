@@ -163,8 +163,9 @@ such as a ``MultiOutputClassifier``) are not supported.
    explainer = MulticlassMLExplainer(
        x_train=x_train, y_train=y_train, features=list(x_train.columns), model=model,
    )
-   figures = explainer.explain(q=10, show=False)
-   checks = explainer.correctness_features(q=10)  # {feature: {class: [...]}}
+   figures = explainer.explain(q="auto", show=False)
+   # one row per (class, feature, group)
+   checks = explainer.correctness_features(q="auto", as_frame=True)
 
    predictor = MulticlassMLPredictor(
        model=model, x_train=x_train, label_names=["bronze", "silver", "gold"]
@@ -203,7 +204,8 @@ Tips
 ----
 
 * Explain the data the model was trained on, after preprocessing.
-* Keep ``q`` between 5 and 20: more quantiles mean fewer rows per group and noisier
+* Prefer ``q="auto"``: it keeps at least 50 rows per group. An explicit ``q``
+  between 5 and 20 also works; more quantiles mean fewer rows per group and noisier
   target rates.
 * On large datasets, explain a sample: SHAP values are computed for every row of
   ``x_train`` when the explainer is created.

@@ -105,7 +105,7 @@ class _Explainer(BaseMLExplainer):
     def explain(self, **kwargs):
         return None
 
-    def correctness_features(self, q=None):
+    def correctness_features(self, q=None, *, as_frame=None):
         return {}
 
 
@@ -236,5 +236,5 @@ def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
     assert spy.call_count == 3
 
     # numerical features are validated by intervals (3-tuples)
-    results = explainer.correctness_features(q=4)
+    results = explainer.correctness_features(q=4, as_frame=False)
     assert all(len(group) == 3 for group in results["a"])

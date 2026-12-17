@@ -20,7 +20,10 @@ from mlexplainer.core import BaseMLExplainer, ClassifierModel
 from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
 from mlexplainer.validation.feature_interpretation import (
+    concat_consistency_frames,
+    feature_consistency_frame,
     validate_single_feature_interpretation,
+    warn_legacy_correctness,
 )
 from mlexplainer.visualization import (
     plot_feature_target_categorical_multilabel,
@@ -176,7 +179,7 @@ class MulticlassMLExplainer(BaseMLExplainer):
 
                 - figsize: Tuple for figure size (default: (15, 8))
                 - dpi: Dots per inch for the plot (default: 100)
-                - q: Number of quantiles for plotting (default: 20)
+                - q: Number of quantiles for plotting, or "auto" (default: 20)
                 - threshold_nb_values: Threshold for number of values in categorical
                   features (default: 15)
                 - demo_mode: Deprecated, also render each figure in Streamlit.
@@ -208,24 +211,88 @@ class MulticlassMLExplainer(BaseMLExplainer):
 
         return None if show else figures
 
+    @overload
     def correctness_features(
         self,
-        q=None,
-    ) -> dict:
+        q: int | Literal["auto"] | None = None,
+        *,
+        as_frame: Literal[True],
+    ) -> DataFrame: ...
+
+    @overload
+    def correctness_features(
+        self,
+        q: int | Literal["auto"] | None = None,
+        *,
+        as_frame: Literal[False] | None = None,
+    ) -> dict: ...
+
+    @overload
+    def correctness_features(
+        self,
+        q: int | Literal["auto"] | None = None,
+        *,
+        as_frame: bool | None = None,
+    ) -> dict | DataFrame: ...
+
+    def correctness_features(
+        self,
+        q: int | Literal["auto"] | None = None,
+        *,
+        as_frame: bool | None = None,
+    ) -> dict | DataFrame:
         """Analyze the correctness of the analysis for every feature.
 
         This method validates interpretation consistency between actual target rates
-        and SHAP values for all features in the explainer for multilabel classification.
+        and SHAP values for all features in the explainer, class by class: the
+        target rate of a class is compared with the SHAP values of that class.
 
         Args:
-            q (int): Number of quantiles for continuous features.
-                If None, uses adaptive quantiles. Defaults to None.
+            q (int | "auto" | None): Number of quantiles for continuous features.
+                ``"auto"`` chooses it per feature with
+                :func:`~mlexplainer.utils.quantiles.auto_quantiles`: the largest
+                q up to 20 that leaves at least 50 observations in every group.
+                If None, each distinct value is a group of its own (in 2.0.0,
+                None will mean ``"auto"``). Defaults to None.
+            as_frame (bool | None): True returns a DataFrame, the format of
+                2.0.0; False returns the dict of 1.x. If None (the default),
+                returns the dict with a FutureWarning.
 
         Returns:
-            dict: Dictionary with feature names as keys and modality-specific
-                correctness results as values.
+            dict | DataFrame: With ``as_frame=True``, a DataFrame indexed by
+            ``(class, feature, group)``, with the columns ``lower``,
+            ``upper``, ``target_rate``, ``shap_mean``, ``n`` and
+            ``consistent`` (see
+            :func:`~mlexplainer.validation.feature_interpretation.feature_consistency_frame`).
+            Otherwise, a dict ``{feature: {class: [tuples]}}``, with the tuples
+            of the binary explainer.
+
+        Warns:
+            FutureWarning: If ``as_frame`` is omitted or ``q`` is None: these
+            behaviours change in 2.0.0.
         """
+        warn_legacy_correctness(q, as_frame)
         shap_values = self.shap_values_train
+        if as_frame:
+            frames = {}
+            if shap_values is None:
+                return concat_consistency_frames(frames, ["class", "feature"])
+            # SHAP output aligned on its class, for each class
+            for modality, y_binary, shap_2d in iter_targets(
+                self.y_train, shap_values, self.modalities
+            ):
+                for feature in self.features:
+                    frames[(modality, feature)] = feature_consistency_frame(
+                        x_train=self.x_train,
+                        y_binary=y_binary,
+                        feature=feature,
+                        feature_shap_values=shap_2d[:, self._feature_index[feature]],
+                        numerical_features=self.numerical_features,
+                        ymean_binary=y_binary.mean(),
+                        q=q,
+                    )
+            return concat_consistency_frames(frames, ["class", "feature"])
+
         if shap_values is None:
             return {
                 feature: {modality: False for modality in self.modalities}
@@ -315,7 +382,7 @@ class MulticlassMLExplainer(BaseMLExplainer):
             **kwargs: Additional keyword arguments for customization, such as:
                 - figsize: Tuple for figure size (default: (15, 8))
                 - dpi: Dots per inch for the plot (default: 100)
-                - q: Number of quantiles for plotting (default: 20)
+                - q: Number of quantiles for plotting, or "auto" (default: 20)
                 - threshold_nb_values: Threshold for number of values in categorical
                   features (default: 15)"""
         numerical_features_to_explain = [

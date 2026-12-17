@@ -312,7 +312,7 @@ mlexplainer/
 │                               _classes.py (alignement des classes) ; streamlit_display.py
 │                               (import paresseux de streamlit, demo_mode)
 └── utils/                      feature_types.py (split_feature_types), data_processing.py,
-                                quantiles.py (assign_groups, group_values)
+                                quantiles.py (auto_quantiles, assign_groups, group_values)
 ```
 
 Ce qu'il faut savoir avant de modifier le code :
@@ -328,9 +328,16 @@ Ce qu'il faut savoir avant de modifier le code :
   feature) sans `plt.show()` ; sans `show`, il trace, appelle `plt.show()` et renvoie
   `None` avec un `FutureWarning` (#60) ; `demo_mode=True` (déprécié) envoie les
   figures à streamlit. L'affichage hérité est dans `BaseMLExplainer._display_figure`.
-  `correctness_features(q)` renvoie
-  `{feature: [tuples]}`, avec un niveau `{classe: ...}` de plus en multiclasse ;
-  `q=None` groupe valeur par valeur (#59). En multiclasse, chaque classe de `y_train`
+  `correctness_features(q, *, as_frame)` renvoie
+  par défaut `{feature: [tuples]}`, avec un niveau `{classe: ...}` de plus en
+  multiclasse ; `q=None` groupe valeur par valeur. Sans `as_frame`, ou avec
+  `q=None`, un `FutureWarning` annonce la 2.0 (#59). `as_frame=True` renvoie le
+  `DataFrame` de la 2.0, indexé par `(feature, group)` (`class` en tête en
+  multiclasse), colonnes `lower`, `upper`, `target_rate`, `shap_mean`, `n`,
+  `consistent` ; les tuples s'en déduisent (`validation/feature_interpretation.py`).
+  `q="auto"` (#17, D16) : plus grand q ≤ 20 qui laisse 50 observations par groupe,
+  calculé sur les valeurs présentes (`auto_quantiles`, `utils/quantiles.py`) ;
+  `explain(q="auto")` l'accepte aussi. En multiclasse, chaque classe de `y_train`
   est alignée sur la classe du modèle (`visualization/_classes.py`).
 - **Predictors** (une observation) : renvoient `prediction`, `base_value`,
   `output_space`, `contributions`, `values_before_processing`,

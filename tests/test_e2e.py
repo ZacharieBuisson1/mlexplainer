@@ -121,7 +121,7 @@ def test_binary_shap_follow_features_not_x_train_columns(shown_figures):
     )
 
     np.testing.assert_allclose(explainer.shap_values_train, expected, rtol=1e-6)
-    correctness = explainer.correctness_features(q=5)
+    correctness = explainer.correctness_features(q=5, as_frame=False)
     assert consistent(correctness["a"])
     assert consistent(correctness["b"])
 
@@ -141,7 +141,7 @@ def test_binary_features_subset_out_of_x_train_order():
     model = fit(xgb(), x[features], y)
 
     explainer = BinaryMLExplainer(x_train=x, y_train=y, features=features, model=model)
-    correctness = explainer.correctness_features(q=5)
+    correctness = explainer.correctness_features(q=5, as_frame=False)
 
     np.testing.assert_allclose(
         explainer.shap_values_train, raw_shap(model, x[features]), rtol=1e-6
@@ -180,7 +180,7 @@ def test_multiclass_shap_follow_features_not_x_train_columns(shown_figures):
     )
 
     np.testing.assert_allclose(explainer.shap_values_train, expected, rtol=1e-6)
-    correctness = explainer.correctness_features(q=5)
+    correctness = explainer.correctness_features(q=5, as_frame=False)
     assert set(correctness) == set(features)
 
     explainer.explain(show=True)
@@ -244,10 +244,10 @@ def test_multiclass_correctness_independent_of_label_order():
 
     sorted_result = MulticlassMLExplainer(
         x_train=x_sorted, y_train=y_sorted, features=features, model=model
-    ).correctness_features(q=5)
+    ).correctness_features(q=5, as_frame=False)
     unsorted_result = MulticlassMLExplainer(
         x_train=x_perm, y_train=y_perm, features=features, model=model
-    ).correctness_features(q=5)
+    ).correctness_features(q=5, as_frame=False)
 
     assert unsorted_result == sorted_result
     # `a` drives class 2 up and class 0 down: consistent on every slice
@@ -279,7 +279,9 @@ def test_binary_non_numeric_labels_use_positive_class(shown_figures):
     assert explainer.positive_class == "yes"
     assert explainer.ymean_train == pytest.approx((y == "yes").mean())
     # Same answers as with 0/1 labels (it raised TypeError on y.mean() before)
-    assert explainer.correctness_features(q=5) == reference.correctness_features(q=5)
+    assert explainer.correctness_features(
+        q=5, as_frame=False
+    ) == reference.correctness_features(q=5, as_frame=False)
     explainer.explain(show=True)
 
 
@@ -365,7 +367,7 @@ def test_explain_does_not_modify_user_dataframe(shown_figures, explainer_class):
 
     explainer = explainer_class(x_train=x, y_train=y, features=features, model=model)
     explainer.explain(show=True)
-    explainer.correctness_features(q=5)
+    explainer.correctness_features(q=5, as_frame=False)
 
     pd.testing.assert_frame_equal(x, snapshot)  # values and dtypes
     assert x["color"].dtype == "category"
@@ -407,7 +409,7 @@ def test_multiclass_text_labels(shown_figures):
     explainer = MulticlassMLExplainer(
         x_train=x, y_train=y, features=features, model=model, global_explainer=False
     )
-    correctness = explainer.correctness_features(q=5)
+    correctness = explainer.correctness_features(q=5, as_frame=False)
     explainer.explain(["a"], show=True)
 
     assert list(explainer.modalities) == ["high", "low", "mid"]  # model.classes_

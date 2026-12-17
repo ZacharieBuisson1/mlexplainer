@@ -75,9 +75,12 @@ explainer = BinaryMLExplainer(
 # as matplotlib figures: {"global": Figure, "age": Figure, ...}.
 figures = explainer.explain(q=10, show=False)
 
-# For each feature, a list of (lower_bound, upper_bound, is_consistent) per quantile:
-# is_consistent is True when the SHAP values and the observed target rate agree.
-checks = explainer.correctness_features(q=10)
+# One row per (feature, group): bounds, target rate, mean SHAP value, size, and
+# `consistent`, True when the SHAP values and the observed target rate agree.
+# q="auto" picks per feature the largest number of quantiles (up to 20) that keeps
+# at least 50 rows in every group.
+checks = explainer.correctness_features(q="auto", as_frame=True)
+checks.query("not consistent")
 ```
 
 With `show=False`, `explain()` returns the figures without displaying them: save
@@ -98,8 +101,9 @@ Known limitations in this version, tracked for 2.0.0:
 - `features` must contain every input of the model: a subset makes the model raise
   an error. The explainers do not read the feature names from the model yet
   ([#62](https://github.com/ZacharieBuisson1/mlexplainer/issues/62)).
-- Pass an explicit `q` to `correctness_features()`: the default `q=None` creates one
-  group per distinct value. The result is a dict of tuples, not a DataFrame
+- `correctness_features()` returns a dict of tuples by default, and its default
+  `q=None` creates one group per distinct value. Both change in 2.0.0 and warn
+  (`FutureWarning`): pass `q="auto", as_frame=True` to get the 2.0 behaviour now
   ([#59](https://github.com/ZacharieBuisson1/mlexplainer/issues/59)).
 
 ## Explain a single prediction
@@ -196,6 +200,7 @@ behaviour now: code that runs without warnings on 1.2 keeps working on 2.0.0.
 | `MultilabelMLExplainer`, `MultilabelMLPredictor` (`DeprecationWarning`) | `MulticlassMLExplainer`, `MulticlassMLPredictor`: same arguments. The predictor returns the 2.0 layout, labels under `result["labels"]` |
 | Arguments passed by position (`DeprecationWarning`) | Keywords: `BinaryMLExplainer(x_train=..., y_train=..., features=..., model=...)`, `BinaryMLPredictor(model, x_train=...)` |
 | `explain()` without `show` (`FutureWarning`) | `figures = explain(show=False)`, or `show=True` to keep displaying |
+| `correctness_features()` without `as_frame`, or with `q=None` (`FutureWarning`) | `correctness_features(q="auto", as_frame=True)`: a DataFrame, and quantiles chosen from the size of the data. In 2.0.0, `q=None` means `"auto"`; `as_frame=False` keeps the dict until then |
 | `explain(demo_mode=True)` (`DeprecationWarning`) | `for fig in explain(show=False).values(): st.pyplot(fig)` |
 | `string_features` (`DeprecationWarning`) | `categorical_features` |
 | `mlexplainer.utils.get_index(column, df)` (`DeprecationWarning`) | `get_index_of_features(df, column)` |

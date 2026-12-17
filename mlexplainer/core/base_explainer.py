@@ -4,7 +4,7 @@ This class is designed to be subclassed for specific machine learning models.
 
 import warnings
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, Literal
 
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
@@ -195,18 +195,21 @@ class BaseMLExplainer(ABC):
     @abstractmethod
     def correctness_features(
         self,
-        q: int | None = None,
-    ) -> dict:
+        q: int | Literal["auto"] | None = None,
+        *,
+        as_frame: bool | None = None,
+    ) -> dict | DataFrame:
         """Analyze the correctness of the analysis for every feature.
         This method validates interpretation consistency between actual target rates
         and SHAP values for all features in the explainer.
 
         Args:
-            q (Optional[int]): Number of quantiles for continuous features.
-                If None, uses adaptive quantiles.
-                Defaults to None.
+            q (int | "auto" | None): Number of quantiles for continuous features,
+                or "auto" to choose it from the size of the data. If None, each
+                distinct value is a group of its own. Defaults to None.
+            as_frame (bool | None): True returns a DataFrame (format of 2.0.0),
+                False the dict of 1.x. Defaults to None (dict, FutureWarning).
 
         Returns:
-            dict: Dictionary with feature names as keys and correctness results as
-                values.
+            dict | DataFrame: Correctness results, per feature.
         """

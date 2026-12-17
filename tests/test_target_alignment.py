@@ -85,7 +85,7 @@ def test_binary_explainer_with_unnamed_or_homonym_target(name):
     explainer = BinaryMLExplainer(
         x_train=x.copy(), y_train=y, features=["c", "v"], model=model
     )
-    results = explainer.correctness_features(q=5)
+    results = explainer.correctness_features(q=5, as_frame=False)
     with patch("matplotlib.pyplot.show"):
         explainer.explain(show=True)
 

@@ -15,7 +15,10 @@ from mlexplainer.core import BaseMLExplainer, ClassifierModel
 from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
 from mlexplainer.validation.feature_interpretation import (
+    concat_consistency_frames,
+    feature_consistency_frame,
     validate_single_feature_interpretation,
+    warn_legacy_correctness,
 )
 from mlexplainer.visualization import (
     plot_feature_target_categorical_binary,
@@ -152,7 +155,7 @@ class BinaryMLExplainer(BaseMLExplainer):
 
                 - figsize: Tuple for figure size (default: (15, 8))
                 - dpi: Dots per inch for the plot (default: 100)
-                - q: Number of quantiles for plotting (default: 20)
+                - q: Number of quantiles for plotting, or "auto" (default: 20)
                 - threshold_nb_values: Threshold for number of unique values
                   in numerical features (default: 15)
                 - demo_mode: Deprecated, also render each figure in Streamlit.
@@ -184,25 +187,85 @@ class BinaryMLExplainer(BaseMLExplainer):
 
         return None if show else figures
 
+    @overload
     def correctness_features(
         self,
-        q: int | None = None,
-    ) -> dict:
+        q: int | Literal["auto"] | None = None,
+        *,
+        as_frame: Literal[True],
+    ) -> DataFrame: ...
+
+    @overload
+    def correctness_features(
+        self,
+        q: int | Literal["auto"] | None = None,
+        *,
+        as_frame: Literal[False] | None = None,
+    ) -> dict: ...
+
+    @overload
+    def correctness_features(
+        self,
+        q: int | Literal["auto"] | None = None,
+        *,
+        as_frame: bool | None = None,
+    ) -> dict | DataFrame: ...
+
+    def correctness_features(
+        self,
+        q: int | Literal["auto"] | None = None,
+        *,
+        as_frame: bool | None = None,
+    ) -> dict | DataFrame:
         """Analyze the correctness of the analysis for every feature.
 
         This method validates interpretation consistency between actual target rates
         and SHAP values for all features in the explainer.
 
         Args:
-            q (int): Number of quantiles for continuous features.
-                If None, uses adaptive quantiles. Defaults to None.
+            q (int | "auto" | None): Number of quantiles for continuous features.
+                ``"auto"`` chooses it per feature with
+                :func:`~mlexplainer.utils.quantiles.auto_quantiles`: the largest
+                q up to 20 that leaves at least 50 observations in every group.
+                If None, each distinct value is a group of its own (in 2.0.0,
+                None will mean ``"auto"``). Defaults to None.
+            as_frame (bool | None): True returns a DataFrame, the format of
+                2.0.0; False returns the dict of tuples of 1.x. If None (the
+                default), returns the dict with a FutureWarning.
 
         Returns:
-            dict: Dictionary with feature names as keys and correctness results as
-                values.
+            dict | DataFrame: With ``as_frame=True``, a DataFrame indexed by
+            ``(feature, group)``, with the columns ``lower``, ``upper``,
+            ``target_rate``, ``shap_mean``, ``n`` and ``consistent`` (see
+            :func:`~mlexplainer.validation.feature_interpretation.feature_consistency_frame`).
+            Otherwise, a dict with feature names as keys and lists of tuples
+            as values: ``(lower, upper, is_consistent)`` for a numerical
+            feature, ``(category, is_consistent)`` for a categorical one.
+
+        Warns:
+            FutureWarning: If ``as_frame`` is omitted or ``q`` is None: these
+            behaviours change in 2.0.0.
         """
+        warn_legacy_correctness(q, as_frame)
         if self.shap_values_train is None:
-            return {}
+            return concat_consistency_frames({}, ["feature"]) if as_frame else {}
+
+        if as_frame:
+            frames = {
+                feature: feature_consistency_frame(
+                    x_train=self.x_train,
+                    y_binary=self._y_binary,
+                    feature=feature,
+                    feature_shap_values=self.shap_values_train[
+                        :, self._feature_index[feature]
+                    ],
+                    numerical_features=self.numerical_features,
+                    ymean_binary=self.ymean_train,
+                    q=q,
+                )
+                for feature in self.features
+            }
+            return concat_consistency_frames(frames, ["feature"])
 
         results = {}
         for feature in self.features:
@@ -281,7 +344,7 @@ class BinaryMLExplainer(BaseMLExplainer):
             **kwargs: Additional keyword arguments for customization, such as:
                 - figsize: Tuple for figure size (default: (15, 8))
                 - dpi: Dots per inch for the plot (default: 100)
-                - q: Number of quantiles for plotting (default: 20)
+                - q: Number of quantiles for plotting, or "auto" (default: 20)
                 - threshold_nb_values: Threshold for number of unique values
                         in numerical features (default: 15)
         """
