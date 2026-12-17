@@ -178,11 +178,16 @@ uv sync --group docs       # + Sphinx
   - Configuration dans `[tool.ty]` de `pyproject.toml`. Les extras non installés par les
     groupes de dev (`streamlit`, `torch`, `transformers`) sont déclarés dans
     `allowed-unresolved-imports`.
-  - Exclusions temporaires (#55, phase 1) : des blocs `[[tool.ty.overrides]]` ignorent,
-    fichier par fichier, seulement les règles qui y échouent encore ; toutes les autres
-    règles restent bloquantes. Ne pas en ajouter : corriger le code. Retirer un bloc
-    dès que la PR qui réécrit le fichier a corrigé ses diagnostics.
-  - Pas de `# ty: ignore` ni de `# type: ignore` sans la raison écrite à côté.
+  - Aucune exclusion de fichier ni `[[tool.ty.overrides]]` : un diagnostic se corrige
+    dans le code.
+  - Pas de `# ty: ignore[règle]` sans la raison écrite à côté (par exemple un `None`
+    passé exprès dans un test d'entrée invalide). Jamais de `# ty: ignore` sans règle.
+  - Le modèle est typé `ClassifierModel` (`mlexplainer/core/model.py`), un `Protocol`
+    qui n'exige que `predict_proba`. Les attributs propres à une bibliothèque
+    (`feature_names_in_`, `get_booster()`…) se sondent au runtime, jamais via le
+    `Protocol`.
+  - Repli : si un utilisateur a besoin de mypy, ajouter un job mypy **non bloquant** ;
+    ty reste la référence.
 - Docstrings au format Google : Sphinx les publie. Elles doivent passer docutils
   (ligne vide avant une liste, pas d'indentation orpheline).
 
