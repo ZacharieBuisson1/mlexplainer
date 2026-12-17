@@ -8,7 +8,7 @@ explained outputs and the layout of the result.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 from pandas import DataFrame
@@ -16,15 +16,21 @@ from shap import TreeExplainer
 from sklearn.pipeline import Pipeline
 
 from mlexplainer.core._features import (
+    ModelTask,
     OnUnknown,
     cast_categories,
+    check_model_task,
     check_on_unknown,
     check_probabilities,
     check_single_output,
     detect_features,
     handle_unknown,
 )
-from mlexplainer.core.model import ClassifierModel, OutputSpace
+from mlexplainer.core.model import (
+    ClassifierModel,
+    OutputSpace,
+    RegressionOutputSpace,
+)
 from mlexplainer.core.shap import (
     ShapResult,
     compute_shap,
@@ -60,6 +66,17 @@ def _native(value: Any) -> Any:
     return value.item() if isinstance(value, np.generic) else value
 
 
+def _flat_result(
+    entry: dict[str, Any], prepared: _PreparedObservation
+) -> dict[str, Any]:
+    """Result of a single explained output: its keys at the root, then the values."""
+    return {
+        **entry,
+        "values_before_processing": prepared.values_before,
+        "values_after_processing": prepared.values_after,
+    }
+
+
 class BaseMLPredictor(ABC):
     """Base class for Machine Learning Predictors with SHAP contributions.
 
@@ -79,6 +96,13 @@ class BaseMLPredictor(ABC):
         numerical_features (list[str]): Numeric features.
         categorical_features (list[str]): ``category``, boolean and text features.
     """
+
+    #: The kind of model explained: the other kind is refused at initialization.
+    _model_task: ClassVar[ModelTask] = "classifier"
+    #: Generator of mode="template".
+    _template_class: ClassVar[type[TextExplainerTemplate]] = TextExplainerTemplate
+    #: Whether mode="llm" is available: its prompts quote a probability.
+    _llm_mode: ClassVar[bool] = True
 
     def __init__(
         self,
@@ -112,8 +136,9 @@ class BaseMLPredictor(ABC):
         Raises:
             TypeError: If ``x_train`` is not a DataFrame.
             ValueError: If ``x_train`` lacks a feature of the model, if the
-                model has several outputs (multilabel, not supported), or if
-                ``on_unknown`` is invalid.
+                model has several outputs (multilabel, not supported), if it is
+                a regressor given to a classification predictor (or the
+                reverse), or if ``on_unknown`` is invalid.
         """
         if not isinstance(x_train, DataFrame):
             raise TypeError(
@@ -131,14 +156,17 @@ class BaseMLPredictor(ABC):
         self._categories = feature_set.categories
 
         check_single_output(model)
+        check_model_task(model, expected=self._model_task, owner=type(self).__name__)
         self._tree_explainer = TreeExplainer(model)
 
     @property
-    def output_space(self) -> OutputSpace:
+    def output_space(self) -> OutputSpace | RegressionOutputSpace:
         """Unit of the contributions and of ``base_value``.
 
         ``"log_odds"`` for boosting (XGBoost, LightGBM, CatBoost, scikit-learn
-        gradient boosting), ``"probability"`` for scikit-learn forests.
+        gradient boosting), ``"probability"`` for scikit-learn forests. A
+        regressor gives ``"identity"``, ``"log"`` or ``"raw"``
+        (:class:`~mlexplainer.predictors.RegressionMLPredictor`).
         """
         space = explained_output_space(self._tree_explainer)
         return "probability" if space == "probability" else "log_odds"
@@ -158,14 +186,25 @@ class BaseMLPredictor(ABC):
 
         Args:
             shap_result (ShapResult): SHAP values of the observation.
-            probabilities (np.ndarray): ``predict_proba`` of the observation,
-                shape ``(1, n_classes)``.
+            probabilities (np.ndarray): Predictions of the observation
+                (:meth:`_predictions`), shape ``(1, n_columns)``.
 
         Returns:
             dict[str, tuple[int, int]]: For each output, in order, its index on
             the output axis of ``shap_result`` and its column in
             ``probabilities``.
         """
+
+    def _predictions(self, data: DataFrame) -> np.ndarray:
+        """What ``prediction`` reads: ``predict_proba``, ``(n_samples, n_classes)``.
+
+        Args:
+            data (DataFrame): Prepared observations.
+
+        Returns:
+            np.ndarray: One column per output the result can quote.
+        """
+        return check_probabilities(self.model.predict_proba(data))
 
     @abstractmethod
     def _layout(
@@ -195,9 +234,10 @@ class BaseMLPredictor(ABC):
 
         Returns:
             dict[str, Any]: For each explained output, ``prediction`` (its
-            probability), ``base_value``, ``output_space`` and ``contributions``
-            (feature name to SHAP value). ``base_value + sum(contributions)`` is
-            the raw output of the model in ``output_space``. Also
+            probability, or the predicted value of a regressor), ``base_value``,
+            ``output_space`` and ``contributions`` (feature name to SHAP value).
+            ``base_value + sum(contributions)`` is the raw output of the model in
+            ``output_space``. Also
             ``values_before_processing`` and ``values_after_processing``. See
             the subclasses for the layout.
 
@@ -287,8 +327,9 @@ class BaseMLPredictor(ABC):
             )
         return self._layout(entries, prepared)
 
-    @staticmethod
+    @classmethod
     def _text_generator(
+        cls,
         *,
         mode: str,
         language: str,
@@ -299,6 +340,11 @@ class BaseMLPredictor(ABC):
         """Build the text explainer of ``mode``, checking its options."""
         if mode not in _TEXT_MODES:
             raise ValueError(f"mode must be 'llm' or 'template', got: {mode!r}")
+        if mode == "llm" and not cls._llm_mode:
+            raise ValueError(
+                f"mode='llm' is not available for {cls.__name__}: the prompts of "
+                "TextExplainerLLM quote a probability. Use mode='template'."
+            )
         if mode == "template":
             llm_options = {
                 "max_new_tokens": max_new_tokens,
@@ -310,7 +356,7 @@ class BaseMLPredictor(ABC):
                     f"{', '.join(given)} only apply to mode='llm', not to "
                     "mode='template'."
                 )
-            return TextExplainerTemplate(
+            return cls._template_class(
                 language=language, feature_name_mapping=feature_name_mapping
             )
         options: dict[str, Any] = {}
@@ -331,7 +377,7 @@ class BaseMLPredictor(ABC):
             positive_class_only=self._positive_class_only,
             explainer=self._tree_explainer,
         )
-        probabilities = check_probabilities(self.model.predict_proba(data))
+        probabilities = self._predictions(data)
         output_space = self.output_space
         entries: dict[str, dict[str, Any]] = {}
         for name, (k, column) in self._explained_outputs(

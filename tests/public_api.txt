@@ -38,6 +38,14 @@ mlexplainer.MulticlassMLPredictor.output_space: property
 mlexplainer.MulticlassMLPredictor.predict_with_contributions: method (self, observation: DataFrame | dict[str, Any], *, decimals: int = 4) -> dict[str, Any]
 mlexplainer.MulticlassMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None) -> dict[str, Any]
 mlexplainer.MulticlassMLPredictor: class (model: ClassifierModel, *, x_train: DataFrame, label_names: list[str] | None = None, pipeline: Pipeline | None = None, on_unknown: Literal['warn', 'raise', 'ignore'] = 'warn') -> None
+mlexplainer.RegressionMLExplainer.correctness_features: method (self, q: QuantileSpec = 'auto', **kwargs: Never) -> DataFrame
+mlexplainer.RegressionMLExplainer.explain: method (self, features_to_explain: list[str] | None = None, *, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
+mlexplainer.RegressionMLExplainer.global_importance: method (self) -> Series
+mlexplainer.RegressionMLExplainer: class (model: RegressorModel, *, x_train: DataFrame, y_train: Series, features: list[str] | None = None, global_explainer: bool = True, local_explainer: bool = True) -> None
+mlexplainer.RegressionMLPredictor.output_space: property
+mlexplainer.RegressionMLPredictor.predict_with_contributions: method (self, observation: DataFrame | dict[str, Any], *, decimals: int = 4) -> dict[str, Any]
+mlexplainer.RegressionMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None) -> dict[str, Any]
+mlexplainer.RegressionMLPredictor: class (model: RegressorModel, *, x_train: DataFrame, pipeline: Pipeline | None = None, on_unknown: Literal['warn', 'raise', 'ignore'] = 'warn') -> None
 mlexplainer.ShapResult.feature_index: method (self, feature: str) -> int
 mlexplainer.ShapResult.n_outputs: property
 mlexplainer.ShapResult.output: method (self, k: int = 0) -> ndarray
@@ -47,19 +55,26 @@ mlexplainer.compute_shap: function (model: Any, *, data: DataFrame, positive_cla
 mlexplainer.core.ClassifierModel.predict_proba: method (self, X: Any, /) -> Any
 mlexplainer.core.ClassifierModel: protocol
 mlexplainer.core.OutputSpace: alias Literal['log_odds', 'probability', 'identity', 'log']
+mlexplainer.core.RegressionOutputSpace: alias Literal['identity', 'log', 'raw']
+mlexplainer.core.RegressorModel.predict: method (self, X: Any, /) -> Any
+mlexplainer.core.RegressorModel: protocol
 mlexplainer.core.ShapResult = mlexplainer.ShapResult
 mlexplainer.core.compute_shap = mlexplainer.compute_shap
 mlexplainer.core.explained_output_space: function (explainer: TreeExplainer) -> str
 mlexplainer.core.model.ClassifierModel = mlexplainer.core.ClassifierModel
 mlexplainer.core.model.OutputSpace: alias Literal['log_odds', 'probability', 'identity', 'log']
+mlexplainer.core.model.RegressionOutputSpace: alias Literal['identity', 'log', 'raw']
+mlexplainer.core.model.RegressorModel = mlexplainer.core.RegressorModel
 mlexplainer.core.shap.ShapResult = mlexplainer.ShapResult
 mlexplainer.core.shap.compute_shap = mlexplainer.compute_shap
 mlexplainer.core.shap.explained_output_space = mlexplainer.core.explained_output_space
 mlexplainer.explainers.BaseMLExplainer = mlexplainer.BaseMLExplainer
 mlexplainer.explainers.BinaryMLExplainer = mlexplainer.BinaryMLExplainer
 mlexplainer.explainers.MulticlassMLExplainer = mlexplainer.MulticlassMLExplainer
+mlexplainer.explainers.RegressionMLExplainer = mlexplainer.RegressionMLExplainer
 mlexplainer.explainers.binary.BinaryMLExplainer = mlexplainer.BinaryMLExplainer
 mlexplainer.explainers.multiclass.MulticlassMLExplainer = mlexplainer.MulticlassMLExplainer
+mlexplainer.explainers.regression.RegressionMLExplainer = mlexplainer.RegressionMLExplainer
 mlexplainer.interpretation.BaseTextExplainer.generate_explanation: method (self, prediction: float, *, contributions: dict[str, float], values: dict[str, Any], top_n: int = 3, target_name: str | None = None, output_space: str | None = None) -> str
 mlexplainer.interpretation.BaseTextExplainer.top_features: method (self, contributions: dict[str, float], *, values: dict[str, Any], top_n: int = 3) -> list[dict[str, Any]]
 mlexplainer.interpretation.BaseTextExplainer: class (language: str = 'fr') -> None
@@ -67,6 +82,12 @@ mlexplainer.interpretation.LLMModelCache.clear_cache: method (self) -> None
 mlexplainer.interpretation.LLMModelCache.default: classmethod (cls) -> LLMModelCache
 mlexplainer.interpretation.LLMModelCache.get_model: method (self, model_name: str, *, quantization: str | None = '4bit', trust_remote_code: bool = False, revision: str | None = None, device_map: Any = 'auto', dtype: Any = 'float16') -> tuple[Any, Any]
 mlexplainer.interpretation.LLMModelCache: class (maxsize: int | None = 2) -> None
+mlexplainer.interpretation.RegressionTextExplainerTemplate.FEATURE_TEMPLATES: attribute dict
+mlexplainer.interpretation.RegressionTextExplainerTemplate.TARGET_PHRASES: attribute dict
+mlexplainer.interpretation.RegressionTextExplainerTemplate.TEMPLATES: attribute dict
+mlexplainer.interpretation.RegressionTextExplainerTemplate.generate_explanation: method (self, prediction: float, *, contributions: dict[str, float], values: dict[str, Any], top_n: int = 3, target_name: str | None = None, output_space: str | None = None) -> str
+mlexplainer.interpretation.RegressionTextExplainerTemplate.top_features: method (self, contributions: dict[str, float], *, values: dict[str, Any], top_n: int = 3) -> list[dict[str, Any]]
+mlexplainer.interpretation.RegressionTextExplainerTemplate: class (language: str = 'fr', *, feature_name_mapping: dict[str, str] | None = None) -> None
 mlexplainer.interpretation.TextExplainerLLM.IMPACT_LABELS: attribute dict
 mlexplainer.interpretation.TextExplainerLLM.SYSTEM_PROMPTS: attribute dict
 mlexplainer.interpretation.TextExplainerLLM.USER_PROMPT_TEMPLATES: attribute dict
@@ -81,6 +102,7 @@ mlexplainer.interpretation.TextExplainerTemplate: class (language: str = 'fr', *
 mlexplainer.interpretation.base.BaseTextExplainer = mlexplainer.interpretation.BaseTextExplainer
 mlexplainer.interpretation.base.OUTPUT_SPACES: data ('log_odds', 'probability')
 mlexplainer.interpretation.llm.TextExplainerLLM = mlexplainer.interpretation.TextExplainerLLM
+mlexplainer.interpretation.template.RegressionTextExplainerTemplate = mlexplainer.interpretation.RegressionTextExplainerTemplate
 mlexplainer.interpretation.template.TextExplainerTemplate = mlexplainer.interpretation.TextExplainerTemplate
 mlexplainer.monitoring.DriftMetric: alias Literal['wasserstein', 'delta_mean_abs', 'delta_share', 'psi']
 mlexplainer.monitoring.drift.DriftMetric: alias Literal['wasserstein', 'delta_mean_abs', 'delta_share', 'psi']
@@ -93,8 +115,10 @@ mlexplainer.plot_shap_drift: function (drift: DataFrame, *, metric: DriftMetric 
 mlexplainer.predictors.BaseMLPredictor = mlexplainer.BaseMLPredictor
 mlexplainer.predictors.BinaryMLPredictor = mlexplainer.BinaryMLPredictor
 mlexplainer.predictors.MulticlassMLPredictor = mlexplainer.MulticlassMLPredictor
+mlexplainer.predictors.RegressionMLPredictor = mlexplainer.RegressionMLPredictor
 mlexplainer.predictors.binary.BinaryMLPredictor = mlexplainer.BinaryMLPredictor
 mlexplainer.predictors.multiclass.MulticlassMLPredictor = mlexplainer.MulticlassMLPredictor
+mlexplainer.predictors.regression.RegressionMLPredictor = mlexplainer.RegressionMLPredictor
 mlexplainer.shap_drift: function (reference: ShapResult, *, current: ShapResult, n_bins: int = 10) -> DataFrame
 mlexplainer.validation.CONSISTENCY_COLUMNS: data ['lower', 'upper', 'target_rate', 'shap_mean', 'n', 'consistent']
 mlexplainer.validation.QuantileSpec: alias int | Literal['auto'] | None

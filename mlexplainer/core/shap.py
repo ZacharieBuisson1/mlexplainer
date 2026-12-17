@@ -18,12 +18,21 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 from pandas import DataFrame
 from shap import TreeExplainer
+
+from mlexplainer._deprecation import warn_deprecated
+from mlexplainer.core.model import RegressionOutputSpace
 
 # model_output values of TreeExplainer whose outputs are probabilities: for them,
 # the base value of the negative class is 1 - base, otherwise (margin) it is -base.
 _PROBABILITY_OUTPUTS = frozenset({"probability", "predict_proba"})
+
+# Tolerance of the additivity check of a regressor: relative, and absolute in
+# proportion to the largest prediction (XGBoost and LightGBM sum in float32).
+_ADDITIVITY_RTOL = 1e-4
+_ADDITIVITY_ATOL = 1e-5
 
 __all__ = ["ShapResult", "compute_shap", "explained_output_space"]
 
@@ -197,6 +206,55 @@ def explained_output_space(explainer: TreeExplainer) -> str:
     # shap records what the trees output; None for an XGBoost multiclass model.
     tree_output = getattr(getattr(explainer, "model", None), "tree_output", None)
     return "probability" if tree_output == "probability" else "log_odds"
+
+
+def _adds_up(raw_output: np.ndarray, expected: np.ndarray) -> bool:
+    """Whether the SHAP sums equal ``expected``, up to float32 rounding."""
+    if not np.isfinite(expected).all():
+        return False
+    scale = max(1.0, float(np.abs(expected).max(initial=0.0)))
+    return bool(
+        np.allclose(
+            raw_output,
+            expected,
+            rtol=_ADDITIVITY_RTOL,
+            atol=_ADDITIVITY_ATOL * scale,
+        )
+    )
+
+
+def regression_output_space(
+    shap_result: ShapResult, *, predictions: ArrayLike
+) -> RegressionOutputSpace:
+    """Space in which the SHAP values of a regressor add up, read from its output.
+
+    The objective of the model is not read, as each library names it its own
+    way: ``base_value + sum(SHAP values)`` is compared, row by row, with
+    ``model.predict`` and with its logarithm.
+
+    Args:
+        shap_result (ShapResult): SHAP values of a single-output regressor on
+            some rows.
+        predictions (ArrayLike): ``model.predict`` on the same rows.
+
+    Returns:
+        str: ``"identity"`` when the sums equal the predictions (squared
+        error), ``"log"`` when they equal their logarithm (Poisson, Tweedie,
+        Gamma), ``"raw"`` otherwise, with a ``UserWarning``.
+    """
+    raw_output = shap_result.base_values[0] + shap_result.output(0).sum(axis=1)
+    predicted = np.asarray(predictions, dtype=float).ravel()
+    if _adds_up(raw_output, predicted):
+        return "identity"
+    if (predicted > 0).all() and _adds_up(raw_output, np.log(predicted)):
+        return "log"
+    warn_deprecated(
+        "The SHAP values of this regressor add up neither to model.predict nor "
+        "to its logarithm: output_space is 'raw', and the contributions are in "
+        "an unknown space of the raw output of the model.",
+        UserWarning,
+    )
+    return "raw"
 
 
 def compute_shap(

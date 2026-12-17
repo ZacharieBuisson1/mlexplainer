@@ -1,10 +1,11 @@
 """Template-based text explanation generator using f-strings."""
 
-from typing import Any, ClassVar
+from typing import Any, ClassVar, get_args
 
+from mlexplainer.core.model import RegressionOutputSpace
 from mlexplainer.interpretation.base import BaseTextExplainer
 
-__all__ = ["TextExplainerTemplate"]
+__all__ = ["RegressionTextExplainerTemplate", "TextExplainerTemplate"]
 
 
 class TextExplainerTemplate(BaseTextExplainer):
@@ -86,15 +87,19 @@ class TextExplainerTemplate(BaseTextExplainer):
         """Generate a natural language explanation using templates.
 
         Args:
-            prediction (float): The model's prediction (probability).
+            prediction (float): The model's prediction: a probability, or
+                the predicted value for :class:`RegressionTextExplainerTemplate`.
             contributions (Dict[str, float]): Feature SHAP contributions, in the
-                model's raw output space (log-odds or probability).
+                model's raw output space (log-odds or probability; for a
+                regressor, the prediction or its logarithm).
             values (Dict[str, Any]): Feature values (after preprocessing).
             top_n (int): Number of top contributing features to include. Default: 3.
             target_name (Optional[str]): Human-readable name for the target variable.
             output_space (str | None): 'log_odds', 'probability' or None
-                (default). Unit shown next to each contribution; None shows the
-                raw signed value without a unit.
+                (default); 'identity', 'log' or 'raw' for
+                :class:`RegressionTextExplainerTemplate`. Unit shown next to
+                each contribution; None shows the raw signed value without a
+                unit.
 
         Returns:
             str: Natural language explanation of the prediction.
@@ -102,12 +107,6 @@ class TextExplainerTemplate(BaseTextExplainer):
         Raises:
             ValueError: If inputs are invalid.
         """
-        # Set default target name
-        if target_name is None:
-            target_name = (
-                "positive class" if self.language == "en" else "classe positive"
-            )
-
         output_space = self._validate_output_space(output_space)
 
         # Extract top features
@@ -119,10 +118,28 @@ class TextExplainerTemplate(BaseTextExplainer):
         # Build explanation from template
         template = self.TEMPLATES[self.language]
         explanation = template.format(
-            target_name=target_name, prediction=prediction, features_list=features_list
+            prediction=prediction,
+            features_list=features_list,
+            **self._target_fields(target_name),
         )
 
         return explanation
+
+    def _target_fields(self, target_name: str | None) -> dict[str, str]:
+        """Fields of the template that name the target.
+
+        Args:
+            target_name (str | None): Name given by the caller, or None.
+
+        Returns:
+            dict[str, str]: ``target_name``, "positive class" / "classe
+            positive" by default.
+        """
+        if target_name is None:
+            target_name = (
+                "positive class" if self.language == "en" else "classe positive"
+            )
+        return {"target_name": target_name}
 
     def _format_features_list(
         self, top_features: list, output_space: str | None = None
@@ -171,3 +188,42 @@ class TextExplainerTemplate(BaseTextExplainer):
             return (
                 ", ".join(feature_strings[:-1]) + f"{conjunction}{feature_strings[-1]}"
             )
+
+
+class RegressionTextExplainerTemplate(TextExplainerTemplate):
+    """Template-based text explanation of a regressor's prediction.
+
+    Same features list as :class:`TextExplainerTemplate`; the sentence gives
+    the predicted value instead of a probability: "La prédiction est de 12.5."
+    or, with ``target_name="price"``, "The prediction for price is 12.5.".
+    The contributions accept the regression spaces as ``output_space``:
+    ``"identity"`` (unit of the target), ``"log"`` and ``"raw"``.
+    """
+
+    TEMPLATES: ClassVar[dict[str, str]] = {
+        "fr": (
+            "La prédiction{target} est de {prediction:.6g}. "
+            "Cette prédiction s'explique principalement par {features_list}."
+        ),
+        "en": (
+            "The prediction{target} is {prediction:.6g}. "
+            "This prediction is mainly explained by {features_list}."
+        ),
+    }
+
+    # How the sentence names the target, when target_name is given.
+    TARGET_PHRASES: ClassVar[dict[str, str]] = {
+        "fr": " pour {target_name}",
+        "en": " for {target_name}",
+    }
+
+    _output_spaces = get_args(RegressionOutputSpace)
+    # In the unit of the target, which may be large: +41218.3, not +4.12e+04.
+    _contribution_format = "+.6g"
+
+    def _target_fields(self, target_name: str | None) -> dict[str, str]:
+        """``target``: " for <target_name>", or nothing when it is None."""
+        if target_name is None:
+            return {"target": ""}
+        phrase = self.TARGET_PHRASES[self.language]
+        return {"target": phrase.format(target_name=target_name)}

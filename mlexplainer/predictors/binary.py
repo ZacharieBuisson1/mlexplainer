@@ -10,7 +10,11 @@ from typing import Any
 import numpy as np
 
 from mlexplainer.core.shap import ShapResult
-from mlexplainer.predictors._base import BaseMLPredictor, _PreparedObservation
+from mlexplainer.predictors._base import (
+    BaseMLPredictor,
+    _flat_result,
+    _PreparedObservation,
+)
 
 __all__ = ["BinaryMLPredictor"]
 
@@ -59,8 +63,4 @@ class BinaryMLPredictor(BaseMLPredictor):
         'contributions' (plus 'explanation_text' and 'top_features' for a text
         explanation), 'values_before_processing' and 'values_after_processing'.
         """
-        return {
-            **entries[_POSITIVE],
-            "values_before_processing": prepared.values_before,
-            "values_after_processing": prepared.values_after,
-        }
+        return _flat_result(entries[_POSITIVE], prepared)

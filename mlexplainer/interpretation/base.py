@@ -2,13 +2,32 @@
 
 import math
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, ClassVar
 
 __all__ = ["OUTPUT_SPACES", "BaseTextExplainer"]
 
 # Units in which SHAP contributions can be expressed. The value comes from the
 # predictor (#61); None means "unknown", and the text then stays neutral.
 OUTPUT_SPACES = ("log_odds", "probability")
+
+# Unit written next to a contribution, per output space and language. The
+# regression spaces (#16) are accepted by the regression generators only.
+_UNITS: dict[str, dict[str, str]] = {
+    "fr": {
+        "log_odds": "log-odds",
+        "probability": "probabilité",
+        "identity": "unité de la cible",
+        "log": "log",
+        "raw": "sortie brute",
+    },
+    "en": {
+        "log_odds": "log-odds",
+        "probability": "probability",
+        "identity": "target unit",
+        "log": "log",
+        "raw": "raw output",
+    },
+}
 
 
 class BaseTextExplainer(ABC):
@@ -26,6 +45,11 @@ class BaseTextExplainer(ABC):
     Attributes:
         language (str): Language for explanations ('fr' or 'en').
     """
+
+    #: Values accepted for ``output_space``: those of a classifier.
+    _output_spaces: ClassVar[tuple[str, ...]] = OUTPUT_SPACES
+    #: Format of a non-zero contribution: signed, 3 significant digits.
+    _contribution_format: ClassVar[str] = "+.3g"
 
     def __init__(self, language: str = "fr") -> None:
         """Initialize the text explainer.
@@ -84,16 +108,16 @@ class BaseTextExplainer(ABC):
             return "negative"
         return "neutral"
 
-    @staticmethod
-    def _validate_output_space(output_space: str | None) -> str | None:
+    def _validate_output_space(self, output_space: str | None) -> str | None:
         """Check the ``output_space`` keyword argument.
 
         Raises:
-            ValueError: If it is neither None nor one of ``OUTPUT_SPACES``.
+            ValueError: If it is neither None nor one of the spaces of the
+                generator (``OUTPUT_SPACES`` for a classifier).
         """
-        if output_space is not None and output_space not in OUTPUT_SPACES:
+        if output_space is not None and output_space not in self._output_spaces:
             raise ValueError(
-                f"output_space must be one of {OUTPUT_SPACES} or None, "
+                f"output_space must be one of {self._output_spaces} or None, "
                 f"got: {output_space!r}"
             )
         return output_space
@@ -107,23 +131,22 @@ class BaseTextExplainer(ABC):
 
         Args:
             contribution (float): SHAP contribution.
-            output_space (Optional[str]): 'log_odds', 'probability' or None.
+            output_space (Optional[str]): 'log_odds', 'probability', a
+                regression space ('identity', 'log', 'raw') or None.
 
         Returns:
-            str: e.g. '+0.153', '-1.2 (log-odds)', '+0.0421 (probabilité)'.
+            str: e.g. '+0.153', '-1.2 (log-odds)', '+0.0421 (probabilité)',
+            '+12.5 (target unit)'.
         """
         if math.isnan(contribution):
             text = "nan"
         elif contribution == 0:
             text = "0"
         else:
-            text = f"{contribution:+.3g}"
+            text = format(contribution, self._contribution_format)
         if output_space is None:
             return text
-        if output_space == "log_odds":
-            return f"{text} (log-odds)"
-        unit = "probabilité" if self.language == "fr" else "probability"
-        return f"{text} ({unit})"
+        return f"{text} ({_UNITS[self.language][output_space]})"
 
     def _rank_features_by_contribution(
         self, contributions: dict[str, float]
