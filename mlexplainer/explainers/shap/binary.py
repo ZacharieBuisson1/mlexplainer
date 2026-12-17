@@ -4,12 +4,10 @@ classification tasks, including methods to explain numerical and categorical
 features using SHAP values.
 """
 
-from collections.abc import Callable
-
 import matplotlib.pyplot as plt
-from pandas import DataFrame, Series
+from pandas import DataFrame, Index, Series
 
-from mlexplainer.core import BaseMLExplainer
+from mlexplainer.core import BaseMLExplainer, ClassifierModel
 from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
 from mlexplainer.validation.feature_interpretation import (
@@ -38,7 +36,7 @@ class BinaryMLExplainer(BaseMLExplainer):
         x_train: DataFrame,
         y_train: Series,
         features: list[str],
-        model: Callable,
+        model: ClassifierModel,
         global_explainer: bool = True,
         local_explainer: bool = True,
     ):
@@ -49,7 +47,7 @@ class BinaryMLExplainer(BaseMLExplainer):
             x_train (DataFrame): Training feature values.
             y_train (Series): Training target values.
             features (List[str]): List of feature names to interpret.
-            model (Callable): The machine learning model to explain.
+            model (ClassifierModel): The machine learning model to explain.
             global_explainer (bool): Whether to use a global explainer.
                                         Defaults to True.
             local_explainer (bool): Whether to use a local explainer.
@@ -176,7 +174,7 @@ class BinaryMLExplainer(BaseMLExplainer):
         """
         # calculate the absolute value for each features
         absolute_shap_values = DataFrame(
-            self.shap_values_train, columns=self.features
+            self.shap_values_train, columns=Index(self.features)
         ).apply(abs)
 
         # calculate the sum of mean of absolute SHAP values

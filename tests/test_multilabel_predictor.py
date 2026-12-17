@@ -245,6 +245,7 @@ class TestMultilabelPredictorRandomForest(unittest.TestCase):
 
         self.assertIsNotNone(predictor.model)
         self.assertEqual(len(predictor.features), 3)
+        assert predictor.label_names is not None  # narrows list[str] | None
         self.assertEqual(len(predictor.label_names), 4)
 
     def test_randomforest_multiclass_predict_with_contributions(self):

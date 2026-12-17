@@ -172,8 +172,22 @@ uv sync --group docs       # + Sphinx
 - **Annotations obligatoires** sur toutes les signatures (paramètres et retour), en
   syntaxe moderne : `list[str]`, `X | None`. Le paquet livre `py.typed` : les
   annotations font partie de l'API publique.
-- **ty** sera bloquant en CI avec #55. D'ici là, `uv run ty check` reste indicatif, mais
-  un nouveau code ne doit pas ajouter de diagnostic.
+- **ty** est bloquant en CI (job `quality`). **`uv run ty check` sans chemin** (donc
+  `tests/` et `docs/` inclus) est obligatoire avant de pousser, et doit finir sur
+  « All checks passed! ». Jamais `ty check mlexplainer/`.
+  - Configuration dans `[tool.ty]` de `pyproject.toml`. Les extras non installés par les
+    groupes de dev (`streamlit`, `torch`, `transformers`) sont déclarés dans
+    `allowed-unresolved-imports`.
+  - Aucune exclusion de fichier ni `[[tool.ty.overrides]]` : un diagnostic se corrige
+    dans le code.
+  - Pas de `# ty: ignore[règle]` sans la raison écrite à côté (par exemple un `None`
+    passé exprès dans un test d'entrée invalide). Jamais de `# ty: ignore` sans règle.
+  - Le modèle est typé `ClassifierModel` (`mlexplainer/core/model.py`), un `Protocol`
+    qui n'exige que `predict_proba`. Les attributs propres à une bibliothèque
+    (`feature_names_in_`, `get_booster()`…) se sondent au runtime, jamais via le
+    `Protocol`.
+  - Repli : si un utilisateur a besoin de mypy, ajouter un job mypy **non bloquant** ;
+    ty reste la référence.
 - Docstrings au format Google : Sphinx les publie. Elles doivent passer docutils
   (ligne vide avant une liste, pas d'indentation orpheline).
 
@@ -216,7 +230,7 @@ restreindre les chemins :
 uv lock --locked                  # le lock correspond au pyproject
 uv run ruff check .               # PAS `ruff check mlexplainer/` : tests/ et docs/ inclus
 uv run ruff format --check .
-uv run ty check                   # sans chemin, donc tests/ inclus (bloquant après #55)
+uv run ty check                   # sans chemin, donc tests/ inclus (bloquant)
 uv audit --locked --preview-features audit-command
 uv run pytest --cov --cov-report=term-missing --cov-fail-under=60
 # Le wheel s'importe seul, sans groupes de dev ni extras.

@@ -23,7 +23,7 @@ classifiers = [
 # No upper bound: a library must not prevent its users from upgrading.
 dependencies = [
     "matplotlib>=3.8",
-    "numpy>=1.26",
+    "numpy>=2.0",  # shap >= 0.50 requires numpy >= 2
     "pandas>=2.2",
     "scikit-learn>=1.4",
     # 0.50: first release that reads the base_score of xgboost >= 3.1
@@ -65,6 +65,7 @@ docs = [
 ]
 lint = [
     "ruff>=0.17",
+    "ty>=1.5",
 ]
 dev = [
     { include-group = "test" },
@@ -133,3 +134,14 @@ branch = true
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@abstractmethod"]
+
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ty.src]
+exclude = [".claude"]  # other worktrees, same reason as ruff's extend-exclude above
+
+[tool.ty.analysis]
+# Optional extras, not installed by the dev/lint/test groups: [streamlit] (lazy
+# import, demo app) and [llm] (lazy import in interpretation/model_cache.py).
+allowed-unresolved-imports = ["streamlit", "streamlit.**", "torch", "transformers"]

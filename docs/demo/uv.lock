@@ -760,7 +760,7 @@ requires-dist = [
     { name = "accelerate", marker = "extra == 'llm'", specifier = ">=1.1" },
     { name = "bitsandbytes", marker = "sys_platform == 'linux' and extra == 'llm'", specifier = ">=0.45" },
     { name = "matplotlib", specifier = ">=3.8" },
-    { name = "numpy", specifier = ">=1.26" },
+    { name = "numpy", specifier = ">=2.0" },
     { name = "pandas", specifier = ">=2.2" },
     { name = "scikit-learn", specifier = ">=1.4" },
     { name = "shap", specifier = ">=0.50" },
@@ -775,10 +775,10 @@ dev = [
     { name = "catboost", marker = "python_full_version < '3.15'", specifier = ">=1.2.8" },
     { name = "ipykernel", specifier = ">=6.29" },
     { name = "lightgbm", specifier = ">=4.6" },
-    { name = "pandas", specifier = "<3" },
     { name = "pytest", specifier = ">=9.0" },
     { name = "pytest-cov", specifier = ">=7.0" },
     { name = "ruff", specifier = ">=0.17" },
+    { name = "ty", specifier = ">=1.5" },
     { name = "xgboost", specifier = ">=3.0" },
 ]
 docs = [
@@ -786,11 +786,13 @@ docs = [
     { name = "sphinx-autodoc-typehints", specifier = ">=2.5" },
     { name = "sphinx-rtd-theme", specifier = ">=3.0" },
 ]
-lint = [{ name = "ruff", specifier = ">=0.17" }]
+lint = [
+    { name = "ruff", specifier = ">=0.17" },
+    { name = "ty", specifier = ">=1.5" },
+]
 test = [
     { name = "catboost", marker = "python_full_version < '3.15'", specifier = ">=1.2.8" },
     { name = "lightgbm", specifier = ">=4.6" },
-    { name = "pandas", specifier = "<3" },
     { name = "pytest", specifier = ">=9.0" },
     { name = "pytest-cov", specifier = ">=7.0" },
     { name = "xgboost", specifier = ">=3.0" },

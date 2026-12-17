@@ -79,14 +79,16 @@ class TestBaseMLExplainer(unittest.TestCase):
     def test_invalid_x_train_none(self):
         """Test error when x_train is None."""
         with self.assertRaises(ValueError) as context:
-            ConcreteMLExplainer(None, self.y_train, self.features, self.model)
+            # None on purpose: the invalid input under test, not a type error
+            ConcreteMLExplainer(None, self.y_train, self.features, self.model)  # ty: ignore[invalid-argument-type]
 
         self.assertIn("X_train and y_train must be provided", str(context.exception))
 
     def test_invalid_y_train_none(self):
         """Test error when y_train is None."""
         with self.assertRaises(ValueError) as context:
-            ConcreteMLExplainer(self.x_train, None, self.features, self.model)
+            # None on purpose: the invalid input under test, not a type error
+            ConcreteMLExplainer(self.x_train, None, self.features, self.model)  # ty: ignore[invalid-argument-type]
 
         self.assertIn("X_train and y_train must be provided", str(context.exception))
 

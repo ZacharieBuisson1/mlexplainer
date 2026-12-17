@@ -11,6 +11,9 @@ from collections.abc import Hashable, Iterator, Sequence
 import numpy as np
 from pandas import Series
 
+# Class labels: a sequence, or the array of ``model.classes_`` / sorted_labels().
+Labels = Sequence[Hashable] | np.ndarray
+
 
 def sorted_labels(y: Series) -> np.ndarray:
     """Labels of ``y`` in the order of ``model.classes_`` (sorted).
@@ -18,17 +21,17 @@ def sorted_labels(y: Series) -> np.ndarray:
     Falls back to the order of appearance when the labels cannot be sorted
     (mixed types).
     """
-    labels = y.dropna().unique()
+    labels = np.asarray(y.dropna().unique())
     try:
         return np.sort(labels)
     except TypeError:
-        return np.asarray(labels)
+        return labels
 
 
 def iter_targets(
     y: Series,
     shap_values: np.ndarray,
-    modalities: Sequence[Hashable] | None = None,
+    modalities: Labels | None = None,
 ) -> Iterator[tuple[Hashable, Series, np.ndarray]]:
     """Yield ``(label, y_binary, shap_2d)`` for each class, aligned on SHAP.
 

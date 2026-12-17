@@ -275,8 +275,8 @@ class TestMultilabelMLExplainer(unittest.TestCase):
         explainer = MultilabelMLExplainer(
             self.x_train, self.y_train, self.features, self.model
         )
-        # Override shap_values_train to None
-        explainer.shap_values_train = None
+        # Override shap_values_train to None: a state the type rules out, on purpose
+        explainer.shap_values_train = None  # ty: ignore[invalid-assignment]
 
         result = explainer.correctness_features()
 

@@ -3,6 +3,7 @@
 import subprocess
 import sys
 import types
+from typing import Any
 
 import matplotlib
 
@@ -33,7 +34,7 @@ def test_show_in_streamlit_without_streamlit_raises_clear_error(monkeypatch):
 def test_show_in_streamlit_forwards_figure(monkeypatch):
     """With streamlit available, the figure is handed to streamlit.pyplot."""
     received = []
-    fake_streamlit = types.ModuleType("streamlit")
+    fake_streamlit: Any = types.ModuleType("streamlit")  # gets a pyplot attribute
     fake_streamlit.pyplot = received.append
     monkeypatch.setitem(sys.modules, "streamlit", fake_streamlit)
     fig = plt.figure()

@@ -5,12 +5,12 @@ providing SHAP-based feature contributions for individual observations.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 from typing import Any
 
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
+from mlexplainer.core.model import ClassifierModel
 from mlexplainer.utils.feature_types import (
     is_categorical_dtype,
     split_feature_types,
@@ -25,7 +25,7 @@ class BaseMLPredictor(ABC):
     feature names and types from the model, and handles raw data preprocessing.
 
     Attributes:
-        model (Callable): The machine learning model to use for predictions.
+        model (ClassifierModel): The machine learning model to use for predictions.
         x_train (DataFrame): Training feature values (required for TreeExplainer).
         pipeline (Optional[Pipeline]): Optional scikit-learn pipeline for preprocessing.
         features (List[str]): Auto-detected list of feature names from model.
@@ -36,7 +36,7 @@ class BaseMLPredictor(ABC):
 
     def __init__(
         self,
-        model: Callable,
+        model: ClassifierModel,
         x_train: DataFrame,
         pipeline: Pipeline | None = None,
     ):
@@ -50,7 +50,7 @@ class BaseMLPredictor(ABC):
         - Required data transformations based on pipeline
 
         Args:
-            model (Callable): The machine learning model to use for predictions.
+            model (ClassifierModel): The machine learning model to use for predictions.
                 Supports: XGBoost, LightGBM, CatBoost, scikit-learn models.
             x_train (DataFrame): Training feature values (required for SHAP
                 TreeExplainer).
@@ -107,29 +107,31 @@ class BaseMLPredictor(ABC):
         Raises:
             ValueError: If feature names cannot be extracted from model.
         """
+        # Model-specific metadata, outside ClassifierModel: probed at runtime.
+        model: Any = self.model
         # Try common attributes for feature names
-        if hasattr(self.model, "feature_names_in_"):
-            return list(self.model.feature_names_in_)
+        if hasattr(model, "feature_names_in_"):
+            return list(model.feature_names_in_)
 
         # XGBoost specific
-        if hasattr(self.model, "get_booster"):
+        if hasattr(model, "get_booster"):
             try:
-                booster = self.model.get_booster()
+                booster = model.get_booster()
                 if hasattr(booster, "feature_names"):
                     return list(booster.feature_names)
             except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # LightGBM specific
-        if hasattr(self.model, "feature_name"):
+        if hasattr(model, "feature_name"):
             try:
-                return list(self.model.feature_name())
+                return list(model.feature_name())
             except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass
 
         # CatBoost specific
-        if hasattr(self.model, "feature_names_"):
-            return list(self.model.feature_names_)
+        if hasattr(model, "feature_names_"):
+            return list(model.feature_names_)
 
         # Fallback: use x_train columns
         if self.x_train is not None:
@@ -153,12 +155,14 @@ class BaseMLPredictor(ABC):
         Returns:
             List[str]: List of categorical feature names.
         """
+        # Model-specific metadata, outside ClassifierModel: probed at runtime.
+        model: Any = self.model
         categorical_features = []
 
         # XGBoost: check feature_types
-        if hasattr(self.model, "get_booster"):
+        if hasattr(model, "get_booster"):
             try:
-                booster = self.model.get_booster()
+                booster = model.get_booster()
                 if hasattr(booster, "feature_types") and booster.feature_types:
                     categorical_features = [
                         self.features[i]
@@ -170,9 +174,9 @@ class BaseMLPredictor(ABC):
                 pass
 
         # LightGBM: categorical_feature
-        if hasattr(self.model, "categorical_feature"):
+        if hasattr(model, "categorical_feature"):
             try:
-                cat_features = self.model.categorical_feature
+                cat_features = model.categorical_feature
                 if cat_features and cat_features != "auto":
                     # Can be indices or names
                     if isinstance(cat_features[0], int):
@@ -184,9 +188,9 @@ class BaseMLPredictor(ABC):
                 pass
 
         # CatBoost: cat_features_
-        if hasattr(self.model, "cat_features_"):
+        if hasattr(model, "cat_features_"):
             try:
-                categorical_features = list(self.model.cat_features_)
+                categorical_features = list(model.cat_features_)
                 return categorical_features
             except Exception:  # noqa: BLE001, S110 - best-effort model probing (#61)
                 pass

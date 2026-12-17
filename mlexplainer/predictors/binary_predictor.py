@@ -5,13 +5,12 @@ calculating predictions and SHAP-based feature contributions for individual
 observations.
 """
 
-from collections.abc import Callable
 from typing import Any
 
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
-from mlexplainer.core import BaseMLPredictor
+from mlexplainer.core import BaseMLPredictor, ClassifierModel
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
 from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
 
@@ -33,14 +32,14 @@ class BinaryMLPredictor(BaseMLPredictor):
 
     def __init__(
         self,
-        model: Callable,
+        model: ClassifierModel,
         x_train: DataFrame,
         pipeline: Pipeline | None = None,
     ):
         """Initialize the BinaryMLPredictor.
 
         Args:
-            model (Callable): The binary classification model.
+            model (ClassifierModel): The binary classification model.
             x_train (DataFrame): Training feature values (processed data).
             pipeline (Optional[Pipeline]): Optional scikit-learn Pipeline for
                 preprocessing.

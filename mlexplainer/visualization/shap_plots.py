@@ -3,8 +3,6 @@ This module provides functions to visualize SHAP values for both numerical and
 categorical features, as well as for binary and multilabel classification tasks.
 """
 
-from collections.abc import Hashable, Sequence
-
 import matplotlib.colors as mcolors
 from matplotlib.axes import Axes
 from numpy import ndarray
@@ -13,7 +11,7 @@ from pandas import DataFrame, Series
 from mlexplainer.utils.data_processing import (
     get_index_of_features,
 )
-from mlexplainer.visualization._classes import iter_targets
+from mlexplainer.visualization._classes import Labels, iter_targets
 
 # Matplotlib renders negative tick labels with U+2212 (MINUS SIGN), not "-".
 MPL_MINUS = "\u2212"
@@ -305,7 +303,7 @@ def plot_shap_values_numerical_multilabel(
     alpha: float = 1.0,
     s: float = 2.0,
     annotate: bool = True,
-    modalities: Sequence[Hashable] | None = None,
+    modalities: Labels | None = None,
 ) -> ndarray:
     """
     Plot SHAP values for a numerical feature in a multilabel classification task.
@@ -383,7 +381,7 @@ def plot_shap_values_categorical_multilabel(
     alpha: float = 1.0,
     s: float = 2.0,
     annotate: bool = True,
-    modalities: Sequence[Hashable] | None = None,
+    modalities: Labels | None = None,
 ) -> ndarray:
     """
     Plot SHAP values for a categorical feature in a multilabel classification task.

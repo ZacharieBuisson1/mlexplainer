@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   quality:
-    name: Lint + format (ruff)
+    name: Lint + format + types (ruff, ty)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -33,11 +33,14 @@ jobs:
           enable-cache: true
       - name: Lockfile up to date
         run: uv lock --locked
-      - run: uv sync --locked --no-default-groups --group lint
+      # test group too: ty resolves the imports of tests/ (pytest, xgboost...).
+      - run: uv sync --locked --no-default-groups --group lint --group test
       - name: Lint (ruff), whole project, not only the package
         run: uv run --no-sync ruff check .
       - name: Format (ruff)
         run: uv run --no-sync ruff format --check .
+      - name: Types (ty), whole project, no path (tests included)
+        run: uv run --no-sync ty check
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})

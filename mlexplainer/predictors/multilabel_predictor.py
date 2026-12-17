@@ -5,14 +5,13 @@ calculating predictions and SHAP-based feature contributions for individual obse
 across multiple labels.
 """
 
-from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 from pandas import DataFrame
 from sklearn.pipeline import Pipeline
 
-from mlexplainer.core import BaseMLPredictor
+from mlexplainer.core import BaseMLPredictor, ClassifierModel
 from mlexplainer.explainers.shap.wrapper import ShapWrapper
 from mlexplainer.interpretation import TextExplainerLLM, TextExplainerTemplate
 
@@ -36,7 +35,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
 
     def __init__(
         self,
-        model: Callable,
+        model: ClassifierModel,
         x_train: DataFrame,
         label_names: list[str] | None = None,
         pipeline: Pipeline | None = None,
@@ -44,7 +43,7 @@ class MultilabelMLPredictor(BaseMLPredictor):
         """Initialize the MultilabelMLPredictor.
 
         Args:
-            model (Callable): The multilabel classification model.
+            model (ClassifierModel): The multilabel classification model.
             x_train (DataFrame): Training feature values (processed data).
             label_names (Optional[List[str]]): Names of the output labels/classes.
                 If None, will use numeric indices (label_0, label_1, ...).

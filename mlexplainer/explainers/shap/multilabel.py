@@ -5,13 +5,12 @@ features using SHAP values.
 """
 
 import warnings
-from collections.abc import Callable
 
 import matplotlib.pyplot as plt
 import numpy as np
-from pandas import DataFrame, Series
+from pandas import DataFrame, Index, Series
 
-from mlexplainer.core import BaseMLExplainer
+from mlexplainer.core import BaseMLExplainer, ClassifierModel
 from mlexplainer.explainers.shap.result import compute_shap, model_classes
 from mlexplainer.utils.data_processing import calculate_min_max_value
 from mlexplainer.validation.feature_interpretation import (
@@ -35,7 +34,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         x_train: DataFrame,
         y_train: Series,
         features: list[str],
-        model: Callable,
+        model: ClassifierModel,
         global_explainer: bool = True,
         local_explainer: bool = True,
     ):
@@ -46,7 +45,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
             x_train (DataFrame): Training feature values.
             y_train (Series): Training target values (multilabel).
             features (List[str]): List of feature names to interpret.
-            model (Callable): The machine learning model to explain.
+            model (ClassifierModel): The machine learning model to explain.
             global_explainer (bool): Whether to use a global explainer.
                 Defaults to True.
             local_explainer (bool): Whether to use a local explainer.
@@ -202,7 +201,7 @@ class MultilabelMLExplainer(BaseMLExplainer):
         # Mean of the absolute SHAP values over samples and classes (abs first:
         # signed SHAP of different classes must not cancel out)
         absolute_shap_values = DataFrame(
-            np.abs(self.shap_values_train).mean(axis=2), columns=self.features
+            np.abs(self.shap_values_train).mean(axis=2), columns=Index(self.features)
         )
 
         # Calculate relative importance

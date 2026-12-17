@@ -25,7 +25,7 @@ ATOL = 1e-4
 def _data(n_classes: int, n: int = 300, seed: int = 0):
     """Synthetic data: the target is driven by `a` (positively), then `b`."""
     rng = np.random.default_rng(seed)
-    x = pd.DataFrame(rng.normal(size=(n, 3)), columns=["a", "b", "c"])
+    x = pd.DataFrame(rng.normal(size=(n, 3)), columns=pd.Index(["a", "b", "c"]))
     score = 2 * x["a"] + 0.5 * x["b"] + rng.normal(scale=0.3, size=n)
     if n_classes == 2:
         y = (score > 0).astype(int)
