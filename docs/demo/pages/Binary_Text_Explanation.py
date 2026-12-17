@@ -6,6 +6,7 @@ import os
 import streamlit as st
 from numpy import nan
 from pandas import read_csv
+from pandas.api.types import is_string_dtype
 from xgboost import XGBClassifier
 
 from mlexplainer.predictors import BinaryMLPredictor
@@ -158,7 +159,7 @@ def main():
             train = train.fillna(nan)
             with st.spinner("Training model..."):
                 for feature in st.session_state["text_selected_features"]:
-                    if train[feature].dtype == "object":
+                    if is_string_dtype(train[feature]):
                         train[feature] = train[feature].astype("category")
                     elif str(train[feature].dtype).lower() == "int64":
                         train[feature] = train[feature].astype(int)
