@@ -269,3 +269,29 @@ def test_display_code_detection():
         assert len(display_code(module)) == 3
     finally:
         module.unlink()
+
+
+@pytest.mark.parametrize("cls", [BinaryMLExplainer, MulticlassMLExplainer])
+def test_59_explain_q_none_draws_the_groups_of_auto(cls):
+    """q=None means "auto" since 2.0.0 (#59), in explain() as in
+    correctness_features(): 1.x drew one point per distinct value."""
+    x, y_binary, y_multi = make_data()
+    y = y_binary if cls is BinaryMLExplainer else y_multi
+    model = fit_model("xgboost", x[MODEL_FEATURES], y)
+    explainer = cls(model, x_train=x, y_train=y, global_explainer=False)
+    n_panels = 1 if cls is BinaryMLExplainer else 3
+
+    by_none = explainer.explain(["a"], q=None)["a"]
+    by_auto = explainer.explain(["a"], q="auto")["a"]
+    default = explainer.explain(["a"])["a"]
+
+    # 400 rows: auto_quantiles keeps 8 groups of at least 50 rows
+    labels = [ax.get_xlabel() for ax in by_none.axes[:n_panels]]
+    assert all(label.startswith("a, q=8") for label in labels)
+    for figure in (by_auto, default):
+        assert [ax.get_xlabel() for ax in figure.axes[:n_panels]] == labels
+    for k in range(n_panels):
+        curve = by_none.axes[k].lines[0].get_xydata()
+        assert len(curve) == 2 * 8  # a step curve, two points per group
+        np.testing.assert_array_equal(curve, by_auto.axes[k].lines[0].get_xydata())
+        np.testing.assert_array_equal(curve, default.axes[k].lines[0].get_xydata())

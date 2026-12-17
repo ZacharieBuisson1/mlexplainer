@@ -112,12 +112,11 @@ def test_depr_multilabel_explainer_warns_and_matches_multiclass():
 
     np.testing.assert_array_equal(legacy.shap_values_train, explainer.shap_values_train)
     np.testing.assert_array_equal(legacy.modalities, explainer.modalities)
-    assert legacy.correctness_features(
-        q=5, as_frame=False
-    ) == explainer.correctness_features(q=5, as_frame=False)
     pd.testing.assert_frame_equal(
-        legacy.correctness_features(q="auto", as_frame=True),
-        explainer.correctness_features(q="auto", as_frame=True),
+        legacy.correctness_features(q=5), explainer.correctness_features(q=5)
+    )
+    pd.testing.assert_frame_equal(
+        legacy.correctness_features(), explainer.correctness_features()
     )
 
 

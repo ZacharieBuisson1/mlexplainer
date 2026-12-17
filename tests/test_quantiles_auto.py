@@ -18,15 +18,7 @@ import pytest
 from xgboost import XGBClassifier
 
 from mlexplainer import BinaryMLExplainer, MulticlassMLExplainer
-from mlexplainer.utils.quantiles import (
-    assign_groups,
-    auto_quantiles,
-    group_values,
-    uses_quantile_groups,
-)
-from mlexplainer.validation.feature_interpretation import (
-    validate_single_feature_interpretation,
-)
+from mlexplainer.utils.quantiles import assign_groups, auto_quantiles, group_values
 
 
 def exhaustive_q(x: pd.Series, max_q: int = 20, min_group_size: int = 50) -> int:
@@ -126,8 +118,7 @@ def test_17_auto_few_values_stays_value_by_value():
 
     groups, q = assign_groups(x, "auto")
 
-    assert not uses_quantile_groups(x, "auto")
-    assert q == "auto"
+    assert q is None  # no quantile: grouped value by value
     pd.testing.assert_series_equal(groups, x)
 
 
@@ -174,16 +165,12 @@ def test_17_correctness_auto_binary(data):
         x_train=x, y_train=y, features=["a", "b"], model=model
     )
 
-    auto = explainer.correctness_features(q="auto", as_frame=False)
-    with pytest.warns(FutureWarning, match='q=None as q="auto"'):
-        by_value = explainer.correctness_features(q=None, as_frame=False)
+    auto = explainer.correctness_features(q="auto")
 
-    assert isinstance(auto, dict)
     for feature in ["a", "b"]:
-        assert len(auto[feature]) == exhaustive_q(x[feature]) == 10
-        assert len(by_value[feature]) == N
+        assert len(auto.loc[feature]) == exhaustive_q(x[feature]) == 10
     # same groups as an explicit q=10: no missing value, so no correction
-    assert auto == explainer.correctness_features(q=10, as_frame=False)
+    pd.testing.assert_frame_equal(auto, explainer.correctness_features(q=10))
 
 
 def test_17_correctness_auto_multiclass(data):
@@ -193,13 +180,11 @@ def test_17_correctness_auto_multiclass(data):
         x_train=x, y_train=y_multi, features=["a", "b"], model=model
     )
 
-    auto = explainer.correctness_features(q="auto", as_frame=False)
+    auto = explainer.correctness_features(q="auto")
 
-    assert isinstance(auto, dict)
-    for feature in ["a", "b"]:
-        assert set(auto[feature]) == {0, 1, 2}
-        for matches in auto[feature].values():
-            assert len(matches) == 10
+    for label in [0, 1, 2]:
+        for feature in ["a", "b"]:
+            assert len(auto.loc[(label, feature)]) == 10
 
 
 @pytest.mark.parametrize("multiclass", [False, True])
@@ -221,51 +206,3 @@ def test_17_explain_auto_labels_the_chosen_q(data, multiclass):
         prefix = f"{feature}, q={exhaustive_q(x[feature])}"
         assert any(label.startswith(prefix) for label in labels)
     plt.close("all")
-
-
-# --- Non-regression cases of #50 and #52 with q="auto" ----------------------
-
-
-def test_17_repro_issue_52_with_auto():
-    """15 % NaN, SHAP = sign(x): every non-missing group is consistent."""
-    rng = np.random.default_rng(0)
-    x = pd.Series(rng.normal(size=1000))
-    y = pd.Series((x > 0).astype(int))
-    x[rng.random(1000) < 0.15] = np.nan
-    shap_values = np.sign(x.fillna(0).to_numpy())
-
-    result = validate_single_feature_interpretation(
-        x_train=pd.DataFrame({"f": x}),
-        y_binary=y,
-        feature="f",
-        feature_shap_values=shap_values,
-        numerical_features=["f"],
-        ymean_binary=y.mean(),
-        q="auto",
-    )
-
-    assert result[0][:2] == ("missing", "missing")
-    assert all(match[-1] for match in result[1:])
-    # no correction for the missing values: q is chosen on the present ones
-    assert len(result) - 1 == exhaustive_q(x) == x.notna().sum() // 50
-
-
-def test_17_repro_issue_50_with_auto():
-    """q does not apply to a categorical feature: same result as q=None."""
-    x_train = pd.DataFrame({"f": ["a", "a", "b", "b", None, None]})
-    y = pd.Series([1, 1, 0, 0, 1, 1])
-    shap_values = np.array([0.1, 0.1, -0.2, -0.2, -0.5, -0.5])
-
-    result = validate_single_feature_interpretation(
-        x_train=x_train,
-        y_binary=y,
-        feature="f",
-        feature_shap_values=shap_values,
-        numerical_features=[],
-        ymean_binary=y.mean(),
-        q="auto",
-    )
-
-    assert result[:2] == [("a", True), ("b", True)]
-    assert pd.isna(result[2][0])
-    assert result[2][1] is False

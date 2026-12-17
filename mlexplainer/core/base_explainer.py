@@ -10,7 +10,7 @@ and how their panels are laid out (:meth:`BaseMLExplainer._layout`).
 import functools
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Hashable
-from typing import TYPE_CHECKING, Any, Literal, NamedTuple, overload
+from typing import TYPE_CHECKING, Any, NamedTuple, Never
 
 import numpy as np
 from matplotlib.axes import Axes
@@ -25,10 +25,10 @@ from mlexplainer.utils.feature_types import (
 )
 from mlexplainer.utils.quantiles import QuantileSpec, assign_groups
 from mlexplainer.validation.feature_interpretation import (
+    MIGRATION_GUIDE,
     concat_consistency_frames,
     feature_consistency_frame,
-    validate_single_feature_interpretation,
-    warn_legacy_correctness,
+    reject_removed_arguments,
 )
 from mlexplainer.visualization import (
     PlotStyle,
@@ -42,8 +42,6 @@ if TYPE_CHECKING:
     # Type only: importing mlexplainer.explainers at runtime would be circular,
     # the explainers subclass BaseMLExplainer. The subclasses compute the SHAP.
     from mlexplainer.explainers.shap.result import ShapResult
-
-MIGRATION_GUIDE = "https://mlexplainer.readthedocs.io/en/latest/migration.html"
 
 _STRING_FEATURES_MESSAGE = (
     "string_features is deprecated and will be removed in mlexplainer 2.0.0: text "
@@ -378,7 +376,7 @@ class BaseMLExplainer(ABC):
         self,
         features_to_explain: list[str] | None = None,
         *,
-        q: QuantileSpec = 20,
+        q: QuantileSpec = "auto",
         threshold_nb_values: int = 15,
         style: PlotStyle | None = None,
     ) -> dict[str, Figure]:
@@ -401,9 +399,10 @@ class BaseMLExplainer(ABC):
                 unsupported dtype are skipped (a warning was emitted at
                 initialization).
             q (int | "auto" | None): Number of quantiles of a numerical feature
-                with more than ``threshold_nb_values`` distinct values, or
-                ``"auto"`` to choose it from the size of the data. None makes
-                one group per distinct value. Defaults to 20.
+                with more than ``threshold_nb_values`` distinct values.
+                ``"auto"`` (or None) chooses it per feature with
+                :func:`~mlexplainer.utils.quantiles.auto_quantiles`, as
+                :meth:`correctness_features` does. Defaults to ``"auto"``.
             threshold_nb_values (int): Up to this number of distinct values, a
                 numerical feature has one group per value. Defaults to 15.
             style (PlotStyle | None): Look of the figures (size, resolution,
@@ -512,36 +511,9 @@ class BaseMLExplainer(ABC):
                 )
         return figure
 
-    @overload
     def correctness_features(
-        self,
-        q: QuantileSpec = None,
-        *,
-        as_frame: Literal[True],
-    ) -> DataFrame: ...
-
-    @overload
-    def correctness_features(
-        self,
-        q: QuantileSpec = None,
-        *,
-        as_frame: Literal[False] | None = None,
-    ) -> dict: ...
-
-    @overload
-    def correctness_features(
-        self,
-        q: QuantileSpec = None,
-        *,
-        as_frame: bool | None = None,
-    ) -> dict | DataFrame: ...
-
-    def correctness_features(
-        self,
-        q: QuantileSpec = None,
-        *,
-        as_frame: bool | None = None,
-    ) -> dict | DataFrame:
+        self, q: QuantileSpec = "auto", **kwargs: Never
+    ) -> DataFrame:
         """Analyze the correctness of the analysis for every feature.
 
         This method validates interpretation consistency between actual target
@@ -550,59 +522,34 @@ class BaseMLExplainer(ABC):
         the SHAP values of that class.
 
         Args:
-            q (int | "auto" | None): Number of quantiles for continuous features.
-                ``"auto"`` chooses it per feature with
+            q (int | "auto" | None): Number of quantiles for numerical features.
+                ``"auto"`` (or None) chooses it per feature with
                 :func:`~mlexplainer.utils.quantiles.auto_quantiles`: the largest
                 q up to 20 that leaves at least 50 observations in every group.
-                If None, each distinct value is a group of its own (in 2.0.0,
-                None will mean ``"auto"``). Defaults to None.
-            as_frame (bool | None): True returns a DataFrame, the format of
-                2.0.0; False returns the dict of tuples of 1.x. If None (the
-                default), returns the dict with a FutureWarning.
+                Defaults to ``"auto"``.
+            **kwargs: Removed arguments: ``as_frame`` (2.0.0) raises a
+                ``TypeError``.
 
         Returns:
-            dict | DataFrame: With ``as_frame=True``, a DataFrame indexed by
-            ``(feature, group)``, with a ``class`` level first for a multiclass
-            explainer, and the columns ``lower``, ``upper``, ``target_rate``,
-            ``shap_mean``, ``n`` and ``consistent`` (see
+            DataFrame: Indexed by ``(feature, group)`` for a binary explainer,
+            ``(class, feature, group)`` for a multiclass one, with the columns
+            ``lower``, ``upper``, ``target_rate``, ``shap_mean``, ``n`` and
+            ``consistent`` (see
             :func:`~mlexplainer.validation.feature_interpretation.feature_consistency_frame`).
-            Otherwise, a dict with feature names as keys and lists of tuples
-            as values: ``(lower, upper, is_consistent)`` for a numerical
-            feature, ``(category, is_consistent)`` for a categorical one; a
-            multiclass explainer adds a level, ``{feature: {class: [tuples]}}``.
 
-        Warns:
-            FutureWarning: If ``as_frame`` is omitted or ``q`` is None: these
-            behaviours change in 2.0.0.
+        Raises:
+            TypeError: If ``as_frame`` or another unknown argument is passed.
+            ValueError: If q is not a positive integer, "auto" or None.
         """
-        warn_legacy_correctness(q, as_frame)
+        reject_removed_arguments(kwargs)
         targets = self._targets(self.y_train, self.shap_result.shap_values)
-        # binary: {feature: tuples}; multiclass: one more level, the class
+        # binary: (feature, group); multiclass: (class, feature, group)
         per_class = len(targets) > 1
-
-        if as_frame:
-            frames = {}
-            for target in targets:
-                for feature in self.features:
-                    key = (target.label, feature) if per_class else feature
-                    frames[key] = feature_consistency_frame(
-                        x_train=self.x_train,
-                        y_binary=target.y,
-                        feature=feature,
-                        feature_shap_values=target.shap_values[
-                            :, self.features.index(feature)
-                        ],
-                        numerical_features=self.numerical_features,
-                        ymean_binary=target.y.mean(),
-                        q=q,
-                    )
-            names = ["class", "feature"] if per_class else ["feature"]
-            return concat_consistency_frames(frames, names)
-
-        results: dict = {}
-        for feature in self.features:
-            by_class = {
-                target.label: validate_single_feature_interpretation(
+        frames = {}
+        for target in targets:
+            for feature in self.features:
+                key = (target.label, feature) if per_class else feature
+                frames[key] = feature_consistency_frame(
                     x_train=self.x_train,
                     y_binary=target.y,
                     feature=feature,
@@ -613,7 +560,6 @@ class BaseMLExplainer(ABC):
                     ymean_binary=target.y.mean(),
                     q=q,
                 )
-                for target in targets
-            }
-            results[feature] = by_class if per_class else by_class[targets[0].label]
-        return results
+        return concat_consistency_frames(
+            frames, ["class", "feature"] if per_class else ["feature"]
+        )

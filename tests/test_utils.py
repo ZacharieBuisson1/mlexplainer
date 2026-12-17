@@ -118,31 +118,23 @@ class TestQuantiles(unittest.TestCase):
         result = is_in_quantile(5, [])
         self.assertEqual(result, np.inf)
 
-    def test_nb_min_quantiles_default(self):
-        """Test nb_min_quantiles with default parameters."""
-        result = nb_min_quantiles(self.series)
-        self.assertIsInstance(result, int)
-        self.assertGreater(result, 0)
-        self.assertLessEqual(result, len(self.series.unique()))
-
     def test_nb_min_quantiles_with_q(self):
         """Test nb_min_quantiles with specific q."""
         result = nb_min_quantiles(self.series, q=5)
         self.assertEqual(result, 5)
 
     def test_nb_min_quantiles_with_nan(self):
-        """Test nb_min_quantiles with NaN values."""
+        """3 NaN out of 10 rows: min(int(10 * 0.7) + 1, 10) = 8."""
         series_with_nan = self.series.copy()
         series_with_nan.iloc[:3] = np.nan
 
-        result = nb_min_quantiles(series_with_nan)
-        self.assertIsInstance(result, int)
-        self.assertGreater(result, 0)
+        result = nb_min_quantiles(series_with_nan, q=10)
+        self.assertEqual(result, 8)
 
     def test_nb_min_quantiles_all_nan(self):
         """Test nb_min_quantiles with all NaN values."""
         series_all_nan = Series([np.nan] * 10)
-        result = nb_min_quantiles(series_all_nan)
+        result = nb_min_quantiles(series_all_nan, q=5)
         self.assertEqual(result, 1)
 
     def test_group_values_default(self):
@@ -159,7 +151,9 @@ class TestQuantiles(unittest.TestCase):
         result_df, used_q = group_values(self.series, self.target, q=3)
 
         self.assertIsInstance(result_df, DataFrame)
-        self.assertEqual(used_q, 3)
+        # 10 distinct values: grouped value by value, no quantile used
+        self.assertIsNone(used_q)
+        self.assertEqual(len(result_df), 10)
 
     def test_group_values_with_nan(self):
         """Test group_values with NaN values."""

@@ -201,9 +201,9 @@ def test_binary_explainer_random_forest_not_all_neutral():
     )
 
     assert explainer.shap_values_train.shape == (500, 3)
-    correctness = explainer.correctness_features(q=5, as_frame=False)
+    correctness = explainer.correctness_features(q=5)
 
-    assert all(correctness["a"])
+    assert correctness.loc["a", "consistent"].any()
 
 
 # --- normalisation of the raw formats -----------------------------------------

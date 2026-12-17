@@ -237,6 +237,9 @@ def test_binary_explainer_explains_narrow_numeric_dtypes(dtype):
     # one figure for the global importance, one per explained feature
     assert list(figures) == ["global", "a", "b"]
 
-    # numerical features are validated by intervals (3-tuples)
-    results = explainer.correctness_features(q=4, as_frame=False)
-    assert all(len(group) == 3 for group in results["a"])
+    # numerical features are validated by intervals: bounds on every group but
+    # the missing one
+    groups = explainer.correctness_features(q=4).loc["a"]
+    present = groups[groups.index.notna()]
+    assert present[["lower", "upper"]].notna().all().all()
+    assert groups.index.isna().sum() == (1 if dtype.endswith("with NA") else 0)

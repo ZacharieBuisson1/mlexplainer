@@ -5,17 +5,10 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 import pandas as pd
-import pytest
 from pandas import DataFrame, Series
 
 from mlexplainer.explainers.shap.multilabel import MulticlassMLExplainer
 from mlexplainer.explainers.shap.result import ShapResult
-
-# These tests cover the 1.x default of correctness_features(): the dict of tuples
-# and q=None. Its FutureWarning is tested in test_correctness_frame.py.
-pytestmark = pytest.mark.filterwarnings(
-    "ignore:In mlexplainer 2.0.0, correctness_features:FutureWarning"
-)
 
 
 class TestMulticlassMLExplainer(unittest.TestCase):
@@ -96,15 +89,14 @@ class TestMulticlassMLExplainer(unittest.TestCase):
 
         result = explainer.correctness_features()
 
-        self.assertIsInstance(result, dict)
-        self.assertEqual(set(result.keys()), set(self.features))
-
-        # Each feature should have validation results for each modality
-        for _feature, validation_result in result.items():
-            self.assertIsInstance(validation_result, dict)
-            # Should have results for each modality
-            for modality in explainer.modalities:
-                self.assertIn(modality, validation_result)
+        self.assertIsInstance(result, DataFrame)
+        self.assertEqual(result.index.names, ["class", "feature", "group"])
+        # one block of rows per class and feature
+        for modality in explainer.modalities:
+            for feature in self.features:
+                self.assertEqual(
+                    result.loc[(modality, feature), "n"].sum(), len(self.x_train)
+                )
 
     @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
     def test_correctness_features_valid(self, mock_compute_shap):
@@ -119,10 +111,11 @@ class TestMulticlassMLExplainer(unittest.TestCase):
         )
 
         result = explainer.correctness_features()
-        self.assertIsInstance(result, dict)
+        self.assertIsInstance(result, DataFrame)
         # Should have results for all features
-        for feature in self.features:
-            self.assertIn(feature, result)
+        self.assertEqual(
+            set(result.index.get_level_values("feature")), set(self.features)
+        )
 
     @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
     def test_correctness_features_numerical(self, mock_compute_shap):
@@ -138,12 +131,12 @@ class TestMulticlassMLExplainer(unittest.TestCase):
 
         result = explainer.correctness_features()
 
-        self.assertIsInstance(result, dict)
-        self.assertIn("numerical_feature", result)
+        self.assertIsInstance(result, DataFrame)
         # Should have results for each modality
-        for modality in explainer.modalities:
-            self.assertIn(modality, result["numerical_feature"])
-            self.assertIsInstance(result["numerical_feature"][modality], list)
+        self.assertEqual(
+            list(result.index.get_level_values("class").unique()),
+            list(explainer.modalities),
+        )
 
     @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
     def test_correctness_features_categorical(self, mock_compute_shap):
@@ -159,12 +152,12 @@ class TestMulticlassMLExplainer(unittest.TestCase):
 
         result = explainer.correctness_features()
 
-        self.assertIsInstance(result, dict)
-        self.assertIn("categorical_feature", result)
+        self.assertIsInstance(result, DataFrame)
         # Should have results for each modality
-        for modality in explainer.modalities:
-            self.assertIn(modality, result["categorical_feature"])
-            self.assertIsInstance(result["categorical_feature"][modality], list)
+        self.assertEqual(
+            list(result.index.get_level_values("class").unique()),
+            list(explainer.modalities),
+        )
 
     @patch("mlexplainer.explainers.shap.multilabel.compute_shap")
     def test_modalities_extraction(self, mock_compute_shap):

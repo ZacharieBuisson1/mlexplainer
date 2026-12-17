@@ -5,17 +5,10 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 import pandas as pd
-import pytest
 from pandas import DataFrame, Series
 
 from mlexplainer.explainers.shap.binary import BinaryMLExplainer
 from mlexplainer.explainers.shap.result import ShapResult
-
-# These tests cover the 1.x default of correctness_features(): the dict of tuples
-# and q=None. Its FutureWarning is tested in test_correctness_frame.py.
-pytestmark = pytest.mark.filterwarnings(
-    "ignore:In mlexplainer 2.0.0, correctness_features:FutureWarning"
-)
 
 
 class TestBinaryMLExplainer(unittest.TestCase):
@@ -112,12 +105,10 @@ class TestBinaryMLExplainer(unittest.TestCase):
 
         result = explainer.correctness_features()
 
-        self.assertIsInstance(result, dict)
-        self.assertEqual(set(result.keys()), set(self.features))
-
-        # Each feature should have validation results
-        for _feature, validation_result in result.items():
-            self.assertIsInstance(validation_result, list)
+        self.assertIsInstance(result, DataFrame)
+        self.assertEqual(
+            set(result.index.get_level_values("feature")), set(self.features)
+        )
 
     @patch("mlexplainer.explainers.shap.binary.compute_shap")
     def test_correctness_features_invalid_feature(self, mock_compute_shap):
@@ -133,7 +124,7 @@ class TestBinaryMLExplainer(unittest.TestCase):
 
         # This should work since all features in self.features exist in x_train
         result = explainer.correctness_features()
-        self.assertIsInstance(result, dict)
+        self.assertIsInstance(result, DataFrame)
 
     @patch("mlexplainer.explainers.shap.binary.compute_shap")
     def test_correctness_features_numerical(self, mock_compute_shap):
@@ -149,11 +140,9 @@ class TestBinaryMLExplainer(unittest.TestCase):
 
         result = explainer.correctness_features()
 
-        self.assertIsInstance(result, dict)
-        self.assertIn("numerical_feature", result)
-        self.assertIsInstance(result["numerical_feature"], list)
-        # Should have validation results for quantile groups
-        self.assertGreater(len(result["numerical_feature"]), 0)
+        self.assertIsInstance(result, DataFrame)
+        # one row per group, every row counted once
+        self.assertEqual(result.loc["numerical_feature", "n"].sum(), len(self.x_train))
 
     @patch("mlexplainer.explainers.shap.binary.compute_shap")
     def test_correctness_features_categorical(self, mock_compute_shap):
@@ -169,11 +158,12 @@ class TestBinaryMLExplainer(unittest.TestCase):
 
         result = explainer.correctness_features()
 
-        self.assertIsInstance(result, dict)
-        self.assertIn("categorical_feature", result)
-        self.assertIsInstance(result["categorical_feature"], list)
-        # Should have validation results for each category
-        self.assertGreater(len(result["categorical_feature"]), 0)
+        self.assertIsInstance(result, DataFrame)
+        # one row per category
+        self.assertEqual(
+            len(result.loc["categorical_feature"]),
+            self.x_train["categorical_feature"].nunique(dropna=False),
+        )
 
     @patch("mlexplainer.explainers.shap.binary.compute_shap")
     def test_feature_categorization(self, mock_compute_shap):
