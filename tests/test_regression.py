@@ -591,3 +591,63 @@ def test_16_tache_du_modele(models: dict[str, Any]) -> None:
     assert model_task(_Unknown()) is None
     regressor: RegressorModel = _Unknown()  # predict is all the protocol needs
     assert regressor.predict(models["x"]).shape == (200,)
+
+
+# --- Inherited from #33: comparison with other datasets ------------------------
+
+
+@pytest.mark.parametrize("name", ["gradient_boosting", "catboost"])
+def test_16_compare_correctness_herite_de_33(name: str) -> None:
+    """The test set is cut into the quantiles of the training data (#33)."""
+    x, y, _ = numeric_data(1200)
+    x_train, y_train = x.iloc[:800], y.iloc[:800]
+    x_test, y_test = x.iloc[800:], y.iloc[800:]
+    model = fit(squared_error_model(name), x_train, y_train)
+    explainer = RegressionMLExplainer(model, x_train=x_train, y_train=y_train)
+
+    report = explainer.compare_correctness({"test": (x_test, y_test)}, q=4)
+
+    assert list(report.index.get_level_values("dataset").unique()) == [
+        "train",
+        "test",
+    ]
+    for feature in ("a", "b"):
+        train = report.xs(("train", feature))
+        test = report.xs(("test", feature))
+        assert list(test.index) == list(train.index)  # groups of the training data
+        # quartile bounds of the training data, applied to the test set
+        bounds = np.quantile(x_train[feature].to_numpy(dtype=float), [0.25, 0.5, 0.75])
+        edges = [-np.inf, *bounds, np.inf]
+        values = x_test[feature].to_numpy(dtype=float)
+        target = y_test.to_numpy()
+        expected_means = [
+            target[(values > low) & (values <= high)].mean()
+            for low, high in itertools.pairwise(edges)
+        ]
+        expected_n = [
+            int(((values > low) & (values <= high)).sum())
+            for low, high in itertools.pairwise(edges)
+        ]
+        np.testing.assert_allclose(
+            test["target_rate"].to_numpy(), expected_means, rtol=0, atol=1e-12
+        )
+        assert test["n"].tolist() == expected_n
+
+
+def test_16_compare_explain_axe_en_nombres() -> None:
+    x, y, _ = numeric_data(800)
+    model = fit(GradientBoostingRegressor(n_estimators=20, random_state=0), x, y)
+    explainer = RegressionMLExplainer(model, x_train=x.iloc[:600], y_train=y.iloc[:600])
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        figures = explainer.compare_explain({"test": (x.iloc[600:], y.iloc[600:])}, q=4)
+
+    assert list(figures) == ["b", "a"]
+    assert plt.get_fignums() == []
+    target_axes = [ax for ax in figures["a"].axes if ax.get_ylabel() == "Mean Target"]
+    assert len(target_axes) == 2  # one panel per dataset, train and test
+    for ax in target_axes:
+        formatter = ax.yaxis.get_major_formatter()
+        assert not isinstance(formatter, ticker.PercentFormatter)
+        assert formatter(3.25, 0) == "3.2"

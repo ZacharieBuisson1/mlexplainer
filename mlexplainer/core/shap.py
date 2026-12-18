@@ -105,9 +105,11 @@ def model_classes(model: Any) -> list[Hashable] | None:
     if classes is None:
         return None
     try:
-        return list(classes)
+        labels = list(classes)
     except TypeError:  # a Mock or an exotic model: no usable classes
         return None
+    # CatBoostRegressor exposes an empty classes_: a regressor, no classes
+    return labels or None
 
 
 def normalize_shap_output(

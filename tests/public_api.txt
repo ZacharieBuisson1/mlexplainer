@@ -9,18 +9,24 @@
 # exported under several paths is described once, under its shortest path; the
 # others read "<path> = <that path>".
 
+mlexplainer.BaseMLExplainer.compare_correctness: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, q: QuantileSpec = 'auto') -> DataFrame
+mlexplainer.BaseMLExplainer.compare_explain: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, features_to_explain: list[str] | None = None, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
 mlexplainer.BaseMLExplainer.correctness_features: method (self, q: QuantileSpec = 'auto', **kwargs: Never) -> DataFrame
 mlexplainer.BaseMLExplainer.explain: method (self, features_to_explain: list[str] | None = None, *, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
 mlexplainer.BaseMLExplainer.global_importance: method (self) -> Series
+mlexplainer.BaseMLExplainer.shap_on: method (self, x: DataFrame) -> ShapResult
 mlexplainer.BaseMLExplainer: class (model: ClassifierModel, *, x_train: DataFrame, y_train: Series, features: list[str] | None = None, global_explainer: bool = True, local_explainer: bool = True) -> None
 mlexplainer.BaseMLPredictor.output_space: property
 mlexplainer.BaseMLPredictor.predict_with_contributions: method (self, observation: DataFrame | dict[str, Any], *, decimals: int = 4) -> dict[str, Any]
 mlexplainer.BaseMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None) -> dict[str, Any]
 mlexplainer.BaseMLPredictor: class (model: ClassifierModel, *, x_train: DataFrame, pipeline: Pipeline | None = None, on_unknown: Literal['warn', 'raise', 'ignore'] = 'warn') -> None
+mlexplainer.BinaryMLExplainer.compare_correctness: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, q: QuantileSpec = 'auto') -> DataFrame
+mlexplainer.BinaryMLExplainer.compare_explain: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, features_to_explain: list[str] | None = None, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
 mlexplainer.BinaryMLExplainer.correctness_features: method (self, q: QuantileSpec = 'auto', **kwargs: Never) -> DataFrame
 mlexplainer.BinaryMLExplainer.explain: method (self, features_to_explain: list[str] | None = None, *, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
 mlexplainer.BinaryMLExplainer.global_importance: method (self) -> Series
 mlexplainer.BinaryMLExplainer.positive_class: property
+mlexplainer.BinaryMLExplainer.shap_on: method (self, x: DataFrame) -> ShapResult
 mlexplainer.BinaryMLExplainer.shap_values_train: property
 mlexplainer.BinaryMLExplainer.ymean_train: property
 mlexplainer.BinaryMLExplainer: class (model: ClassifierModel, *, x_train: DataFrame, y_train: Series, features: list[str] | None = None, global_explainer: bool = True, local_explainer: bool = True) -> None
@@ -28,19 +34,25 @@ mlexplainer.BinaryMLPredictor.output_space: property
 mlexplainer.BinaryMLPredictor.predict_with_contributions: method (self, observation: DataFrame | dict[str, Any], *, decimals: int = 4) -> dict[str, Any]
 mlexplainer.BinaryMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None) -> dict[str, Any]
 mlexplainer.BinaryMLPredictor: class (model: ClassifierModel, *, x_train: DataFrame, pipeline: Pipeline | None = None, on_unknown: Literal['warn', 'raise', 'ignore'] = 'warn') -> None
+mlexplainer.MulticlassMLExplainer.compare_correctness: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, q: QuantileSpec = 'auto') -> DataFrame
+mlexplainer.MulticlassMLExplainer.compare_explain: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, features_to_explain: list[str] | None = None, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
 mlexplainer.MulticlassMLExplainer.correctness_features: method (self, q: QuantileSpec = 'auto', **kwargs: Never) -> DataFrame
 mlexplainer.MulticlassMLExplainer.explain: method (self, features_to_explain: list[str] | None = None, *, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
 mlexplainer.MulticlassMLExplainer.global_importance: method (self) -> Series
 mlexplainer.MulticlassMLExplainer.modalities: property
+mlexplainer.MulticlassMLExplainer.shap_on: method (self, x: DataFrame) -> ShapResult
 mlexplainer.MulticlassMLExplainer.shap_values_train: property
 mlexplainer.MulticlassMLExplainer: class (model: ClassifierModel, *, x_train: DataFrame, y_train: Series, features: list[str] | None = None, global_explainer: bool = True, local_explainer: bool = True) -> None
 mlexplainer.MulticlassMLPredictor.output_space: property
 mlexplainer.MulticlassMLPredictor.predict_with_contributions: method (self, observation: DataFrame | dict[str, Any], *, decimals: int = 4) -> dict[str, Any]
 mlexplainer.MulticlassMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None) -> dict[str, Any]
 mlexplainer.MulticlassMLPredictor: class (model: ClassifierModel, *, x_train: DataFrame, label_names: list[str] | None = None, pipeline: Pipeline | None = None, on_unknown: Literal['warn', 'raise', 'ignore'] = 'warn') -> None
+mlexplainer.RegressionMLExplainer.compare_correctness: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, q: QuantileSpec = 'auto') -> DataFrame
+mlexplainer.RegressionMLExplainer.compare_explain: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, features_to_explain: list[str] | None = None, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
 mlexplainer.RegressionMLExplainer.correctness_features: method (self, q: QuantileSpec = 'auto', **kwargs: Never) -> DataFrame
 mlexplainer.RegressionMLExplainer.explain: method (self, features_to_explain: list[str] | None = None, *, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
 mlexplainer.RegressionMLExplainer.global_importance: method (self) -> Series
+mlexplainer.RegressionMLExplainer.shap_on: method (self, x: DataFrame) -> ShapResult
 mlexplainer.RegressionMLExplainer: class (model: RegressorModel, *, x_train: DataFrame, y_train: Series, features: list[str] | None = None, global_explainer: bool = True, local_explainer: bool = True) -> None
 mlexplainer.RegressionMLPredictor.output_space: property
 mlexplainer.RegressionMLPredictor.predict_with_contributions: method (self, observation: DataFrame | dict[str, Any], *, decimals: int = 4) -> dict[str, Any]

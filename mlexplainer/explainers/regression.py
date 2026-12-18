@@ -119,7 +119,7 @@ class RegressionMLExplainer(BaseMLExplainer):
 
     def _compute_shap(self, data: DataFrame) -> ShapResult:
         # a single output, the prediction: (n, features, 1)
-        result = compute_shap(self.model, data=data)
+        result = compute_shap(self.model, data=data, explainer=self._tree_explainer)
         if result.n_outputs != 1:
             raise ValueError(
                 f"RegressionMLExplainer explains a single-output regressor, this "

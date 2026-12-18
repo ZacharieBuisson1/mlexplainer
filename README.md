@@ -58,10 +58,13 @@ from xgboost import XGBClassifier
 from mlexplainer import BinaryMLExplainer
 
 X, y = make_classification(
-    n_samples=1_000, n_features=4, n_informative=3, n_redundant=1, random_state=0
+    n_samples=1_500, n_features=4, n_informative=3, n_redundant=1, random_state=0
 )
-x_train = pd.DataFrame(X, columns=["age", "income", "tenure", "balance"])
-y_train = pd.Series(y, name="churn")
+data = pd.DataFrame(X, columns=["age", "income", "tenure", "balance"])
+target = pd.Series(y, name="churn")
+# 1,000 rows to train the model, 500 held out to test it
+x_train, x_test = data[:1_000], data[1_000:]
+y_train, y_test = target[:1_000], target[1_000:]
 
 model = XGBClassifier(n_estimators=100, max_depth=3).fit(x_train, y_train)
 
@@ -90,6 +93,28 @@ the last expression of a notebook cell. Their look (size, resolution, colors, fo
 of the target axis) comes from `style=PlotStyle(...)`
 (`from mlexplainer.visualization import PlotStyle`).
 
+Does what the model learnt hold on data it has not seen? Compare the training data
+with a test set, or a later period, with their target:
+
+```python
+datasets = {"test": (x_test, y_test)}
+
+# The DataFrame of correctness_features() for each dataset, "train" first, under an
+# outer index level "dataset". Every dataset is cut into the groups of the training
+# data, so the rows of "train" and "test" match one to one.
+report = explainer.compare_correctness(datasets)
+report.xs("test").query("not consistent")
+
+# One figure per feature, train and test side by side, same groups and same scales.
+figures = explainer.compare_explain(datasets)
+
+# The SHAP values of the test set, computed with the explainer built at init.
+shap_test = explainer.shap_on(x_test)
+```
+
+A feature consistent on the training data and not on the test set reveals
+overfitting, or a relation that changed over time.
+
 `features` defaults to the inputs of the model, read from `feature_names_in_` (or what
 XGBoost, LightGBM and CatBoost expose), else to the columns of `x_train`. When given,
 it lists every input of the model, in the model's order; `x_train` may hold other
@@ -109,10 +134,10 @@ predictor = BinaryMLPredictor(model=model, x_train=x_train)
 result = predictor.predict_with_contributions(
     {"age": 0.5, "income": -1.2, "tenure": 0.3, "balance": 2.0}
 )
-print(result["prediction"])  # probability of the positive class, e.g. 0.277
+print(result["prediction"])  # probability of the positive class, e.g. 0.109
 print(result["contributions"])
-# e.g. {'age': 1.3002, 'income': 0.3143, 'tenure': -0.583, 'balance': -1.9692}
-print(result["base_value"], result["output_space"])  # e.g. -0.0204 log_odds
+# e.g. {'age': 0.1659, 'income': -0.4181, 'tenure': -0.6999, 'balance': -1.142}
+print(result["base_value"], result["output_space"])  # e.g. -0.0069 log_odds
 ```
 
 The result also contains `values_before_processing` and `values_after_processing`
@@ -145,7 +170,7 @@ result = predictor.predict_with_text_explanation(
     target_name="churn",
 )
 print(result["explanation_text"])
-# e.g. The probability of churn is 27.7%. This prediction is mainly explained by ...
+# e.g. The probability of churn is 10.9%. This prediction is mainly explained by ...
 ```
 
 `MulticlassMLPredictor(model, x_train=x_train, label_names=[...])` does the same for

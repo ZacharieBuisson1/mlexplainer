@@ -302,7 +302,8 @@ mlexplainer/
 ├── explainers/
 │   ├── _base.py                BaseMLExplainer : validation, copie, features lues sur le
 │   │                           modèle, SHAP, global_importance, correctness_features,
-│   │                           explain() ; Target
+│   │                           explain() ; comparaison avec d'autres jeux (#33) :
+│   │                           shap_on, compare_correctness, compare_explain ; Target
 │   ├── binary.py               BinaryMLExplainer : _targets() (classe positive), 1 panneau
 │   ├── multiclass.py           MulticlassMLExplainer : _targets() par classe, grille
 │   └── regression.py           RegressionMLExplainer : _targets() cible continue,
@@ -322,7 +323,9 @@ mlexplainer/
 ├── validation/
 │   ├── consistency.py          cœur de correctness_features() : feature_consistency_frame,
 │   │                           concat_consistency_frames
-│   └── grouping.py             auto_quantiles, assign_groups, group_bounds (q="auto", #17)
+│   └── grouping.py             auto_quantiles, assign_groups, group_bounds (q="auto", #17) ;
+│                               freeze_groups → FrozenGroups (interne) : groupes figés
+│                               sur le train, appliqués aux autres jeux (#33)
 ├── monitoring/drift.py         shap_drift() : drift des SHAP entre deux ShapResult (Wasserstein-1,
 │                               PSI, importance), plot_shap_drift() → Figure hors pyplot
 └── visualization/              feature_plots.py : plot_numerical_feature,
@@ -363,8 +366,23 @@ Ce qu'il faut savoir avant de modifier le code :
   que soit q. `q="auto"` (#17, D16) : plus grand q ≤ 20 qui laisse 50 observations
   par groupe, calculé sur les valeurs présentes (`auto_quantiles`) ; c'est aussi le
   défaut d'`explain()`. `assign_groups(x, bins=group_bounds(x_ref, q=...))` applique
-  des bornes calculées sur une référence (prérequis de #33). En multiclasse, chaque
+  des bornes calculées sur une référence. En multiclasse, chaque
   classe de `y_train` est alignée sur la classe du modèle (`visualization/_classes.py`).
+- **Comparaison de jeux** (#33, 2.1.0) : `shap_on(x)`, `compare_correctness(datasets,
+  *, q)` et `compare_explain(datasets, *, ...)` dans `BaseMLExplainer`, `datasets` de la
+  forme `{"test": (x, y)}` (`"train"` réservé). Un seul `TreeExplainer`, construit au
+  premier calcul (`_tree_explainer`) : les sous-classes le passent à `compute_shap`. Les
+  groupes viennent du train (`freeze_groups`) : `compare_correctness()` ajoute un niveau
+  `dataset` en tête de l'index, et `.xs("test")` a les lignes de `.xs("train")` (groupe
+  vide : `n` 0, `consistent` False ; catégorie inconnue : groupe à part, en dernier,
+  avec `UserWarning`). Le taux cible d'un groupe se compare à la moyenne de son propre
+  jeu. Un jeu est copié, ses dtypes alignés sur `x_train` (`UserWarning`), ses
+  `category` recodées pour le modèle. `compare_explain()` : un panneau par jeu (une
+  ligne par cible de `_targets()`), mêmes x, même échelle SHAP, même étendue cible
+  centrée sur la moyenne de chaque jeu. `explain()` et `correctness_features()`
+  passent par le même code avec le seul train : `tests/test_unchanged_2_0.py` compare
+  leur sortie à celle de la 2.0 (fichier de référence, jamais régénéré). Tout est
+  générique sur `_targets()` : la régression (#16) en hérite.
 - **Predictors** (une observation) : `model` en premier, tout le reste keyword-only.
   Renvoient `prediction`, `base_value`, `output_space`, `contributions`,
   `values_before_processing`, `values_after_processing`. Contributions : valeurs SHAP
@@ -387,7 +405,11 @@ Ce qu'il faut savoir avant de modifier le code :
   hook `_predictions()`). La cible doit être numérique, sans NaN ; deux valeurs
   distinctes donnent un `UserWarning`. `target_rate` de `correctness_features()` vaut
   la moyenne de la cible (pas de colonne renommée) ; le style par défaut d'`explain()`
-  est `_default_style` (axe en nombre, « Mean Target »). `output_space` est détecté à
+  et de `compare_explain()` est `_default_style` (axe en nombre, « Mean Target ») :
+  tout nouveau tracé de la base écrit `style or self._default_style`, jamais
+  `style or PlotStyle()`. La comparaison de #33 (`shap_on`, `compare_correctness`,
+  `compare_explain`) est héritée telle quelle ; `model_classes()` renvoie None pour
+  le `classes_` vide de CatBoostRegressor. `output_space` est détecté à
   l'init par `regression_output_space()` : la somme des SHAP comparée à `predict` puis
   à `log(predict)` (vérifié sur Poisson, Tweedie et Gamma de XGBoost, LightGBM et
   CatBoost), sinon `"raw"` et un `UserWarning`. Le type de `output_space` de la base

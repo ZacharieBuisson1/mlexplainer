@@ -79,6 +79,58 @@ Global analysis
        features_to_explain=["plan"], style=PlotStyle(target_color="tab:green")
    )
 
+.. _validate-on-a-test-set:
+
+Validate on a test set
+~~~~~~~~~~~~~~~~~~~~~~
+
+Does the relation learnt on the training data hold on data the model has not seen?
+A feature consistent on the training data and not on a test set (or on a later
+period) reveals overfitting, or a relation that changed. Pass the other datasets,
+with their target, by name:
+
+.. code-block:: python
+
+   rng_test = np.random.default_rng(1)
+   raw_test = pd.DataFrame(
+       {
+           "age": rng_test.integers(18, 80, 1_000),
+           "income": rng_test.normal(40_000, 12_000, 1_000).round(),
+           "plan": rng_test.choice(["basic", "plus", "pro"], 1_000),
+       }
+   )
+   churn_test = (
+       (raw_test["age"] < 30).astype(int)
+       + (raw_test["plan"] == "basic").astype(int)
+       + rng_test.binomial(1, 0.2, 1_000)
+   ) >= 2
+   x_test = pipeline.transform(raw_test)
+   y_test = pd.Series(churn_test.astype(int), name="churn")
+
+   datasets = {"test": (x_test, y_test)}
+   report = explainer.compare_correctness(datasets)
+   report.index.names              # ['dataset', 'feature', 'group']
+   report.xs("test").query("not consistent")
+   figures = explainer.compare_explain(datasets, features_to_explain=["age"])
+   figures["age"]                  # train and test side by side, same scales
+
+Every dataset is cut into the groups of the **training data**: the quantiles of
+``age`` are computed once, on ``x_train``, so ``report.xs("test")`` has the rows of
+``report.xs("train")`` and the two compare row by row. A group empty in a dataset
+keeps its row, with ``n`` 0. A value beyond the training range falls in the first or
+last group, and a category unseen in training forms a group of its own, with a
+``UserWarning``. The SHAP values of a dataset come from the explainer built at
+initialization; ``explainer.shap_on(x_test)`` returns them as a ``ShapResult``.
+
+Without a target, compare the SHAP values themselves with
+:func:`~mlexplainer.shap_drift` (see :doc:`monitoring`):
+
+.. code-block:: python
+
+   from mlexplainer import shap_drift
+
+   drift = shap_drift(explainer.shap_result, current=explainer.shap_on(x_test))
+
 Single prediction from raw input
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
