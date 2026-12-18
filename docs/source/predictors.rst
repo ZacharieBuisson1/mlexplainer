@@ -22,6 +22,12 @@ trained on, after preprocessing, and may hold other columns. The types come from
 dtypes of ``x_train``, as for the explainers: ``categorical_features`` lists the
 ``category``, boolean and text features.
 
+**Numeric features.** Each numeric feature of the observation is given its dtype in
+``x_train`` (``float64`` for a nullable one, or for an integer one that receives a
+missing or fractional value). ``None`` is therefore a missing value, exactly like
+``np.nan``, whatever the model. A value that is not a number, such as the text
+``"abc"``, raises a ``ValueError`` that names the feature.
+
 **Contributions.** Raw SHAP values for the positive class (``model.classes_[1]``),
 rounded to 4 decimals by default (``decimals=``), in the unit given by
 ``output_space``: ``"log_odds"`` for boosting models (XGBoost, LightGBM, CatBoost,

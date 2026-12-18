@@ -271,7 +271,12 @@ def test_61_category_as_text_is_cast_with_the_training_categories(xgb_predictor)
     result = predictor.predict_with_contributions(observation)
     expected = with_category(x, "w").assign(b=np.float32(0.3), a=-0.2)
     assert result["prediction"] == pytest.approx(model.predict_proba(expected)[0, 1])
-    assert result["values_after_processing"] == {"b": 0.3, "c": "w", "a": -0.2}
+    # b is float32 in x_train: the model receives it as float32 (#110).
+    assert result["values_after_processing"] == {
+        "b": float(np.float32(0.3)),
+        "c": "w",
+        "a": -0.2,
+    }
 
 
 def test_61_category_codes_follow_the_training_order(xgb_predictor):

@@ -19,6 +19,7 @@ from mlexplainer.core._features import (
     ModelTask,
     OnUnknown,
     cast_categories,
+    cast_numerics,
     check_model_task,
     check_on_unknown,
     check_probabilities,
@@ -154,6 +155,7 @@ class BaseMLPredictor(ABC):
         self.numerical_features = feature_set.numerical
         self.categorical_features = feature_set.categorical
         self._categories = feature_set.categories
+        self._numeric_dtypes = feature_set.numeric_dtypes
 
         check_single_output(model)
         check_model_task(model, expected=self._model_task, owner=type(self).__name__)
@@ -243,7 +245,8 @@ class BaseMLPredictor(ABC):
 
         Raises:
             TypeError: If the observation is neither a dict nor a DataFrame.
-            ValueError: If it does not hold one row, lacks a feature, holds an
+            ValueError: If it does not hold one row, lacks a feature, holds a
+                value that is not a number in a numeric feature, holds an
                 unseen category with ``on_unknown="raise"``, or if the pipeline
                 fails.
         """
@@ -401,10 +404,11 @@ class BaseMLPredictor(ABC):
     ) -> _PreparedObservation:
         """Turn one observation into the row the model expects.
 
-        Steps: dict to DataFrame, pipeline, recoding of the ``category``
+        Steps: dict to DataFrame, pipeline, selection of the model features in
+        the model order, cast of the numeric features to their dtype in
+        ``x_train`` (``None`` becomes NaN, #110), recoding of the ``category``
         features with the categories of ``x_train`` (unseen values handled
-        according to ``on_unknown``), selection of the model features in the
-        model order. The observation itself is never modified.
+        according to ``on_unknown``). The observation itself is never modified.
         """
         if isinstance(observation, dict):
             raw = DataFrame([observation])
@@ -428,7 +432,8 @@ class BaseMLPredictor(ABC):
             raise ValueError(
                 f"Processed observation is missing required features: {missing}"
             )
-        processed, unknown = cast_categories(processed[self.features], self._categories)
+        processed = cast_numerics(processed[self.features], self._numeric_dtypes)
+        processed, unknown = cast_categories(processed, self._categories)
         if self.pipeline is not None:
             unknown = {**self._lost_by_pipeline(raw, processed), **unknown}
         handle_unknown(unknown, self.on_unknown)
