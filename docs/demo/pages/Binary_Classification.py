@@ -129,14 +129,12 @@ def main():
         # Prepare features for explanation
         dataset = df[feature_names]
         dataset_target = df[target]
-        st.session_state["dataset"] = dataset.copy()
-        st.session_state["dataset_target"] = dataset_target.copy()
 
         # Train-test split
         st.markdown("---")
         st.header("2. Model Training")
 
-        st.session_state["selected_features"] = [
+        st.session_state["binary_selected_features"] = [
             feature
             for feature in feature_names
             if feature
@@ -151,7 +149,7 @@ def main():
             ]
         ]
         st.write("List of preselected features :")
-        st.write(st.session_state["selected_features"])
+        st.write(st.session_state["binary_selected_features"])
 
         st.code(
             (
@@ -165,28 +163,31 @@ def main():
             train = dataset.copy()
             train = train.fillna(nan)
             with st.spinner("Training model..."):
-                for feature in st.session_state["selected_features"]:
+                for feature in st.session_state["binary_selected_features"]:
                     if is_string_dtype(train[feature]):
                         train[feature] = train[feature].astype("category")
 
                     elif str(train[feature].dtype).lower() == "int64":
                         train[feature] = train[feature].astype(int)
 
-                st.session_state["train"] = train
-
                 # Train XGBoost
                 model = XGBClassifier(
                     n_estimators=100, random_state=42, enable_categorical=True
                 )
                 model.fit(
-                    train[st.session_state["selected_features"]],
+                    train[st.session_state["binary_selected_features"]],
                     dataset_target,
                 )
 
-                st.session_state["model"] = model
+                st.session_state["binary_train"] = train
+                st.session_state["binary_target"] = dataset_target.copy()
+                st.session_state["binary_model"] = model
+                # The model belongs to this dataset: changing the dataset asks
+                # for a new training.
+                st.session_state["binary_model_dataset"] = selected_dataset
                 st.success("Model trained successfully!")
 
-        if "model" in st.session_state:
+        if st.session_state.get("binary_model_dataset") == selected_dataset:
             st.markdown("---")
             st.header("3. Features Interpretation with Shapley's values.")
             st.markdown("How to use the package ?")
@@ -208,24 +209,24 @@ def main():
             )
 
             if selected_dataset == "titanic":
-                st.session_state["selected_feature_for_example"] = ["Sex"]
+                st.session_state["binary_selected_feature_for_example"] = ["Sex"]
             if selected_dataset == "bank":
-                st.session_state["selected_feature_for_example"] = ["Age"]
+                st.session_state["binary_selected_feature_for_example"] = ["Age"]
 
             binary_explainer = BinaryMLExplainer(
-                model=st.session_state["model"],
-                x_train=st.session_state["train"][
-                    st.session_state["selected_features"]
+                model=st.session_state["binary_model"],
+                x_train=st.session_state["binary_train"][
+                    st.session_state["binary_selected_features"]
                 ],
-                y_train=st.session_state["dataset_target"],
-                features=st.session_state["selected_features"],
+                y_train=st.session_state["binary_target"],
+                features=st.session_state["binary_selected_features"],
                 global_explainer=False,
                 local_explainer=True,
             )
             show_figures(
                 binary_explainer.explain(
                     features_to_explain=st.session_state[
-                        "selected_feature_for_example"
+                        "binary_selected_feature_for_example"
                     ],
                 )
             )
@@ -262,25 +263,30 @@ def main():
             st.markdown("Play with the feature interpretation : ")
             col1, col2 = st.columns(2)
             with col1:
-                st.session_state["local_mode"] = st.checkbox(
+                st.session_state["binary_local_mode"] = st.checkbox(
                     "Local Mode - Explain individual predictions",
-                    value=st.session_state.get("local_mode", True),
-                    key="local_checkbox",
+                    value=st.session_state.get("binary_local_mode", True),
+                    key="binary_local_checkbox",
                 )
             with col2:
-                st.session_state["global_mode"] = st.checkbox(
+                st.session_state["binary_global_mode"] = st.checkbox(
                     "Global Mode - Explain model behavior",
-                    value=st.session_state.get("global_mode", True),
-                    key="global_checkbox",
+                    value=st.session_state.get("binary_global_mode", True),
+                    key="binary_global_checkbox",
                 )
 
-            if st.session_state["local_mode"]:
+            # Every feature by default: a selection of a previous run, or of
+            # another dataset, is never reused.
+            st.session_state["binary_features_to_explain"] = st.session_state[
+                "binary_selected_features"
+            ]
+            if st.session_state["binary_local_mode"]:
 
-                st.session_state["features_to_explain"] = st.multiselect(
+                st.session_state["binary_features_to_explain"] = st.multiselect(
                     "Select features to explain:",
-                    options=st.session_state["selected_features"],
-                    default=st.session_state["selected_features"],
-                    key="features_to_explain_multiselect",
+                    options=st.session_state["binary_selected_features"],
+                    default=st.session_state["binary_selected_features"],
+                    key="binary_features_to_explain_multiselect",
                 )
             q = int(
                 st.slider(
@@ -293,14 +299,14 @@ def main():
 
             if st.button("Explain XGBoost Model"):
                 binary_explainer = BinaryMLExplainer(
-                    model=st.session_state["model"],
-                    x_train=st.session_state["train"][
-                        st.session_state["selected_features"]
+                    model=st.session_state["binary_model"],
+                    x_train=st.session_state["binary_train"][
+                        st.session_state["binary_selected_features"]
                     ],
-                    y_train=st.session_state["dataset_target"],
-                    features=st.session_state["selected_features"],
-                    global_explainer=st.session_state["global_mode"],
-                    local_explainer=st.session_state["local_mode"],
+                    y_train=st.session_state["binary_target"],
+                    features=st.session_state["binary_selected_features"],
+                    global_explainer=st.session_state["binary_global_mode"],
+                    local_explainer=st.session_state["binary_local_mode"],
                 )
 
                 with st.spinner("Explanation with SHAP values..."):
@@ -308,7 +314,7 @@ def main():
                         binary_explainer.explain(
                             q=q,
                             features_to_explain=st.session_state[
-                                "features_to_explain"
+                                "binary_features_to_explain"
                             ],
                         )
                     )

@@ -103,22 +103,19 @@ def main():
         label_encoder = LabelEncoder()
         dataset_target = label_encoder.fit_transform(df[target])
         dataset_target = Series(dataset_target, name=target)
-        st.session_state["label_encoder"] = label_encoder
-        st.session_state["label_names"] = label_encoder.classes_.tolist()
-
-        st.session_state["text_ml_dataset"] = dataset.copy()
-        st.session_state["text_ml_dataset_target"] = dataset_target.copy()
+        st.session_state["multiclass_text_label_encoder"] = label_encoder
+        st.session_state["multiclass_text_label_names"] = label_encoder.classes_.tolist()
 
         # Model Training
         st.markdown("---")
         st.header("2. Model Training")
 
-        st.session_state["text_ml_selected_features"] = [
+        st.session_state["multiclass_text_selected_features"] = [
             feature for feature in feature_names if feature not in [target, "Id"]
         ]
         st.write("Selected features for training:")
-        st.write(st.session_state["text_ml_selected_features"])
-        st.write(f"Labels: {st.session_state['label_names']}")
+        st.write(st.session_state["multiclass_text_selected_features"])
+        st.write(f"Labels: {st.session_state['multiclass_text_label_names']}")
 
         st.code(
             (
@@ -134,27 +131,30 @@ def main():
             train = dataset.copy()
             train = train.fillna(nan)
             with st.spinner("Training model..."):
-                for feature in st.session_state["text_ml_selected_features"]:
+                for feature in st.session_state["multiclass_text_selected_features"]:
                     if is_string_dtype(train[feature]):
                         train[feature] = train[feature].astype("category")
                     elif str(train[feature].dtype).lower() == "int64":
                         train[feature] = train[feature].astype(int)
 
-                st.session_state["text_ml_train"] = train
-
                 model = XGBClassifier(
                     n_estimators=50, random_state=42, enable_categorical=True
                 )
                 model.fit(
-                    train[st.session_state["text_ml_selected_features"]],
+                    train[st.session_state["multiclass_text_selected_features"]],
                     dataset_target,
                 )
 
-                st.session_state["text_ml_model"] = model
+                st.session_state["multiclass_text_train"] = train
+                st.session_state["multiclass_text_target"] = dataset_target.copy()
+                st.session_state["multiclass_text_model"] = model
+                # The model belongs to this dataset: changing the dataset asks
+                # for a new training.
+                st.session_state["multiclass_text_model_dataset"] = selected_dataset
                 st.success("✅ Model trained successfully!")
 
         # Prediction with Text Explanation
-        if "text_ml_model" in st.session_state:
+        if st.session_state.get("multiclass_text_model_dataset") == selected_dataset:
             st.markdown("---")
             st.header("3. Single Observation Prediction with Text Explanation")
 
@@ -215,7 +215,7 @@ def main():
                     "Number of top features to explain (per label):",
                     min_value=1,
                     max_value=min(
-                        4, len(st.session_state["text_ml_selected_features"])
+                        4, len(st.session_state["multiclass_text_selected_features"])
                     ),
                     value=2,
                     key="ml_top_n",
@@ -266,16 +266,16 @@ def main():
                 row_index = st.number_input(
                     "Select row index from dataset:",
                     min_value=0,
-                    max_value=len(st.session_state["text_ml_train"]) - 1,
+                    max_value=len(st.session_state["multiclass_text_train"]) - 1,
                     value=0,
                     key="ml_row_index",
                 )
-                observation = st.session_state["text_ml_train"][
-                    st.session_state["text_ml_selected_features"]
+                observation = st.session_state["multiclass_text_train"][
+                    st.session_state["multiclass_text_selected_features"]
                 ].iloc[row_index].to_dict()
 
-                actual_label = st.session_state["label_encoder"].inverse_transform(
-                    [st.session_state["text_ml_dataset_target"].iloc[row_index]]
+                actual_label = st.session_state["multiclass_text_label_encoder"].inverse_transform(
+                    [st.session_state["multiclass_text_target"].iloc[row_index]]
                 )[0]
                 st.write("Selected observation:")
                 st.json(observation)
@@ -286,35 +286,35 @@ def main():
                 observation = {}
                 cols = st.columns(2)
                 for idx, feature in enumerate(
-                    st.session_state["text_ml_selected_features"]
+                    st.session_state["multiclass_text_selected_features"]
                 ):
                     with cols[idx % 2]:
-                        feature_type = st.session_state["text_ml_train"][feature].dtype
+                        feature_type = st.session_state["multiclass_text_train"][feature].dtype
                         if feature_type == "object" or str(feature_type) == "category":
-                            unique_values = st.session_state["text_ml_train"][
+                            unique_values = st.session_state["multiclass_text_train"][
                                 feature
                             ].unique()
                             observation[feature] = st.selectbox(
                                 f"{feature}:",
                                 options=unique_values,
-                                key=f"ml_custom_{feature}",
+                                key=f"multiclass_custom_{feature}",
                             )
                         else:
                             min_val = float(
-                                st.session_state["text_ml_train"][feature].min()
+                                st.session_state["multiclass_text_train"][feature].min()
                             )
                             max_val = float(
-                                st.session_state["text_ml_train"][feature].max()
+                                st.session_state["multiclass_text_train"][feature].max()
                             )
                             mean_val = float(
-                                st.session_state["text_ml_train"][feature].mean()
+                                st.session_state["multiclass_text_train"][feature].mean()
                             )
                             observation[feature] = st.number_input(
                                 f"{feature}:",
                                 min_value=min_val,
                                 max_value=max_val,
                                 value=mean_val,
-                                key=f"ml_custom_{feature}",
+                                key=f"multiclass_custom_{feature}",
                             )
 
             # Generate prediction and explanation
@@ -322,11 +322,11 @@ def main():
                 "🚀 Generate Prediction & Explanation", type="primary", key="ml_predict"
             ):
                 predictor = MulticlassMLPredictor(
-                    model=st.session_state["text_ml_model"],
-                    x_train=st.session_state["text_ml_train"][
-                        st.session_state["text_ml_selected_features"]
+                    model=st.session_state["multiclass_text_model"],
+                    x_train=st.session_state["multiclass_text_train"][
+                        st.session_state["multiclass_text_selected_features"]
                     ],
-                    label_names=st.session_state["label_names"],
+                    label_names=st.session_state["multiclass_text_label_names"],
                 )
 
                 with st.spinner(
@@ -351,12 +351,12 @@ def main():
                         # Find predicted label (highest probability)
                         label_probs = {
                             label: result["labels"][label]["prediction"]
-                            for label in st.session_state["label_names"]
+                            for label in st.session_state["multiclass_text_label_names"]
                         }
                         predicted_label = max(label_probs, key=label_probs.__getitem__)
 
-                        cols = st.columns(len(st.session_state["label_names"]))
-                        for idx, label in enumerate(st.session_state["label_names"]):
+                        cols = st.columns(len(st.session_state["multiclass_text_label_names"]))
+                        for idx, label in enumerate(st.session_state["multiclass_text_label_names"]):
                             with cols[idx]:
                                 is_predicted = label == predicted_label
                                 st.metric(
@@ -372,7 +372,7 @@ def main():
                         st.markdown("---")
                         st.subheader("💬 Natural Language Explanations (Per Label)")
 
-                        for label in st.session_state["label_names"]:
+                        for label in st.session_state["multiclass_text_label_names"]:
                             with st.expander(
                                 f"📝 {label} - {result["labels"][label]['prediction']:.2%}",
                                 expanded=(label == predicted_label),
@@ -403,7 +403,7 @@ def main():
                             import pandas as pd
 
                             comparison_data = []
-                            for label in st.session_state["label_names"]:
+                            for label in st.session_state["multiclass_text_label_names"]:
                                 for feature, contrib in result["labels"][label][
                                     "contributions"
                                 ].items():

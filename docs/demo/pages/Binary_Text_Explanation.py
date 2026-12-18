@@ -120,14 +120,12 @@ def main():
 
         dataset = df[feature_names]
         dataset_target = df[target]
-        st.session_state["text_dataset"] = dataset.copy()
-        st.session_state["text_dataset_target"] = dataset_target.copy()
 
         # Model Training
         st.markdown("---")
         st.header("2. Model Training")
 
-        st.session_state["text_selected_features"] = [
+        st.session_state["binary_text_selected_features"] = [
             feature
             for feature in feature_names
             if feature
@@ -142,7 +140,7 @@ def main():
             ]
         ]
         st.write("Selected features for training:")
-        st.write(st.session_state["text_selected_features"])
+        st.write(st.session_state["binary_text_selected_features"])
 
         st.code(
             (
@@ -158,27 +156,29 @@ def main():
             train = dataset.copy()
             train = train.fillna(nan)
             with st.spinner("Training model..."):
-                for feature in st.session_state["text_selected_features"]:
+                for feature in st.session_state["binary_text_selected_features"]:
                     if is_string_dtype(train[feature]):
                         train[feature] = train[feature].astype("category")
                     elif str(train[feature].dtype).lower() == "int64":
                         train[feature] = train[feature].astype(int)
 
-                st.session_state["text_train"] = train
-
                 model = XGBClassifier(
                     n_estimators=100, random_state=42, enable_categorical=True
                 )
                 model.fit(
-                    train[st.session_state["text_selected_features"]],
+                    train[st.session_state["binary_text_selected_features"]],
                     dataset_target,
                 )
 
-                st.session_state["text_model"] = model
+                st.session_state["binary_text_train"] = train
+                st.session_state["binary_text_model"] = model
+                # The model belongs to this dataset: changing the dataset asks
+                # for a new training.
+                st.session_state["binary_text_model_dataset"] = selected_dataset
                 st.success("✅ Model trained successfully!")
 
         # Prediction with Text Explanation
-        if "text_model" in st.session_state:
+        if st.session_state.get("binary_text_model_dataset") == selected_dataset:
             st.markdown("---")
             st.header("3. Single Observation Prediction with Text Explanation")
 
@@ -232,7 +232,7 @@ def main():
                 top_n = st.slider(
                     "Number of top features to explain:",
                     min_value=1,
-                    max_value=min(5, len(st.session_state["text_selected_features"])),
+                    max_value=min(5, len(st.session_state["binary_text_selected_features"])),
                     value=3,
                 )
                 target_name = st.text_input(
@@ -283,11 +283,11 @@ def main():
                 row_index = st.number_input(
                     "Select row index from dataset:",
                     min_value=0,
-                    max_value=len(st.session_state["text_train"]) - 1,
+                    max_value=len(st.session_state["binary_text_train"]) - 1,
                     value=0,
                 )
-                observation = st.session_state["text_train"][
-                    st.session_state["text_selected_features"]
+                observation = st.session_state["binary_text_train"][
+                    st.session_state["binary_text_selected_features"]
                 ].iloc[row_index].to_dict()
                 st.write("Selected observation:")
                 st.json(observation)
@@ -296,40 +296,40 @@ def main():
                 st.write("Create custom observation:")
                 observation = {}
                 cols = st.columns(2)
-                for idx, feature in enumerate(st.session_state["text_selected_features"]):
+                for idx, feature in enumerate(st.session_state["binary_text_selected_features"]):
                     with cols[idx % 2]:
-                        feature_type = st.session_state["text_train"][feature].dtype
+                        feature_type = st.session_state["binary_text_train"][feature].dtype
                         if feature_type == "object" or str(feature_type) == "category":
-                            unique_values = st.session_state["text_train"][
+                            unique_values = st.session_state["binary_text_train"][
                                 feature
                             ].unique()
                             observation[feature] = st.selectbox(
-                                f"{feature}:", options=unique_values, key=f"custom_{feature}"
+                                f"{feature}:", options=unique_values, key=f"binary_custom_{feature}"
                             )
                         else:
                             min_val = float(
-                                st.session_state["text_train"][feature].min()
+                                st.session_state["binary_text_train"][feature].min()
                             )
                             max_val = float(
-                                st.session_state["text_train"][feature].max()
+                                st.session_state["binary_text_train"][feature].max()
                             )
                             mean_val = float(
-                                st.session_state["text_train"][feature].mean()
+                                st.session_state["binary_text_train"][feature].mean()
                             )
                             observation[feature] = st.number_input(
                                 f"{feature}:",
                                 min_value=min_val,
                                 max_value=max_val,
                                 value=mean_val,
-                                key=f"custom_{feature}",
+                                key=f"binary_custom_{feature}",
                             )
 
             # Generate prediction and explanation
             if st.button("🚀 Generate Prediction & Explanation", type="primary"):
                 predictor = BinaryMLPredictor(
-                    model=st.session_state["text_model"],
-                    x_train=st.session_state["text_train"][
-                        st.session_state["text_selected_features"]
+                    model=st.session_state["binary_text_model"],
+                    x_train=st.session_state["binary_text_train"][
+                        st.session_state["binary_text_selected_features"]
                     ],
                 )
 
