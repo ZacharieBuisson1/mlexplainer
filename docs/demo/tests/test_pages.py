@@ -48,9 +48,11 @@ def test_welcome() -> None:
         ("Binary_Classification.py", "titanic"),
         ("Binary_Classification.py", "bank"),
         ("Multiclass_Classification.py", "iris"),
+        ("Regression.py", "bike"),
+        ("Regression.py", "insurance"),
     ],
 )
-def test_classification_page(page: str, dataset: str) -> None:
+def test_explainer_page(page: str, dataset: str) -> None:
     at = run_page(PAGES_DIR / page)
     at = at.selectbox[0].select(dataset).run()
     assert_clean(at)
@@ -70,11 +72,27 @@ def test_classification_page(page: str, dataset: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("dataset", "output_space"), [("bike", "log"), ("insurance", "identity")]
+)
+def test_regression_output_space(dataset: str, output_space: str) -> None:
+    """The page shows the space detected by RegressionMLExplainer: a Poisson
+    model (bike) explains log(count), a squared error (insurance) the dollars."""
+    at = run_page(PAGES_DIR / "Regression.py")
+    at = at.selectbox[0].select(dataset).run()
+    at = click(at, "Train XGBoost Model")
+    assert_clean(at)
+    expected = f"Detected `output_space`: `{output_space}`"
+    assert any(m.value == expected for m in at.markdown), expected
+
+
+@pytest.mark.parametrize(
     ("page", "dataset"),
     [
         ("Binary_Text_Explanation.py", "titanic"),
         ("Binary_Text_Explanation.py", "bank"),
         ("Multiclass_Text_Explanation.py", "iris"),
+        ("Regression_Text_Explanation.py", "bike"),
+        ("Regression_Text_Explanation.py", "insurance"),
     ],
 )
 @pytest.mark.parametrize("source", ["Sample from dataset", "Custom observation"])
@@ -87,7 +105,8 @@ def test_text_explanation_page(
     at = click(at, "Train XGBoost Model")
     assert_clean(at)
 
-    # Template mode only: the "llm" mode needs the [llm] extra and a 3 GB model.
+    # Template mode only: the "llm" mode needs the [llm] extra and a 3 GB model
+    # (and does not exist in regression: the regression page has no mode radio).
     (language_radio,) = [r for r in at.radio if r.label == "Language:"]
     language_radio.set_value(language)
     (source_radio,) = [r for r in at.radio if r.label == "Observation source:"]
