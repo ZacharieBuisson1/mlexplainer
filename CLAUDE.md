@@ -132,7 +132,7 @@ Remember: Your role is to orchestrate, not implement. You ensure the right speci
 `mlexplainer` est une **bibliothèque publiée sur PyPI**, pas une application :
 interprétabilité de modèles tabulaires à base d'arbres (XGBoost, LightGBM, CatBoost,
 forêts et boosting scikit-learn) par les valeurs de Shapley (`shap.TreeExplainer`).
-Licence MIT, Python ≥ 3.12, version cible 2.2.0.
+Licence MIT, Python ≥ 3.12, version cible 2.2.1.
 
 Chaque choix se juge du point de vue de l'utilisateur qui fait `pip install mlexplainer`
 dans son propre environnement : ses versions de pandas et de shap, sans nos outils de
@@ -315,7 +315,8 @@ mlexplainer/
 │   │                           point unique de normalisation SHAP ;
 │   │                           regression_output_space() (interne, #16)
 │   ├── _features.py            noms des features (feature_names_in_, feature_names_ de
-│   │                           CatBoost, puis x_train.columns), types, cast catégoriel,
+│   │                           CatBoost, puis x_train.columns), types, cast numérique
+│   │                           (cast_numerics, #110), cast catégoriel,
 │   │                           catégories inconnues (on_unknown), refus des modèles
 │   │                           multi-sorties (check_single_output, check_probabilities),
 │   │                           tâche du modèle (model_task, check_model_task)
@@ -412,7 +413,10 @@ Ce qu'il faut savoir avant de modifier le code :
   scikit-learn (`output_space`, lu par `explained_output_space()` dans `core/shap.py`) ;
   `base_value + sum(contributions)` égale la sortie brute. En multiclasse :
   `{"labels": {label: {...}}, "values_*": ...}`. Les features viennent du modèle
-  (`core/_features.py`, jamais de cascade `except Exception`) ; les colonnes
+  (`core/_features.py`, jamais de cascade `except Exception`) ; chaque feature
+  numérique reprend son dtype de `x_train` (`float64` pour un nullable, ou pour un
+  entier qui reçoit NaN ou une fraction) : `None` vaut NaN, une valeur non numérique
+  lève `ValueError` en nommant la feature (#110) ; les colonnes
   `category` de `x_train` sont recodées avec ses catégories, une valeur inconnue
   devient NaN et suit `on_unknown` (`"warn"` par défaut). La sortie d'un pipeline est
   lue par nom (DataFrame ou `get_feature_names_out()`).

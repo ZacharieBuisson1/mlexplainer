@@ -8,6 +8,8 @@ Three questions every explainer and predictor answers the same way:
   :func:`~mlexplainer.core._feature_types.split_feature_types` (``pandas.api.types``)
   and records the ``category`` dtypes of ``x_train``.
 - **How to give a new observation the dtypes of training?**
+  :func:`cast_numerics` gives each numeric feature its dtype in ``x_train``
+  (``None`` becomes NaN, a value that is not a number raises);
   :func:`cast_categories` recodes each ``category`` feature with the categories of
   ``x_train`` and reports the values it has never seen; :func:`handle_unknown`
   turns them into a warning, an error or nothing.
@@ -24,7 +26,9 @@ from dataclasses import dataclass, field
 from typing import Literal, cast, get_args
 
 import numpy as np
-from pandas import CategoricalDtype, DataFrame
+from pandas import CategoricalDtype, DataFrame, Series, to_numeric
+from pandas.api.extensions import ExtensionDtype
+from pandas.api.types import is_bool_dtype, is_integer_dtype, is_numeric_dtype
 
 from mlexplainer.core._feature_types import split_feature_types
 
@@ -126,6 +130,9 @@ class FeatureSet:
         unsupported (list[str]): Features of any other dtype (datetime...).
         categories (dict[str, CategoricalDtype]): ``category`` dtype of each
             ``category`` feature of ``x_train``: an observation is cast to it.
+        numeric_dtypes (dict[str, np.dtype]): dtype of each numerical feature
+            of ``x_train``, nullable ones (``Int64``, ``Float64``...) as
+            ``float64``: an observation is cast to it.
     """
 
     names: list[str]
@@ -133,6 +140,7 @@ class FeatureSet:
     categorical: list[str] = field(default_factory=list)
     unsupported: list[str] = field(default_factory=list)
     categories: dict[str, CategoricalDtype] = field(default_factory=dict)
+    numeric_dtypes: dict[str, np.dtype] = field(default_factory=dict)
 
 
 MULTI_OUTPUT_MESSAGE = (
@@ -268,13 +276,84 @@ def detect_features(model: object, x_train: DataFrame) -> FeatureSet:
         dtype = x_train[name].dtype
         if isinstance(dtype, CategoricalDtype):
             categories[name] = dtype
+    # Nullable numeric dtypes are given as float64, as the explainers do
+    # (nullable_numerics_to_float): pd.NA becomes NaN, which every model reads.
+    numeric_dtypes = {
+        name: (
+            np.dtype("float64")
+            if isinstance(x_train[name].dtype, ExtensionDtype)
+            else np.dtype(x_train[name].dtype)
+        )
+        for name in types.numerical
+    }
     return FeatureSet(
         names=names,
         numerical=types.numerical,
         categorical=types.categorical,
         unsupported=types.unsupported,
         categories=categories,
+        numeric_dtypes=numeric_dtypes,
     )
+
+
+def _fitting_dtype(values: Series, dtype: np.dtype) -> np.dtype:
+    """``dtype``, or ``float64`` when an integer dtype cannot hold ``values``.
+
+    A missing value or a fractional number in an integer feature of ``x_train``
+    is kept as a float rather than dropped or truncated: tree models read
+    floats anyway.
+    """
+    if is_integer_dtype(dtype) and (values.isna().any() or (values % 1 != 0).any()):
+        return np.dtype("float64")
+    return dtype
+
+
+def cast_numerics(observation: DataFrame, dtypes: Mapping[str, np.dtype]) -> DataFrame:
+    """Give each numeric feature the dtype it has in ``x_train``.
+
+    A dict observation holding ``None`` for a numeric feature gives pandas an
+    ``object`` column, which LightGBM refuses (#110): the values are converted
+    to numbers, ``None`` and ``pd.NA`` becoming NaN, then cast to the dtype of
+    training (``float64`` when an integer dtype cannot hold a missing or a
+    fractional value).
+
+    Args:
+        observation (DataFrame): Observations, left unchanged.
+        dtypes (Mapping[str, np.dtype]): dtype of each feature, as in
+            :attr:`FeatureSet.numeric_dtypes`. Absent columns are skipped.
+
+    Returns:
+        DataFrame: A copy of ``observation`` with the cast columns.
+
+    Raises:
+        ValueError: If a numeric feature holds a value that is not a number,
+            such as the text ``"abc"``; the message names the feature.
+    """
+    result = observation.copy()
+    invalid: dict[str, list[Hashable]] = {}
+    for feature, dtype in dtypes.items():
+        if feature not in result.columns:
+            continue
+        values = result[feature]
+        if is_numeric_dtype(values.dtype) and not is_bool_dtype(values.dtype):
+            numbers = values
+        else:
+            numbers = to_numeric(values.astype(object), errors="coerce")
+            not_numbers = values.notna() & numbers.isna()
+            if not_numbers.any():
+                invalid[feature] = list(dict.fromkeys(values[not_numbers]))
+                continue
+        result[feature] = numbers.astype(_fitting_dtype(numbers, dtype))
+    if invalid:
+        details = "; ".join(
+            f"{feature}: {', '.join(repr(value) for value in values)}"
+            for feature, values in invalid.items()
+        )
+        raise ValueError(
+            f"Numeric features hold values that are not numbers ({details}). "
+            "Pass a number, or None or NaN for a missing value."
+        )
+    return result
 
 
 def cast_categories(
