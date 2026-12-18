@@ -292,7 +292,7 @@ Figures returned by ``explain()``
 ---------------------------------
 
 In 1.x, ``explain()`` calls ``plt.show()`` for each figure and returns ``None``. In
-2.0.0 (#60), it always returns the figures and never displays them, so that it works
+2.0.0 (`issue 60 <https://github.com/ZacharieBuisson1/mlexplainer/issues/60>`__), it always returns the figures and never displays them, so that it works
 the same in a script, a server or a notebook:
 
 * ``explain()`` returns a dict of matplotlib figures, ``"global"`` first (when
@@ -347,7 +347,7 @@ The other changes of ``explain()``:
 Plotting functions
 ------------------
 
-``mlexplainer.visualization`` is rewritten (#60). The eight ``plot_*_binary`` and
+``mlexplainer.visualization`` is rewritten (`issue 60 <https://github.com/ZacharieBuisson1/mlexplainer/issues/60>`__). The eight ``plot_*_binary`` and
 ``plot_*_multilabel`` functions are replaced by three functions that draw one
 target: a binary 0/1 target and the SHAP values of that class. Each returns the
 ``Figure``, draws on ``ax`` when it is given and otherwise creates a figure outside
@@ -397,7 +397,7 @@ Consistency checks
 
 In 1.x, ``correctness_features()`` returns a dict of tuples, and its default
 ``q=None`` makes one group per distinct value: hundreds of one-row groups for a
-continuous feature. In 2.0.0 (#59):
+continuous feature. In 2.0.0 (`issue 59 <https://github.com/ZacharieBuisson1/mlexplainer/issues/59>`__):
 
 * it always returns a ``DataFrame``. The ``as_frame`` argument of 1.2 is removed:
   passing it, ``True`` or ``False``, raises a ``TypeError`` that points here;
@@ -434,7 +434,7 @@ The grouping functions move from ``mlexplainer.utils.quantiles`` to
   they return is ``None``;
 * ``group_bounds(x_train, q=q)`` returns the bounds of the groups, and
   ``assign_groups(x_test, bins=bounds)`` cuts other data with them, a step towards
-  comparing a training and a test set (#33);
+  comparing a training and a test set (`issue 33 <https://github.com/ZacharieBuisson1/mlexplainer/issues/33>`__);
 * ``group_values``, ``is_in_quantile`` and ``nb_min_quantiles`` are removed (see
   `Removed names`_).
 

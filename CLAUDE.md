@@ -552,6 +552,10 @@ code ; ne pas en introduire de nouvelle.
   ci-dessus ; Read the Docs construit à partir de `.readthedocs.yaml`.
 - Démo Streamlit, projet uv dédié dans `docs/demo/` :
   `uv run --project docs/demo streamlit run docs/demo/Welcome.py`.
+- Pas de numéro de ticket (`#16`) dans la doc utilisateur (`README.md`, `docs/source/`,
+  docstrings publiques publiées par autodoc) : il ne dit rien au lecteur. Seule
+  exception, `migration.rst`, où un renvoi se fait par un lien GitHub complet
+  (`` `issue 60 <https://github.com/ZacharieBuisson1/mlexplainer/issues/60>`__ ``).
 - Pas de note Markdown à la racine de `docs/` : ce qui sert à l'utilisateur va dans
   `docs/source/`, le contexte de conception dans `docs/technique/`, avec en tête un
   bandeau d'état (date, ce qui est encore vrai, où est la doc à jour).

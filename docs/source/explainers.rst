@@ -15,7 +15,7 @@ several per row). Multilabel models (several labels per row, one output per labe
 such as a ``MultiOutputClassifier``) are not supported: the constructor raises a
 ``ValueError``.
 
-``RegressionMLExplainer`` explains a regressor (#16): the target is continuous, and
+``RegressionMLExplainer`` explains a regressor: the target is continuous, and
 each group of a feature is drawn and checked by the mean of the target, compared with
 its overall mean, on an axis in the unit of the target. ``correctness_features()``
 returns the same columns; ``target_rate`` holds the mean of the target in the group.

@@ -207,7 +207,7 @@ def group_bounds(
     """Upper bounds of the groups of x, to group other data the same way.
 
     Pass them to ``assign_groups(other, bins=...)``: the groups of a test set
-    are then those of the training set (#33).
+    are then those of the training set.
     ``assign_groups(x, bins=group_bounds(x, q=q))`` gives the groups of
     ``assign_groups(x, q=q)``, as floats.
 
