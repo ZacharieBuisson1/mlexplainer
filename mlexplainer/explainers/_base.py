@@ -9,6 +9,7 @@ and how their panels are laid out (:meth:`BaseMLExplainer._layout`).
 """
 
 import functools
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Hashable, Mapping
 from dataclasses import replace
@@ -51,6 +52,8 @@ from mlexplainer.visualization import (
 from mlexplainer.visualization._figures import new_figure
 from mlexplainer.visualization._shap_plots import color_shap_ticks
 from mlexplainer.visualization._target_plots import category_labels, is_binned
+
+_logger = logging.getLogger(__name__)
 
 #: Name of the training data among the compared datasets.
 TRAIN = "train"
@@ -276,6 +279,7 @@ class BaseMLExplainer(ABC):
                 f"features must follow the order of the model: {model_names}. "
                 "Omit features to use it."
             )
+        _logger.debug("%d features given by the caller", len(features))
         return features
 
     @functools.cached_property
@@ -446,6 +450,12 @@ class BaseMLExplainer(ABC):
                         f"{train_dtype}."
                     ) from error
                 converted.append(f"{feature!r} ({dtype} -> {train_dtype})")
+        _logger.debug(
+            "%s: dtypes aligned on x_train, %d of %d features converted",
+            name,
+            len(converted),
+            len(self.features),
+        )
         if converted:
             warn_deprecated(
                 f"{name}: dtypes differ from x_train, converted to those of "

@@ -243,7 +243,8 @@ uv sync --group docs       # + Sphinx
 - Seuil de couverture dans `ci.yml` (`--cov-fail-under`) : à relever, jamais à baisser.
 - Les exemples du README et de `docs/source/` doivent s'exécuter tels quels.
   `tests/test_docs_examples.py` les exécute à chaque run (README, `quick_start.rst`,
-  `explainers_examples.rst`, `monitoring.rst`, sous `Agg`, sans extras) : les blocs Python d'un fichier
+  `explainers_examples.rst`, `interpretation.rst`, `logging.rst`, `monitoring.rst`, sous
+  `Agg`, sans extras) : les blocs Python d'un fichier
   tournent dans l'ordre, dans un espace de noms partagé. Un nouveau guide `.rst` avec
   du code s'ajoute à `DOCUMENTED_FILES` ; un bloc qui ne doit pas tourner porte
   `# doc: skip`.
@@ -329,7 +330,8 @@ mlexplainer/
 ├── __init__.py                 API publique (__all__) : BaseMLExplainer, BaseMLPredictor,
 │                               Binary/Multiclass/RegressionMLExplainer,
 │                               Binary/Multiclass/RegressionMLPredictor, compute_shap, ShapResult, shap_drift, plot_shap_drift,
-│                               __version__ (importlib.metadata)
+│                               __version__ (importlib.metadata) ; NullHandler sur le
+│                               logger `mlexplainer` (règle 10)
 ├── _deprecation.py             warn_deprecated : avertissement attribué au code de l'appelant
 │                               (skip_file_prefixes) ; sert aussi aux UserWarning
 ├── core/                       socle sans dépendance vers explainers/ ni predictors/
@@ -543,6 +545,23 @@ code ; ne pas en introduire de nouvelle.
    suppression ou un changement de signature est une rupture : règle 8 d'abord.
    Pourquoi : la 1.x exposait par accident ses modules internes (`utils`, `get_index`,
    `string_features`), ce qui a coûté un cycle de dépréciation complet (D9).
+
+10. **`warnings` pour l'utilisateur, `logging` pour le diagnostic.** Ce que
+    l'utilisateur doit corriger ou savoir (dépréciation, catégorie inconnue, feature
+    ignorée, cible à deux valeurs, `output_space` `"raw"`...) passe par
+    `warn_deprecated`, jamais par un log. Une décision interne utile au diagnostic
+    (source des noms de features, `output_space` détecté, `q` choisi, groupes figés,
+    dtypes alignés, LLM servi par le cache) est un `_logger.debug(...)` ; `info` est
+    réservé aux étapes longues (chargement d'un LLM). Rien au niveau WARNING ou
+    plus : un log ne double jamais un avertissement. Chaque module déclare
+    `_logger = logging.getLogger(__name__)` ; seul `mlexplainer/__init__.py` touche
+    à la configuration, pour ajouter un `NullHandler` au logger `mlexplainer`. Ni
+    `basicConfig`, ni autre handler, ni niveau imposé, ni `print`. Messages en
+    anglais, arguments paresseux (`_logger.debug("... %s", x)`, ruff `LOG` et `G`).
+    Un nouveau message se teste (`tests/test_logging.py`, `caplog`) et s'ajoute au
+    tableau de `docs/source/logging.rst`. Pourquoi : une lib qui configure le
+    logging ou écrit sur stderr pollue l'application qui l'importe, et un
+    avertissement dupliqué en log s'affiche deux fois.
 
 ## Documentation
 

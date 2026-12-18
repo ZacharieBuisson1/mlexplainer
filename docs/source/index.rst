@@ -12,6 +12,7 @@ single predictions with the predictors.
    about
    installation
    quick_start
+   logging
    migration
 
 .. toctree::

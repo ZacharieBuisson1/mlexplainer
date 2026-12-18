@@ -320,7 +320,7 @@ Dépendances non importées par le code : `seaborn`, `pyarrow`, `coverage` (et `
 
 - **Typage** : moderniser (`List` → `list`, `Optional[X]` → `X | None` : 101 alertes UP, corrigibles automatiquement par `ruff --fix`). Remplacer `model: Callable` par un `Protocol` (`predict_proba`, `feature_names_in_`). Corriger les 20 erreurs mypy.
 - **`**kwargs` non documentés et non validés** dans `explain()` : une faute de frappe (`figsize` mal orthographié) est ignorée sans erreur. Préférer des paramètres nommés explicites (`q`, `threshold_nb_values`, `style`).
-- **Pas de `logging`** : la lib ne logue rien (pas de `print` non plus, c'est bien). Ajouter `logger = logging.getLogger(__name__)` et `warnings.warn` pour les cas dégradés (catégorie inconnue, feature ignorée car de type non supporté).
+- **Pas de `logging`** : la lib ne logue rien (pas de `print` non plus, c'est bien). Ajouter `logger = logging.getLogger(__name__)` et `warnings.warn` pour les cas dégradés (catégorie inconnue, feature ignorée car de type non supporté). → `logging` fait en 2.2.2 (DEBUG pour les décisions internes, `NullHandler` sur le logger `mlexplainer`, règle 10 de CLAUDE.md, `docs/source/logging.rst`).
 - **Messages d'erreur** : `get_index_of_features` lève `"Feature is not in dataframe."` sans le nom de la feature.
 - **Validation tardive** : `BinaryMLExplainer.__init__` appelle `y_train.nunique()` avant la validation de la base. Avec `y_train=None`, on obtient donc `AttributeError` au lieu de `ValueError`.
 - **Chaînes Unicode** : `"−"` (U+2212) dans `shap_plots.py:97, 441`. Ce n'est pas faux (matplotlib l'utilise), mais il vaut mieux le nommer dans une constante `MPL_MINUS = "−"`.

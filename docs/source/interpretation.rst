@@ -68,6 +68,7 @@ after ``language``, keyword-only options:
 
 .. code-block:: python
 
+   # doc: skip (needs the llm extra and downloads a model)
    from mlexplainer.interpretation import LLMModelCache, TextExplainerLLM
 
    explainer = TextExplainerLLM(
