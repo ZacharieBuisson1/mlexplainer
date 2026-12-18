@@ -124,7 +124,10 @@ addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importli
 # FutureWarnings (pandas/numpy) raised from our own code fail the run: we see
 # deprecations before they turn into breakages (cf. pandas 3).
 filterwarnings = ["error::FutureWarning:mlexplainer.*"]
-markers = ["llm: needs the [llm] extra (transformers/torch), skipped without it"]
+markers = [
+    "llm: needs the [llm] extra (transformers/torch), skipped without it",
+    "llm_real: downloads and runs a real LLM; needs the [llm] extra and MLEXPLAINER_LLM_REAL=1 (.github/workflows/llm.yml)",
+]
 
 [tool.coverage.run]
 source = ["mlexplainer"]
