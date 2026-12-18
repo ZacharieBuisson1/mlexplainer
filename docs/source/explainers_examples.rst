@@ -251,6 +251,77 @@ as a ``MultiOutputClassifier``) are not supported: they raise a ``ValueError``.
 explainer matches each class of ``y_train`` with the SHAP values of the same class of
 the model, whatever the order in which the classes appear in the data.
 
+Regression
+----------
+
+``RegressionMLExplainer`` and ``RegressionMLPredictor`` explain a regressor: a
+price, a duration, a count. The figures and ``correctness_features()`` compare the
+**mean of the target** in each group with its overall mean, in the unit of the
+target; the predictor returns ``model.predict(x)`` as ``prediction``.
+
+.. code-block:: python
+
+   import numpy as np
+   import pandas as pd
+   from xgboost import XGBRegressor
+
+   from mlexplainer import RegressionMLExplainer, RegressionMLPredictor
+   from mlexplainer.visualization import PlotStyle
+
+   rng = np.random.default_rng(0)
+   n = 1_000
+   x_train = pd.DataFrame(
+       {
+           "surface": rng.uniform(20, 150, n),
+           "rooms": rng.integers(1, 6, n).astype(float),
+           "floor": rng.integers(0, 10, n).astype(float),
+       }
+   )
+   price = (
+       3_000 * x_train["surface"]
+       + 10_000 * x_train["rooms"]
+       + rng.normal(0, 20_000, n)
+   )
+   y_train = pd.Series(price, name="price")
+   model = XGBRegressor(n_estimators=100, max_depth=3).fit(x_train, y_train)
+
+   explainer = RegressionMLExplainer(model, x_train=x_train, y_train=y_train)
+   explainer.output_space  # "identity": the SHAP values add up to the prediction
+   # the target axis shows the mean price per group, in euros
+   figures = explainer.explain(
+       style=PlotStyle(
+           target_format="number", target_unit=" €", target_label="Mean price"
+       )
+   )
+   # one row per (feature, group); target_rate is the mean price of the group
+   checks = explainer.correctness_features()
+
+   predictor = RegressionMLPredictor(model, x_train=x_train)
+   result = predictor.predict_with_contributions(
+       {"surface": 80.0, "rooms": 3.0, "floor": 2.0}
+   )
+   result["prediction"]  # model.predict(x), in euros
+   result["base_value"] + sum(result["contributions"].values())  # the same
+   text = predictor.predict_with_text_explanation(
+       x_train.iloc[[0]], language="en", target_name="price"
+   )
+   text["explanation_text"]  # e.g. "The prediction for price is 190235. This ..."
+
+**Space of the contributions.** ``output_space`` is detected when the explainer or
+the predictor is created, by comparing ``base_value + sum(contributions)`` with
+``model.predict`` on the training data: ``"identity"`` for a squared error (the
+contributions are in the unit of the target), ``"log"`` for a log-link objective
+(Poisson, Tweedie, Gamma: ``count:poisson`` in XGBoost, ``objective="poisson"`` in
+LightGBM), where the sum is ``log(model.predict(x))``. When neither matches, it is
+``"raw"``, with a ``UserWarning``.
+
+Without a ``style``, the target axis of a regression shows numbers labelled "Mean
+Target"; a ``PlotStyle`` you pass replaces this default, so set
+``target_format="number"`` in it. The mean of a group is sensitive to extreme
+values. A classifier given to ``RegressionMLExplainer`` raises a ``ValueError``, as
+does a regressor given to a classification class; ``predict_with_text_explanation``
+has no ``mode="llm"`` for a regression yet.
+
 Streamlit
 ---------
 

@@ -4,12 +4,19 @@
 predictors and the monitoring build on it.
 """
 
-from mlexplainer.core.model import ClassifierModel, OutputSpace
+from mlexplainer.core.model import (
+    ClassifierModel,
+    OutputSpace,
+    RegressionOutputSpace,
+    RegressorModel,
+)
 from mlexplainer.core.shap import ShapResult, compute_shap, explained_output_space
 
 __all__ = [
     "ClassifierModel",
     "OutputSpace",
+    "RegressionOutputSpace",
+    "RegressorModel",
     "ShapResult",
     "compute_shap",
     "explained_output_space",

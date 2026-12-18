@@ -11,6 +11,7 @@ scikit-learn ``Pipeline`` to raw input, and return a JSON-serialisable dict. See
    BinaryMLPredictor(model, *, x_train, pipeline=None, on_unknown="warn")
    MulticlassMLPredictor(model, *, x_train, label_names=None, pipeline=None,
                          on_unknown="warn")
+   RegressionMLPredictor(model, *, x_train, pipeline=None, on_unknown="warn")
 
 Every argument after ``model`` is keyword-only.
 
@@ -52,6 +53,17 @@ whose ``predict_proba`` returns one array per output. ``MulticlassMLPredictor``
 handles multiclass models (one label among several per row): the classes sit under
 ``result["labels"]``, apart from ``values_before_processing`` and
 ``values_after_processing``.
+
+**Regression.** ``RegressionMLPredictor`` returns the same flat dict as
+``BinaryMLPredictor``; ``prediction`` is ``model.predict(x)``. Its ``output_space``
+is detected at initialization on the first rows of ``x_train``: ``"identity"`` when
+``base_value + sum(contributions)`` equals the prediction (squared error),
+``"log"`` when it equals its logarithm (Poisson, Tweedie, Gamma), ``"raw"`` with a
+``UserWarning`` otherwise. Its text says "The prediction is 182.4." instead of a
+probability (:class:`~mlexplainer.interpretation.RegressionTextExplainerTemplate`);
+``mode="llm"`` raises a ``ValueError``, as the prompts quote a probability. A
+classifier raises a ``ValueError``, and so does a regressor given to
+``BinaryMLPredictor`` or ``MulticlassMLPredictor``.
 
 ``BaseMLPredictor`` is exported for subclassing: a subclass implements
 ``_positive_class_only``, ``_explained_outputs`` and ``_layout``.

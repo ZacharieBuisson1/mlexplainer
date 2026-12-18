@@ -167,6 +167,62 @@ def check_single_output(model: object) -> None:
         raise ValueError(MULTI_OUTPUT_MESSAGE)
 
 
+ModelTask = Literal["classifier", "regressor"]
+"""What a model predicts: a class (classifier) or a number (regressor)."""
+
+
+def model_task(model: object) -> ModelTask | None:
+    """Whether ``model`` is a classifier, a regressor, or cannot be told.
+
+    A model with a ``predict_proba`` method is a classifier. Otherwise the
+    estimator type recorded by scikit-learn is read: ``_estimator_type``
+    (scikit-learn < 1.6, CatBoost), then the ``__sklearn_tags__`` of
+    scikit-learn >= 1.6, which XGBoost and LightGBM implement. Anything else
+    (a raw booster, a custom model) cannot be told and is left to the caller.
+
+    Args:
+        model: Fitted model.
+
+    Returns:
+        str | None: ``"classifier"``, ``"regressor"`` or None.
+    """
+    if callable(getattr(model, "predict_proba", None)):
+        return "classifier"
+    estimator_type = getattr(model, "_estimator_type", None)
+    tags = getattr(model, "__sklearn_tags__", None)
+    if estimator_type is None and callable(tags):
+        estimator_type = getattr(tags(), "estimator_type", None)
+    if estimator_type in ("classifier", "regressor"):
+        return cast(ModelTask, estimator_type)
+    return None
+
+
+def check_model_task(model: object, *, expected: ModelTask, owner: str) -> None:
+    """Raise a ValueError if ``model`` is known to be of the other task.
+
+    A model whose task cannot be told (see :func:`model_task`) is accepted:
+    only a regressor given to a classification class, or a classifier given to
+    a regression class, is refused.
+
+    Args:
+        model: Fitted model.
+        expected (str): ``"classifier"`` or ``"regressor"``.
+        owner (str): Name of the class the model is given to, for the message.
+
+    Raises:
+        ValueError: If the model is a classifier and a regressor is expected,
+            or the reverse.
+    """
+    task = model_task(model)
+    if task is None or task == expected:
+        return
+    raise ValueError(
+        f"{owner} explains a {expected}, but {type(model).__name__} is a {task}. "
+        "Use RegressionMLExplainer or RegressionMLPredictor for a regressor, "
+        "BinaryML* or MulticlassML* for a classifier."
+    )
+
+
 def check_probabilities(probabilities: object) -> np.ndarray:
     """``predict_proba`` output as a 2D array, or a ValueError for multi-output.
 

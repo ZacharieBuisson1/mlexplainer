@@ -16,7 +16,8 @@ Les jalons 3 (1.2.0), 4 (2.0.0) et 5 (2.1.0) sont livrés. Les sections suivante
 - **API figée** : chaque paquet public déclare `__all__`, les modules internes sont préfixés par `_`, tout argument après le premier est mot-clé, et `tests/test_public_api.py` compare l'API à l'instantané `tests/public_api.txt` (règle 9 du CLAUDE.md, D9).
 - **Multilabel** : un modèle multi-sorties lève un `ValueError` explicite ; il n'est pas prévu de le supporter.
 - **Livré en 2.1.0** : #33, comparaison du train avec d'autres jeux étiquetés, sur des groupes figés par le train. L'API diffère de la proposition du §2.1 sur un point : pour que l'instantané de l'API ne reçoive que des ajouts, `explain()` et `correctness_features()` gardent leur signature, et la comparaison passe par deux méthodes nouvelles, `compare_explain(datasets)` et `compare_correctness(datasets)`, avec `shap_on(x)`. Les panneaux partagent l'axe x et l'échelle SHAP ; l'axe cible a la même étendue partout mais reste centré sur la moyenne de chaque jeu, pour garder le zéro des SHAP à son niveau.
-- **Reste à faire** : #16 (régression, 2.2.0), décrit aux §2 et §4. Il s'ajoute sans rupture sur la base commune : il ajoute un `RegressorModel`, réutilise `OutputSpace`, et hérite de la comparaison de #33 par `_targets()`.
+- **Livré en 2.2.0 (#16, régression)** : `RegressorModel`, `RegressionMLExplainer` et `RegressionMLPredictor` sur les bases communes, `RegressionTextExplainerTemplate`. `output_space` est détecté à l'init (`identity`, `log`, sinon `raw` avec un `UserWarning`) ; `target_rate` porte la moyenne de la cible, sans colonne renommée ; `mode="llm"` n'est pas disponible pour la régression. La régression hérite de la comparaison de #33 (`compare_correctness`, `compare_explain`, `shap_on`), axe cible en nombres compris. Écarts au ticket : pas de colonne `target_mean`, pas de prompt LLM de régression.
+- **Reste à faire** : rien des tickets retenus par cet audit ; #33 et #16 sont livrés.
 
 ---
 
@@ -216,5 +217,5 @@ graph LR
 
 - Le déploiement Streamlit Community Cloud de la démo depuis `docs/demo/uv.lock` (point déjà ouvert dans la synthèse, §5).
 - Le nombre exact d'avertissements Sphinx sous Python 3.14 et Sphinx 9.2, la configuration de RTD : 19 en local sous Python 3.12 et Sphinx 9.1.
-- La détection empirique de `output_space` pour la régression (#16) sur les objectifs Tweedie et Gamma de chaque bibliothèque, qui n'a pas été essayée.
+- ~~La détection empirique de `output_space` pour la régression (#16) sur les objectifs Tweedie et Gamma de chaque bibliothèque.~~ Vérifiée en 2.2.0 par `tests/test_regression.py` : Poisson, Tweedie et Gamma de XGBoost et LightGBM, Poisson et Tweedie de CatBoost donnent `log`.
 - Le coût de `TreeExplainer` sur un gros jeu de production pour #34 : l'échantillonnage reste à la charge de l'utilisateur, et la doc devra le dire.

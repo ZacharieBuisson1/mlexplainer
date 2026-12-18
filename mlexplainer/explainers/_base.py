@@ -1,18 +1,18 @@
 """Base class of the explainers: global analysis of a model on its training data.
 
-:class:`BaseMLExplainer` holds everything the binary and the multiclass
-explainers share: validation and copy of the inputs, feature detection, SHAP
-values, global importance, ``correctness_features()`` and ``explain()``, and
-their comparison with other labeled datasets (#33). A subclass only says which
-targets it explains (:meth:`BaseMLExplainer._targets`) and how their panels
-are laid out (:meth:`BaseMLExplainer._layout`).
+:class:`BaseMLExplainer` holds everything the binary, the multiclass and the
+regression explainers share: validation and copy of the inputs, feature
+detection, SHAP values, global importance, ``correctness_features()`` and
+``explain()``, and their comparison with other labeled datasets (#33). A
+subclass only says which targets it explains (:meth:`BaseMLExplainer._targets`)
+and how their panels are laid out (:meth:`BaseMLExplainer._layout`).
 """
 
 import functools
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Hashable, Mapping
 from dataclasses import replace
-from typing import Any, NamedTuple, Never
+from typing import Any, ClassVar, NamedTuple, Never
 
 import numpy as np
 from matplotlib.axes import Axes
@@ -26,7 +26,9 @@ from mlexplainer.core._feature_types import (
     split_feature_types,
 )
 from mlexplainer.core._features import (
+    ModelTask,
     cast_categories,
+    check_model_task,
     check_single_output,
     model_feature_names,
     resolve_feature_names,
@@ -86,11 +88,16 @@ def _reject_removed_arguments[**P, R](method: Callable[P, R]) -> Callable[P, R]:
 
 
 class Target(NamedTuple):
-    """One explained target: a class, its 0/1 indicator and its SHAP values."""
+    """One explained target: its label, its observed values and its SHAP values.
 
-    #: The class, a label of ``model.classes_``.
+    For a classifier, the target is a class and its values a 0/1 indicator; for
+    a regressor, the target itself, as float.
+    """
+
+    #: The class, a label of ``model.classes_`` (``"target"`` for a regressor).
     label: Hashable
-    #: 1 where the target is ``label``, 0 elsewhere.
+    #: 1 where the target is ``label``, 0 elsewhere; the target itself for a
+    #: regressor. Its mean per group is drawn and checked.
     y: Series
     #: SHAP values of this class, ``(n_samples, n_features)``, columns in the
     #: order of ``features``.
@@ -146,6 +153,10 @@ class BaseMLExplainer(ABC):
 
     #: Name of the task, in the title of the global importance.
     _task: str = "Classification"
+    #: The kind of model explained: the other kind is refused at initialization.
+    _model_task: ClassVar[ModelTask] = "classifier"
+    #: Style of explain() when none is given.
+    _default_style: ClassVar[PlotStyle] = PlotStyle()
 
     def __init__(
         self,
@@ -179,8 +190,9 @@ class BaseMLExplainer(ABC):
             ValueError: If ``x_train`` or ``y_train`` is None, if they differ in
                 length, if a feature is not a column of ``x_train``, if
                 ``features`` is empty or not in the order of the model, if the
-                model has several outputs (multilabel, not supported), or if
-                the target does not suit the explainer.
+                model has several outputs (multilabel, not supported), if it is
+                a regressor given to a classification explainer (or the
+                reverse), or if the target does not suit the explainer.
             TypeError: If ``x_train`` is not a DataFrame or ``y_train`` not a
                 Series.
         """
@@ -202,6 +214,7 @@ class BaseMLExplainer(ABC):
             )
         features = self._resolve_features(model, x_train, features)
         check_single_output(model)
+        check_model_task(model, expected=self._model_task, owner=type(self).__name__)
         self._check_target(y_train)
 
         self.model = model
@@ -564,7 +577,9 @@ class BaseMLExplainer(ABC):
             threshold_nb_values (int): Up to this number of distinct values, a
                 numerical feature has one group per value. Defaults to 15.
             style (PlotStyle | None): Look of the figures (size, resolution,
-                colors, format of the target axis). Defaults to ``PlotStyle()``.
+                colors, format of the target axis). Defaults to ``PlotStyle()``;
+                for a regression, to a target axis in the unit of the target
+                (``target_format="number"``).
 
         Returns:
             dict[str, Figure]: The figures: key ``"global"`` for the global
@@ -579,7 +594,7 @@ class BaseMLExplainer(ABC):
                 ``demo_mode``, ``figsize``, ``dpi`` and ``color``, removed in
                 2.0.0.
         """
-        style = style or PlotStyle()
+        style = style or self._default_style
         features_to_explain = self._features_to_draw(features_to_explain, "explain")
 
         figures: dict[str, Figure] = {}
@@ -633,7 +648,8 @@ class BaseMLExplainer(ABC):
                 the training data, a numerical feature has one group per value.
                 Defaults to 15.
             style (PlotStyle | None): Look of the figures. Defaults to
-                ``PlotStyle()``.
+                ``PlotStyle()``; for a regression, to a target axis in the unit
+                of the target.
 
         Returns:
             dict[str, Figure]: One key per explained feature, in the order of
@@ -650,7 +666,7 @@ class BaseMLExplainer(ABC):
                 figures = explainer.compare_explain({"test": (x_test, y_test)})
                 figures["age"].savefig("age_train_test.png")
         """
-        style = style or PlotStyle()
+        style = style or self._default_style
         features = self._features_to_draw(features_to_explain, "compare_explain")
         return self._feature_figures(
             features,
@@ -823,7 +839,8 @@ class BaseMLExplainer(ABC):
         This method validates interpretation consistency between actual target
         rates and SHAP values for all features in the explainer, class by class
         for a multiclass explainer: the target rate of a class is compared with
-        the SHAP values of that class.
+        the SHAP values of that class. For a regression, ``target_rate`` is the
+        mean of the target in the group, compared with its overall mean.
 
         Args:
             q (int | "auto" | None): Number of quantiles for numerical features.

@@ -12,12 +12,14 @@ from mlexplainer.explainers import (
     BaseMLExplainer,
     BinaryMLExplainer,
     MulticlassMLExplainer,
+    RegressionMLExplainer,
 )
 from mlexplainer.monitoring import plot_shap_drift, shap_drift
 from mlexplainer.predictors import (
     BaseMLPredictor,
     BinaryMLPredictor,
     MulticlassMLPredictor,
+    RegressionMLPredictor,
 )
 
 try:
@@ -32,6 +34,8 @@ __all__ = [
     "BinaryMLPredictor",
     "MulticlassMLExplainer",
     "MulticlassMLPredictor",
+    "RegressionMLExplainer",
+    "RegressionMLPredictor",
     "ShapResult",
     "__version__",
     "compute_shap",

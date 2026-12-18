@@ -8,6 +8,10 @@ below can also be used directly.
 * :class:`~mlexplainer.interpretation.TextExplainerTemplate` fills a fixed sentence,
   in French or English. No extra dependency. This is the default mode of
   ``predict_with_text_explanation()``.
+* :class:`~mlexplainer.interpretation.RegressionTextExplainerTemplate` is its
+  variant for a regressor: "La prédiction est de 182.4." or, with ``target_name``,
+  "The prediction for price is 182.4.". Its ``output_space`` is ``"identity"``
+  (unit of the target), ``"log"`` or ``"raw"``. ``RegressionMLPredictor`` uses it.
 * :class:`~mlexplainer.interpretation.TextExplainerLLM` asks a local Hugging Face
   model to write the explanation. It requires the ``llm`` extra
   (``pip install "mlexplainer[llm]"``); transformers and torch are imported only when

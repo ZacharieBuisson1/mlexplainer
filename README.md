@@ -10,13 +10,14 @@ Model interpretability for tabular machine learning models, built on Shapley val
 (SHAP). MLExplainer targets tree-based models (XGBoost, LightGBM, CatBoost,
 scikit-learn forests and boosting) and offers two complementary tools:
 
-- **Explainers** (`BinaryMLExplainer`, `MulticlassMLExplainer`) analyse a model on a
-  whole training set: global feature importance, and for each feature a plot of the
+- **Explainers** (`BinaryMLExplainer`, `MulticlassMLExplainer`,
+  `RegressionMLExplainer`) analyse a model on a whole training set: global feature importance, and for each feature a plot of the
   observed target rate next to the SHAP values, plus a consistency check between the
   two (`correctness_features()`).
-- **Predictors** (`BinaryMLPredictor`, `MulticlassMLPredictor`) explain a single
-  observation at inference time: the predicted probability and the SHAP contribution
-  of each feature, as a JSON-serialisable dict. Raw inputs can go through an optional
+- **Predictors** (`BinaryMLPredictor`, `MulticlassMLPredictor`,
+  `RegressionMLPredictor`) explain a single observation at inference time: the
+  predicted probability (or value, for a regressor) and the SHAP contribution of
+  each feature, as a JSON-serialisable dict. Raw inputs can go through an optional
   scikit-learn `Pipeline`, and a short natural-language explanation can be generated.
 
 - Documentation: [mlexplainer.readthedocs.io](https://mlexplainer.readthedocs.io/en/stable/index.html)
@@ -184,6 +185,45 @@ contain reaches the model as a missing value with a `UserWarning`; pass
 `on_unknown="raise"` to refuse it, or `"ignore"` to stay silent. With a `pipeline`,
 the predictor reads its output columns by name (`set_output(transform="pandas")` or
 `get_feature_names_out()`), in any order.
+
+## Explain a regressor
+
+`RegressionMLExplainer` and `RegressionMLPredictor` do the same for a regressor (a
+price, a duration, a count). The figures and `correctness_features()` compare the
+mean of the target per group with its overall mean, on an axis in the unit of the
+target (`target_rate` holds that mean); `prediction` is `model.predict(x)`.
+
+```python
+import numpy as np
+from xgboost import XGBRegressor
+
+from mlexplainer import RegressionMLExplainer, RegressionMLPredictor
+
+rng = np.random.default_rng(0)
+y_amount = pd.Series(
+    500 * x_train["income"] - 300 * x_train["tenure"] + rng.normal(0, 50, 1_000),
+    name="amount",
+)
+regressor = XGBRegressor(n_estimators=100, max_depth=3).fit(x_train, y_amount)
+
+reg_explainer = RegressionMLExplainer(regressor, x_train=x_train, y_train=y_amount)
+print(reg_explainer.output_space)  # identity: the SHAP values add up to predict()
+reg_figures = reg_explainer.explain()  # target axis: mean amount, not a percentage
+
+reg_predictor = RegressionMLPredictor(regressor, x_train=x_train)
+reg_result = reg_predictor.predict_with_text_explanation(
+    {"age": 0.5, "income": -1.2, "tenure": 0.3, "balance": 2.0}, language="en"
+)
+print(reg_result["prediction"], reg_result["base_value"], reg_result["contributions"])
+print(reg_result["explanation_text"])
+# e.g. The prediction is -416.342. This prediction is mainly explained by income ...
+```
+
+`output_space` is detected at creation: `"identity"` when `base_value +
+sum(contributions)` equals `model.predict(x)` (squared error), `"log"` when it equals
+its logarithm (Poisson, Tweedie, Gamma objectives), `"raw"` with a warning otherwise.
+A classifier given to a regression class, or a regressor given to a classification
+class, raises a `ValueError`. `mode="llm"` is not available for a regression yet.
 
 ## Monitor a model over time
 
