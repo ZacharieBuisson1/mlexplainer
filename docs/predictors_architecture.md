@@ -11,7 +11,7 @@ This document explains the architecture and design decisions for the **Predictor
 | **Use Case** | Global model analysis & debugging | Production inference |
 | **Input** | Full dataset (x_train, y_train) | Single observation (dict/JSON) |
 | **Output** | Figures & consistency checks | JSON-serializable dict |
-| **Features** | Explicitly provided | Read from the model |
+| **Features** | Read from the model (since 2.0.0) | Read from the model |
 | **Pipeline** | Not supported | Optional preprocessing |
 | **Focus** | Understanding model behavior | Explaining predictions |
 
@@ -21,8 +21,9 @@ This document explains the architecture and design decisions for the **Predictor
 core/_features.py      names, types and categorical cast, shared by both bases
 core/shap.py           compute_shap() -> ShapResult, the only SHAP entry point
 predictors/_base.py    BaseMLPredictor: the whole computation, written once
-predictors/binary.py, predictors/multiclass.py
-                       BinaryMLPredictor, MulticlassMLPredictor: outputs and layout
+predictors/binary.py, predictors/multiclass.py, predictors/regression.py
+                       BinaryMLPredictor, MulticlassMLPredictor, RegressionMLPredictor:
+                       outputs and layout
 interpretation/        TextExplainerTemplate, TextExplainerLLM (experimental): the sentences
 ```
 
@@ -37,6 +38,9 @@ interpretation/        TextExplainerTemplate, TextExplainerLLM (experimental): t
 - `detect_features(model, x_train)`: the names and their types, from the dtypes of
   `x_train` (`split_feature_types`, shared with the explainers): numerical, and
   categorical for `category`, boolean and text features.
+- `cast_numerics(observation, dtypes)`: gives each numeric feature its dtype in
+  `x_train` (`None` becomes NaN; a non-numeric value raises a `ValueError` naming the
+  feature, #110).
 - `cast_categories(observation, categories)`: recodes each `category` feature with
   the categories of `x_train` and returns the values it has never seen.
 
@@ -50,6 +54,10 @@ on top of `compute_shap()` and its `ShapResult`. Subclasses only decide:
   its `predict_proba` column;
 - `_layout`: the shape of the result.
 
+`RegressionMLPredictor` also overrides the `_predictions()` hook (`model.predict`
+instead of `predict_proba`) and the class attributes `_model_task`,
+`_template_class` and `_llm_mode`.
+
 Preparing an observation:
 
 1. a dict becomes a one-row DataFrame; a DataFrame is copied (the caller's object is
@@ -57,8 +65,9 @@ Preparing an observation:
 2. the pipeline, if any, transforms it. Its output columns are read from the
    DataFrame it returns (`pipeline.set_output(transform="pandas")`) or from
    `get_feature_names_out()`, never assumed to follow the model order;
-3. the model features are selected in the model order, and the `category` features
-   are recoded with the categories of `x_train`;
+3. the model features are selected in the model order, the numeric features take
+   their dtype in `x_train`, and the `category` features are recoded with the
+   categories of `x_train`;
 4. an unseen category becomes NaN and follows `on_unknown`: `"warn"` (default,
    `UserWarning`), `"raise"` (`ValueError`) or `"ignore"`. A `category` feature that
    the pipeline turned into NaN while the raw observation held a value is reported
@@ -99,8 +108,12 @@ multilabel, model raises a `ValueError` at construction, and so does a
 }
 ```
 
+`RegressionMLPredictor` returns the flat dict of `BinaryMLPredictor`: `prediction`
+is `model.predict(x)` and `output_space` is `"identity"`, `"log"` or `"raw"`,
+detected at initialization.
+
 `predict_with_text_explanation()` adds `explanation_text` and `top_features` to the
-binary result, and to each entry of `labels`.
+binary and regression results, and to each entry of `labels`.
 
 ## Example Usage
 
@@ -152,8 +165,9 @@ model in that space (decision D7):
   logit of each class for a multiclass one;
 - `"probability"` for scikit-learn forests.
 
-The type `OutputSpace` (`mlexplainer.core.model`) also accepts `"identity"` and
-`"log"`, reserved for regressors (#16). The tests check additivity for every
+Regressors (#16, 2.2.0) add `"identity"` (the SHAP values add up to `predict`) and
+`"log"` (they add up to its logarithm: Poisson, Tweedie, Gamma), plus `"raw"` with a
+`UserWarning` when neither holds (`RegressionOutputSpace`, `mlexplainer.core.model`). The tests check additivity for every
 supported framework, against the raw output computed with the model's own API.
 
 ### Why explicit keywords?
@@ -196,7 +210,6 @@ checks values, not shapes:
 ## Future Enhancements
 
 Potential additions:
-- Support for regression tasks (#16)
 - Batch prediction mode (multiple observations)
 - Async prediction support
 - Custom SHAP explainer types (e.g., KernelExplainer for non-tree models)
@@ -205,4 +218,4 @@ Potential additions:
 ---
 
 **Author**: Zacharie Buisson
-**Date**: October 2024, updated for 2.0.0
+**Date**: October 2024, updated for 2.2.1
