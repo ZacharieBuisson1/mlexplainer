@@ -86,6 +86,10 @@ Loaded models stay in a cache shared by the whole process, which holds at most t
 of them: building a second ``TextExplainerLLM`` with the same model does not load it
 again.
 
+The ``llm`` extra asks for transformers 4.56 or later. The LLM mode is tested every
+week with a real (small) model, on transformers 5 (5.27 in December 2026) and a
+CPU-only torch.
+
 API reference
 -------------
 
