@@ -13,6 +13,41 @@ uv run --project docs/demo streamlit run docs/demo/Welcome.py
 uv run streamlit run Welcome.py
 ```
 
+## Pages
+
+| Page | Shows | Datasets |
+|---|---|---|
+| `Binary_Classification.py` | `BinaryMLExplainer`, `explain()` | titanic, bank |
+| `Binary_Text_Explanation.py` | `BinaryMLPredictor`, `predict_with_text_explanation()` | titanic, bank |
+| `Multiclass_Classification.py` | `MulticlassMLExplainer`, `explain()` | iris |
+| `Multiclass_Text_Explanation.py` | `MulticlassMLPredictor`, `predict_with_text_explanation()` | iris |
+| `Regression.py` | `RegressionMLExplainer`, `explain()`, `output_space` | bike, insurance |
+| `Regression_Text_Explanation.py` | `RegressionMLPredictor`, `predict_with_text_explanation()` (template mode only) | bike, insurance |
+
+## Regression datasets
+
+Both files in `datasets/regression_datasets/` are kept as published; the pages
+make the features readable at loading.
+
+- `day.csv`: **Bike Sharing Dataset**, daily file (731 days, 2011-2012, Capital
+  Bikeshare, Washington D.C.), from the
+  [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset),
+  licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit:
+  Fanaee-T, Hadi, and Gama, Joao, "Event labeling combining ensemble detectors and
+  background knowledge", *Progress in Artificial Intelligence* (2013), pp. 1-15,
+  Springer, doi:[10.1007/s13748-013-0040-3](https://doi.org/10.1007/s13748-013-0040-3).
+  Changes made by the pages, not by the file: `season` and `weathersit` decoded to
+  text (`season` 1 is winter, read from the dates, not "springer" as the UCI Readme
+  says), `yr` to the year, `temp`, `atemp`, `hum` and `windspeed` multiplied back by
+  41, 50, 100 and 67 (°C, °C, %, km/h); `instant`, `dteday`, `casual` and
+  `registered` dropped (`casual + registered = cnt`). Target `cnt`, XGBoost
+  `count:poisson`: SHAP values in log space (`output_space` `"log"`).
+- `insurance.csv`: **Medical Cost Personal Datasets** (1,338 rows), from Brett Lantz,
+  *Machine Learning with R* (Packt), raw file from
+  [stedy/Machine-Learning-with-R-datasets](https://github.com/stedy/Machine-Learning-with-R-datasets).
+  The source states no license. Target `charges` (dollars), XGBoost squared error:
+  SHAP values in dollars (`output_space` `"identity"`).
+
 ## Smoke tests
 
 Every page is driven through its full scenario (dataset, training, explanation)
@@ -53,7 +88,7 @@ which cannot be read from the repository. Checked so far:
 | Check | How | Result |
 |---|---|---|
 | The lock matches `pyproject.toml`, including the `../..` path source | `uv lock --locked --project docs/demo` (also the `demo` CI job) | OK |
-| Every page runs its full scenario | `uv run --locked --group test pytest` in `docs/demo` (also the `demo` CI job) | OK, 16 tests |
+| Every page runs its full scenario | `uv run --locked --group test pytest` in `docs/demo` (also the `demo` CI job) | OK, 28 tests |
 | Files Community Cloud expects next to the entrypoint | `Welcome.py`, `pages/`, `uv.lock`, `pyproject.toml`, `datasets/` are versioned in `docs/demo/` | OK; no `.streamlit/config.toml`, none needed |
 | The public app answers | `https://mlexplainer.streamlit.app/~/+/_stcore/health` | `ok`; the app reports Streamlit 1.68.0 |
 
@@ -69,7 +104,8 @@ deploy logs on [share.streamlit.io](https://share.streamlit.io):
 2. The "Processing dependencies" step of the logs names `uv.lock` (not a
    `requirements.txt` or the root `pyproject.toml`), and installs `mlexplainer` from
    the local path, editable, with no error.
-3. The four pages open, and the binary and multiclass scenarios run to the figures.
+3. The six pages open, and the binary, multiclass and regression scenarios run
+   to the figures.
 
 If step 2 fails, a fallback to try is a `requirements.txt` next to `Welcome.py`,
 exported with `uv export --project docs/demo --no-hashes --frozen` (it lists the

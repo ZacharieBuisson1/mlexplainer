@@ -27,8 +27,9 @@ def main():
 
     - **Binary Classification Explanations**: Detailed SHAP-based explanations for binary classification models
     - **Multiclass Classification Support**: Advanced explanations for multiclass classification tasks
+    - **Regression Support**: SHAP explanations of regressors, in the unit of the target or in log space (Poisson, Tweedie, Gamma)
     - **Text Explanation Generation** ✨ NEW: Natural language explanations powered by SHAP + LLM/Templates
-    - **Single Observation Predictions**: BinaryMLPredictor & MulticlassMLPredictor for production inference
+    - **Single Observation Predictions**: BinaryMLPredictor, MulticlassMLPredictor & RegressionMLPredictor for production inference
     - **Feature Type Handling**: Automatic processing of numerical, categorical, and string features
     - **Visualization Tools**: Rich plotting capabilities for feature-target relationships and SHAP values
     - **Validation Framework**: Built-in interpretation consistency validation
@@ -41,6 +42,7 @@ def main():
     - `compute_shap`: SHAP values of a model, in a fixed layout (`ShapResult`)
     - `BinaryMLExplainer`: Specialized explainer for binary classification
     - `MulticlassMLExplainer`: Specialized explainer for multiclass classification
+    - `RegressionMLExplainer`: Specialized explainer for regression
     
     ### What You Can Do in This Demo
 
@@ -61,20 +63,30 @@ def main():
        - Visualize class-specific feature importance
        - Analyze feature behavior across different labels
 
+    3. **Regression Demo**:
+       - Predict a daily count of bike rentals (Poisson model) or medical charges in dollars
+       - See which space the SHAP values are in: the unit of the target, or the log of a count
+       - Compare the mean of the target with the SHAP values, feature by feature
+
     **💬 Text Explanations (Single Observation Inference)** ✨ NEW
 
-    3. **Binary Text Explanation Demo**:
+    4. **Binary Text Explanation Demo**:
        - Make predictions on individual observations
        - Get SHAP contribution values for each feature
        - Generate natural language explanations (French/English)
        - Choose between Template mode (fast) or LLM mode (intelligent)
        - Understand which features drove a specific prediction
 
-    4. **Multiclass Text Explanation Demo**:
+    5. **Multiclass Text Explanation Demo**:
        - Predict probabilities across multiple classes for one observation
        - Get per-label SHAP contributions and text explanations
        - Compare feature importance across different labels
        - Ideal for production inference with explanations
+
+    6. **Regression Text Explanation Demo**:
+       - Predict a value for one observation, in the unit of the target
+       - Read the base value and the space of the contributions
+       - Generate natural language explanations (French/English, template mode)
     
     ### Getting Started
 
@@ -83,10 +95,12 @@ def main():
     **Classic Explainers (Global Analysis):**
     - **Binary Classification**: Interactive demo with sample binary classification data
     - **Multiclass Classification**: Interactive demo with sample multiclass data
+    - **Regression**: Interactive demo with two regression datasets
 
     **Text Explanations (Inference):** ✨ NEW
     - **Binary Text Explanation**: Make predictions with natural language explanations
     - **Multiclass Text Explanation**: Multi-class predictions with per-label explanations
+    - **Regression Text Explanation**: Predicted values with natural language explanations
 
     Each demo page allows you to:
     - Load and explore sample datasets
@@ -101,7 +115,7 @@ def main():
         """
     💡 **Tips**:
     - **New users**: Start with Binary Classification to understand SHAP basics
-    - **Production use cases**: Check out Binary/Multiclass Text Explanation demos for inference
+    - **Production use cases**: Check out the Text Explanation demos for inference
     - **Advanced users**: Explore Multiclass Classification for complex scenarios
     """
     )
