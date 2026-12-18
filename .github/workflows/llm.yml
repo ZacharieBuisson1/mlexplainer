@@ -1,0 +1,94 @@
+name: LLM (real model)
+
+# The [llm] extra with a real model (#120): tests/test_llm_real.py downloads
+# SmolLM2-135M-Instruct, loads it with the real transformers 5 and generates
+# text. ci.yml never installs the extra (its LLM tests replace from_pretrained),
+# so this is the only place where a model is loaded. Not blocking: it is not a
+# required check, and it blocks neither PRs nor the release. It runs on demand,
+# weekly, and on the PRs that touch the LLM code. A failure here is fixed in a
+# regular PR.
+on:
+  pull_request:
+    paths:
+      - "mlexplainer/interpretation/**"
+      - "tests/test_llm_real.py"
+      - ".github/workflows/llm.yml"
+      - "pyproject.toml"
+  schedule:
+    # Monday, after macos.yml (17 4 * * 1).
+    - cron: "43 5 * * 1"
+  workflow_dispatch:
+
+# PRs: a new push cancels the run in flight. Schedule and manual runs: never.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Opt-in of tests/test_llm_real.py, skipped without it.
+  MLEXPLAINER_LLM_REAL: "1"
+  # The test fails if the installed transformers is not a 5.x.
+  MLEXPLAINER_LLM_TRANSFORMERS_MAJOR: "5"
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+
+jobs:
+  llm:
+    name: Real LLM (ubuntu-latest, py3.12, CPU torch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: "3.12"
+          enable-cache: true
+          # Own cache: torch CPU and transformers are installed by no other job.
+          cache-suffix: llm
+      - name: Lockfile up to date
+        run: uv lock --locked
+      - name: Test group, from the lock
+        run: uv sync --locked --no-default-groups --group test
+      - name: "[llm] extra with a CPU-only torch, at the versions of uv.lock"
+        # `uv sync --extra llm` would install the torch of the lock, which pulls
+        # several GB of CUDA wheels on Linux, and `uv sync` has no torch backend.
+        # So the extra is added with `uv pip`: --torch-backend cpu takes torch
+        # from the PyTorch CPU index (no nvidia-* package), and the constraints
+        # exported from uv.lock keep every version of the lock (torch==X matches
+        # X+cpu). uv.lock is only read: the other jobs are unaffected.
+        # The extra must add no CUDA package (xgboost of the test group already
+        # brings nvidia-nccl on Linux: it is in both lists).
+        run: |
+          gpu_packages() {
+            uv pip list --format freeze | grep -Ei '^(nvidia|cuda|triton)' | sort || true
+          }
+          gpu_packages > "$RUNNER_TEMP/gpu-before.txt"
+          uv export --locked --no-default-groups --group test --extra llm \
+            --no-hashes --no-emit-project --output-file "$RUNNER_TEMP/llm-constraints.txt"
+          uv pip install --torch-backend cpu \
+            --constraints "$RUNNER_TEMP/llm-constraints.txt" -e ".[llm]"
+          gpu_packages > "$RUNNER_TEMP/gpu-after.txt"
+          diff "$RUNNER_TEMP/gpu-before.txt" "$RUNNER_TEMP/gpu-after.txt"
+      - name: Versions (CPU torch, transformers 5)
+        run: |
+          uv run --no-sync python - <<'EOF'
+          import accelerate, torch, transformers
+          print("transformers", transformers.__version__)
+          print("torch", torch.__version__, "cuda", torch.version.cuda)
+          print("accelerate", accelerate.__version__)
+          assert torch.version.cuda is None, "CUDA torch installed, expected CPU"
+          EOF
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/huggingface
+          # MODEL and REVISION of tests/test_llm_real.py.
+          key: huggingface-${{ runner.os }}-HuggingFaceTB-SmolLM2-135M-Instruct-12fd25f77366fa6b3b4b768ec3050bf629380bac
+      - name: Real LLM tests (no coverage threshold)
+        # --no-sync: `uv run` would otherwise sync back to the lock.
+        run: uv run --no-sync pytest -m llm_real -rA
