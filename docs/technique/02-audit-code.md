@@ -1,5 +1,7 @@
 # 02 — Audit du code `mlexplainer`
 
+> **État au 2026-12-18 : tous les constats sont traités.** Bugs : B1 (#40, #42), B2 (#46), B3 (#47), B4 (#54, #53), B5 (#52, #59), B6 (#48), B7 (#45), B8 (#49), B9 (#56, #89, #61), B10 (#50), B11 (#61), B12 (#51), B13 (#62 : un modèle multi-sorties lève un `ValueError`), B14 (#56). Dette : C2 (#53), C1, C3, C4 (#60), C5 (#59), C6, C7 (#61), C8, C9 (#56). Tests : T1 à T4 (#43, puis tests de valeurs avec chaque correctif). Code mort (§3.3) : #58, #60 et #89 → #62. Ce document reste la trace de la 1.0.2 : les chemins de fichiers cités n'existent plus (table de correspondance dans `docs/source/migration.rst`). Vérification des constats non reproduits : [synthèse](README.md) §5.
+
 > Périmètre : le code de `mlexplainer/` (≈3 000 lignes) et `tests/` (≈2 800 lignes), branche `dev`, commit `3075d63`.
 > Ce document ne traite pas l'outillage (uv, CI, versions, pyproject), couvert par `01-modernisation.md`, sauf quand le code lui-même est en cause.
 > Tous les constats marqués **[vérifié]** ont été reproduits avec le venv du projet (Python 3.11.9, shap 0.47.2, pandas 2.3.3, numpy 2.3.3, xgboost 3.0.5, scikit-learn 1.7.2). Les scripts de vérification ne font pas partie du dépôt.
