@@ -92,7 +92,7 @@ mlexplainer.interpretation.BaseTextExplainer.top_features: method (self, contrib
 mlexplainer.interpretation.BaseTextExplainer: class (language: str = 'fr') -> None
 mlexplainer.interpretation.LLMModelCache.clear_cache: method (self) -> None
 mlexplainer.interpretation.LLMModelCache.default: classmethod (cls) -> LLMModelCache
-mlexplainer.interpretation.LLMModelCache.get_model: method (self, model_name: str, *, quantization: str | None = '4bit', trust_remote_code: bool = False, revision: str | None = None, device_map: Any = 'auto', dtype: Any = 'float16') -> tuple[Any, Any]
+mlexplainer.interpretation.LLMModelCache.get_model: method (self, model_name: str, *, quantization: str | None = '4bit', trust_remote_code: bool = False, revision: str | None = None, device_map: Any = 'auto', dtype: Any = None) -> tuple[Any, Any]
 mlexplainer.interpretation.LLMModelCache: class (maxsize: int | None = 2) -> None
 mlexplainer.interpretation.RegressionTextExplainerTemplate.FEATURE_TEMPLATES: attribute dict
 mlexplainer.interpretation.RegressionTextExplainerTemplate.TARGET_PHRASES: attribute dict
@@ -105,7 +105,7 @@ mlexplainer.interpretation.TextExplainerLLM.SYSTEM_PROMPTS: attribute dict
 mlexplainer.interpretation.TextExplainerLLM.USER_PROMPT_TEMPLATES: attribute dict
 mlexplainer.interpretation.TextExplainerLLM.generate_explanation: method (self, prediction: float, *, contributions: dict[str, float], values: dict[str, Any], top_n: int = 3, target_name: str | None = None, output_space: str | None = None, max_new_tokens: int | None = None, temperature: float | None = None) -> str
 mlexplainer.interpretation.TextExplainerLLM.top_features: method (self, contributions: dict[str, float], *, values: dict[str, Any], top_n: int = 3) -> list[dict[str, Any]]
-mlexplainer.interpretation.TextExplainerLLM: class (language: str = 'fr', *, model_name: str = 'Qwen/Qwen2.5-1.5B-Instruct', quantization: str | None = None, max_new_tokens: int = 300, temperature: float = 0.5, trust_remote_code: bool = False, revision: str | None = None, model_cache: LLMModelCache | None = None) -> None
+mlexplainer.interpretation.TextExplainerLLM: class (language: str = 'fr', *, model_name: str = 'Qwen/Qwen2.5-1.5B-Instruct', quantization: str | None = None, max_new_tokens: int = 300, temperature: float = 0.5, trust_remote_code: bool = False, revision: str | None = None, dtype: Any = None, model_cache: LLMModelCache | None = None) -> None
 mlexplainer.interpretation.TextExplainerTemplate.FEATURE_TEMPLATES: attribute dict
 mlexplainer.interpretation.TextExplainerTemplate.TEMPLATES: attribute dict
 mlexplainer.interpretation.TextExplainerTemplate.generate_explanation: method (self, prediction: float, *, contributions: dict[str, float], values: dict[str, Any], top_n: int = 3, target_name: str | None = None, output_space: str | None = None) -> str

@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 from mlexplainer.interpretation._model_cache import (
     LLMModelCache,
     require_llm_extra,
+    validate_dtype,
     validate_quantization,
 )
 from mlexplainer.interpretation.base import BaseTextExplainer
@@ -57,6 +58,8 @@ class TextExplainerLLM(BaseTextExplainer):
         temperature (float): Sampling temperature for generation (0: greedy).
         trust_remote_code (bool): Whether the model repository's own code may run.
         revision (Optional[str]): Git revision of the model repository.
+        dtype (Any): dtype of the weights, or None for the default chosen from
+            the hardware.
         model_cache (LLMModelCache): Cache the model is loaded into.
     """
 
@@ -149,6 +152,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
         temperature: float = 0.5,  # Balanced between coherence and creativity
         trust_remote_code: bool = False,
         revision: str | None = None,
+        dtype: Any = None,
         model_cache: LLMModelCache | None = None,
     ) -> None:
         """Initialize the LLM-based text explainer.
@@ -174,16 +178,25 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
                 default model does not need it.
             revision (Optional[str]): Git revision (branch, tag or commit hash) of
                 the model repository. Default: None (latest).
+            dtype (Any): torch dtype of the weights, or its name ('float32',
+                'bfloat16', ...); with ``quantization='4bit'``, the compute
+                dtype. Default: None, chosen from the hardware when the model is
+                loaded: bfloat16 on a recent CUDA GPU (Ampere and later),
+                float16 on an older one and on Apple silicon (MPS), float32 on
+                CPU. ``'auto'`` is refused: in transformers it means the dtype
+                of the checkpoint, use None or name the dtype.
             model_cache (Optional[LLMModelCache]): Cache to load the model into.
                 Default: None, the process-wide shared cache.
 
         Raises:
             ImportError: If the [llm] extra (transformers, torch) is not
                 installed. The message gives ``pip install 'mlexplainer[llm]'``.
-            ValueError: If language, quantization or temperature is invalid.
+            ValueError: If language, quantization, temperature or dtype is
+                invalid.
         """
         super().__init__(language)
         validate_quantization(quantization)
+        validate_dtype(dtype)
         if temperature < 0:
             raise ValueError(f"temperature must be >= 0, got: {temperature}")
         require_llm_extra()
@@ -194,6 +207,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
         self.temperature = temperature
         self.trust_remote_code = trust_remote_code
         self.revision = revision
+        self.dtype = dtype
         self.model_cache = (
             model_cache if model_cache is not None else LLMModelCache.default()
         )
@@ -250,6 +264,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
             quantization=self.quantization,
             trust_remote_code=self.trust_remote_code,
             revision=self.revision,
+            dtype=self.dtype,
         )
 
         try:

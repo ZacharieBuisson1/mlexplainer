@@ -96,10 +96,12 @@ What is logged
        groups frozen on the training data.
    * - ``mlexplainer.interpretation._model_cache``
      - INFO
-     - An LLM loaded, and the time it took.
+     - An LLM loaded (with its quantization, revision and dtype), and the time it
+       took.
    * - ``mlexplainer.interpretation._model_cache``
      - DEBUG
-     - An LLM taken from the cache, or evicted from it.
+     - The dtype chosen from the hardware when none is given; an LLM taken from
+       the cache, or evicted from it.
 
 The messages are meant for a person reading them, not for a program: their wording
 may change in any version.

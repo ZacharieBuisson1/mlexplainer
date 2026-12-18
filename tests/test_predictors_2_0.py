@@ -521,7 +521,12 @@ def fake_transformers(monkeypatch) -> Iterator[SimpleNamespace]:
     """Stand-ins for torch and transformers: the external LLM stack only."""
     torch: Any = types.ModuleType("torch")
     torch.float16 = "torch.float16"
+    torch.bfloat16 = "torch.bfloat16"
+    torch.float32 = "torch.float32"
     torch.Tensor = type("Tensor", (), {})
+    # A CPU-only machine.
+    torch.cuda = SimpleNamespace(is_available=lambda: False)
+    torch.backends = SimpleNamespace(mps=SimpleNamespace(is_available=lambda: False))
     transformers: Any = types.ModuleType("transformers")
     model = MagicMock(name="model")
     model.device = "cpu"

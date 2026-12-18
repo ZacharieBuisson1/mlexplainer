@@ -1,9 +1,10 @@
-"""The LLM path with the real transformers, offline (#125).
+"""The LLM path with the real transformers, offline (#125, #126).
 
 A tiny tokenizer and a tiny randomly initialised Llama are built here and
 saved to a temporary directory: nothing is downloaded, and our code loads them
 with the real ``from_pretrained`` and the real ``generate``. The generated text
-is noise; only the tokens given to the model are checked.
+is noise; only the tokens given to the model and the loading options are
+checked.
 
 Needs the ``[llm]`` extra (marker ``llm``): skipped without it, run by
 ``.github/workflows/llm.yml``.
@@ -15,6 +16,7 @@ from typing import Any
 import pytest
 
 from mlexplainer.interpretation import LLMModelCache, TextExplainerLLM
+from mlexplainer.interpretation._model_cache import default_dtype
 
 pytestmark = pytest.mark.llm
 
@@ -157,3 +159,28 @@ def test_125_le_modele_recoit_un_seul_bos(tiny_model):
         assert prompt.count(loaded.bos_token_id) == 1
     else:
         assert prompt[0] == loaded.convert_tokens_to_ids("<|im_start|>")
+
+
+# ---- dtype (#126) -----------------------------------------------------------------
+
+
+def test_126_charge_dans_le_dtype_par_defaut_du_materiel(tiny_model):
+    path, _ = tiny_model
+    cache = LLMModelCache(maxsize=None)
+    model, _ = cache.get_model(path, quantization=None)
+    expected = default_dtype("auto")
+    assert model.dtype == getattr(torch, expected)
+    if torch.cuda.is_available():
+        assert expected in ("bfloat16", "float16")
+    elif torch.backends.mps.is_available():
+        assert (model.device.type, expected) == ("mps", "float16")
+    else:
+        assert (model.device.type, expected) == ("cpu", "float32")
+
+    # An explicit dtype wins, in its own cache entry.
+    other = "bfloat16" if expected != "bfloat16" else "float32"
+    explicit, _ = cache.get_model(path, quantization=None, dtype=other)
+    assert explicit.dtype == getattr(torch, other)
+    assert len(cache) == 2
+    again, _ = cache.get_model(path, quantization=None, dtype=getattr(torch, expected))
+    assert again is model

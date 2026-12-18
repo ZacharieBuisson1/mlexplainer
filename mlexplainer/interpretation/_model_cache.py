@@ -16,6 +16,16 @@ from typing import Any
 LLM_INSTALL_HINT = "pip install 'mlexplainer[llm]'"
 QUANTIZATIONS = (None, "4bit", "8bit")
 
+# Device maps that let accelerate place the model on the best device it finds.
+_AUTO_DEVICE_MAPS = ("auto", "balanced", "balanced_low_0", "sequential")
+# Default dtype on Apple silicon (MPS), measured on an M3 Max, greedy decoding,
+# transformers 5.27, torch 2.15 (#126). Qwen2.5-1.5B (the default model):
+# float16 generates 1.6 times faster than float32 (70 against 43 tokens/s) with
+# the same tokens over 138 generated; bfloat16 is as fast but leaves the float32
+# text earlier. SmolLM2-135M: all three give the same text, float16 is 7 %
+# faster. float16 also halves the memory of float32.
+_MPS_DTYPE = "float16"
+
 _CacheKey = tuple[str, str | None, bool, str | None, str, str]
 
 _logger = logging.getLogger(__name__)
@@ -54,6 +64,90 @@ def require_llm_extra() -> None:
         )
 
 
+def validate_dtype(dtype: Any) -> None:
+    """Check a dtype setting before anything is loaded.
+
+    Raises:
+        ValueError: If dtype is ``"auto"``. In transformers, ``"auto"`` means
+            the dtype of the checkpoint; in mlexplainer the hardware default is
+            ``None``, so the ambiguous value is refused.
+    """
+    if isinstance(dtype, str) and dtype == "auto":
+        raise ValueError(
+            "dtype='auto' is not supported: use dtype=None for the default chosen "
+            "from the hardware (bfloat16 or float16 on CUDA, float32 on CPU), or "
+            "name a dtype, e.g. dtype='bfloat16'."
+        )
+
+
+def _device_type(torch: Any, device_map: Any) -> str:
+    """Type of the device the model runs on: ``"cuda"``, ``"mps"``, ``"cpu"``...
+
+    An automatic device map ("auto", "balanced"...) uses the best device
+    available, as accelerate does: CUDA, then MPS, then the CPU. ``None`` loads
+    on the CPU. An explicit map is read: a model spread over a GPU and the CPU
+    computes on the GPU.
+    """
+    if device_map is None:
+        return "cpu"
+    if isinstance(device_map, str) and device_map in _AUTO_DEVICE_MAPS:
+        if torch.cuda.is_available():
+            return "cuda"
+        if torch.backends.mps.is_available():
+            return "mps"
+        return "cpu"
+    placements = (
+        list(device_map.values()) if isinstance(device_map, dict) else [device_map]
+    )
+    types = {
+        # An integer is a CUDA device index; "cuda:0" and torch.device("cuda:0")
+        # both give "cuda".
+        "cuda" if isinstance(place, int) else str(place).split(":")[0]
+        for place in placements
+    }
+    if "cuda" in types:
+        return "cuda"
+    if len(types) == 1:
+        return types.pop()
+    return "cpu"
+
+
+def default_dtype(device_map: Any = "auto") -> str:
+    """Name of the dtype mlexplainer loads a model in when none is given.
+
+    - CUDA: ``bfloat16`` on a GPU that computes in it natively (compute
+      capability 8 or more: Ampere and later), else ``float16``.
+    - MPS (Apple silicon): ``float16``.
+    - CPU, and any other device: ``float32``. Half precision is slow on a CPU,
+      and some of its operations are missing there.
+
+    Args:
+        device_map (Any): The ``device_map`` the model is loaded with. Default:
+            ``"auto"``, the best device available.
+
+    Returns:
+        str: The name of a torch dtype, e.g. ``"float32"``.
+
+    Raises:
+        ImportError: If the [llm] extra is not installed.
+    """
+    require_llm_extra()
+    import torch
+
+    device = _device_type(torch, device_map)
+    if device == "cuda":
+        major, _ = torch.cuda.get_device_capability()
+        return "bfloat16" if major >= 8 else "float16"
+    if device == "mps":
+        return _MPS_DTYPE
+    return "float32"
+
+
+def _dtype_name(dtype: Any) -> str:
+    """Name of a dtype given by name or as a torch dtype: the same in the key."""
+    return str(dtype).removeprefix("torch.")
+
+
 def validate_quantization(quantization: str | None) -> None:
     """Check a quantization setting.
 
@@ -72,7 +166,10 @@ class LLMModelCache:
     Loading a model takes seconds and gigabytes of memory, so a model is loaded
     once per set of loading parameters and reused. The cache key holds *all*
     of them (model name, quantization, ``trust_remote_code``, revision,
-    ``device_map``, dtype): changing one loads a separate entry.
+    ``device_map``, dtype): changing one loads a separate entry. The dtype in
+    the key is the one the model is loaded in: the default (``dtype=None``)
+    shares the entry of the dtype it resolves to, and ``"float16"`` the entry of
+    ``torch.float16``.
 
     Concurrent requests for the same key load the model once: the other threads
     wait for it, then share it. Different keys load in parallel. Beyond
@@ -124,7 +221,7 @@ class LLMModelCache:
         trust_remote_code: bool = False,
         revision: str | None = None,
         device_map: Any = "auto",
-        dtype: Any = "float16",
+        dtype: Any = None,
     ) -> tuple[Any, Any]:
         """Get or load a model and its tokenizer.
 
@@ -144,25 +241,38 @@ class LLMModelCache:
             device_map (Any): Passed to ``from_pretrained``. Default: 'auto'.
             dtype (Any): torch dtype, or its name ('float16', 'bfloat16', ...),
                 for full precision weights and the 4-bit compute dtype.
-                Default: 'float16'.
+                Default: None, chosen from the hardware: bfloat16 (or float16
+                on a GPU older than Ampere) on CUDA, float16 on Apple silicon
+                (MPS), float32 on CPU. ``"auto"`` is refused: in
+                transformers it means the dtype of the checkpoint.
 
         Returns:
             Tuple: (model, tokenizer)
 
         Raises:
-            ValueError: If quantization is not '4bit', '8bit' or None.
+            ValueError: If quantization is not '4bit', '8bit' or None, or if
+                dtype is ``"auto"``.
             ImportError: If the [llm] extra is not installed, or if quantization
                 is requested without bitsandbytes.
             RuntimeError: If model loading fails.
         """
         validate_quantization(quantization)
+        validate_dtype(dtype)
+        if dtype is None:
+            dtype = default_dtype(device_map)
+            _logger.debug(
+                "LLM %r: dtype %s, the default for device_map=%r on this machine",
+                model_name,
+                dtype,
+                device_map,
+            )
         key: _CacheKey = (
             model_name,
             quantization,
             bool(trust_remote_code),
             revision,
             repr(device_map),
-            repr(dtype),
+            _dtype_name(dtype),
         )
 
         cached = self._lookup(key)
@@ -181,10 +291,12 @@ class LLMModelCache:
                 )
                 return cached
             _logger.info(
-                "Loading LLM %r (quantization=%s, revision=%s): not in the cache",
+                "Loading LLM %r (quantization=%s, revision=%s, dtype=%s): "
+                "not in the cache",
                 model_name,
                 quantization,
                 revision,
+                _dtype_name(dtype),
             )
             start = time.perf_counter()
             try:
