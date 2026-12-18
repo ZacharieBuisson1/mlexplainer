@@ -148,7 +148,7 @@ Liste d'origine, reprise point par point le 2026-12-18 sur `main` (2.2.1). Statu
 
 | Point | Statut | Preuve |
 |---|---|---|
-| Statut « preview » de `uv audit` dans uv 0.13 (01 §Sources) | **Résolu : toujours en preview**, le drapeau reste nécessaire | Le job `audit` installe le dernier uv (`setup-uv` sans `version`) : uv 0.14.0 au run du 2026-12-18. `uv audit --locked` sans drapeau affiche, avec uv 0.13.17 comme avec 0.14.0, « `uv audit` is experimental and may change without warning ». `--preview-features audit-command` ne fait que taire cet avertissement |
+| Statut « preview » de `uv audit` dans uv 0.13 (01 §Sources) | **Résolu : toujours en preview**, le drapeau reste nécessaire | Le job `audit` installait le dernier uv (`setup-uv` sans `version`) : uv 0.14.0 au run du 2026-12-18 ; depuis, uv est épinglé en 0.14.0 dans tous les workflows (CLAUDE.md, « Gestionnaire de paquets »). `uv audit --locked` sans drapeau affiche, avec uv 0.13.17 comme avec 0.14.0, « `uv audit` is experimental and may change without warning ». `--preview-features audit-command` ne fait que taire cet avertissement |
 | `versioning-strategy: lockfile-only` pour l'écosystème Dependabot `uv` (01 §3.5) | **Résolu** (configuration) | `.github/dependabot.yml` (#57) : `lockfile-only` sur les deux entrées `uv` (racine et `docs/demo`), avec un délai de 7 jours ; l'écosystème `uv` l'accepte depuis dependabot-core#12162. Aucune PR Dependabot n'a encore été ouverte : le comportement réel se lira sur la première |
 | Échec réel de Poetry 1.7.1 face au lock 2.1 (01-B6) | **Sans objet** | Poetry est retiré en 1.1.0 (#42) : uv seul, `uv.lock` versionné |
 

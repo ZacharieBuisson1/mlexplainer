@@ -5,8 +5,8 @@
     // The uv cache and the workspace are on different filesystems: no hardlinks.
     "UV_LINK_MODE": "copy"
   },
-  // Same uv as the CI and the build backend (uv_build<0.14).
-  "onCreateCommand": "pipx install uv==0.13.17",
+  // Same uv as the CI: the version pinned in the workflows (see CLAUDE.md).
+  "onCreateCommand": "pipx install uv==0.14.0",
   "customizations": {
     "codespaces": {
       "openFiles": [

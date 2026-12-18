@@ -73,6 +73,9 @@ dev = [
 
 [tool.uv]
 default-groups = ["dev"]
+# No `required-version`: Dependabot runs its own uv (0.13.7 in 2026-12) and fails
+# every update when it does not match (dependabot-core#13199). The uv version is
+# pinned in the workflows (`version:` of setup-uv), see CLAUDE.md.
 
 [build-system]
 requires = ["uv_build>=0.13.17,<0.14"]

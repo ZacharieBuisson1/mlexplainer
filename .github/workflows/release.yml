@@ -39,6 +39,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
+          version: "0.14.0"
           python-version: "3.12"
       - name: Tag matches the version in pyproject.toml
         # Fails before any build or upload: a 1.1.0 tag on a 1.0.9 pyproject

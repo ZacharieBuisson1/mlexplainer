@@ -158,6 +158,27 @@ dev, souvent dans un script ou un serveur et pas dans un notebook.
 - **Bornes basses testées, jamais de borne haute** sur les dépendances runtime. Pourquoi :
   les plafonds `pandas<3` et `shap<0.48` de la 1.0.x ont bloqué les utilisateurs. Une
   borne basse se remonte seulement si le job `test-lowest` l'exige.
+- **Version de uv épinglée : 0.14.0.** La CI l'installe par l'entrée `version:` de
+  `astral-sh/setup-uv`, dans chaque job de `ci.yml`, `release.yml` et `macos.yml` ;
+  `.pre-commit-config.yaml` (hook `uv-lock`) a le même `rev`, et
+  `.devcontainer/devcontainer.json` installe la même version. Pourquoi : sans
+  `version:`, setup-uv prend le dernier uv, et une nouvelle version peut changer le
+  lock ou les vérifications sans aucun commit de notre part.
+  - En local, même version, quel que soit le uv installé :
+    `env -u VIRTUAL_ENV uvx uv@0.14.0 <commande>` (par exemple
+    `env -u VIRTUAL_ENV uvx uv@0.14.0 run pytest`).
+  - Monter uv : une PR `ci:` qui change ensemble les neuf `version:` des workflows,
+    le `rev` de pre-commit et le devcontainer, et dont la CI est verte. Remonter aussi la borne de
+    `uv_build` (`[build-system]`) si la nouvelle version la dépasse et que `uv build`
+    s'en plaint.
+  - Dependabot ne monte **pas** cette entrée : l'écosystème `github-actions` ne met à
+    jour que le SHA de l'action (dependabot-core#15550, ouvert). La montée est
+    manuelle, après une release de uv (`gh release list -R astral-sh/uv`).
+  - Pas de `required-version` dans `[tool.uv]` (racine ni démo), bien qu'elle ne
+    s'impose qu'à uv travaillant sur le projet, jamais à un `pip install` : le
+    updater de Dependabot exécute son propre uv (0.13.7 en 2026-12) et échoue sur
+    toute version différente (dependabot-core#13199, ouvert), et Streamlit Community
+    Cloud installe la démo avec le sien.
 - Environnements :
 
 ```bash
@@ -231,7 +252,8 @@ Une tâche n'est **pas terminée** tant que la CI n'est pas verte. La CI lance d
 plus larges que celles qu'on tape à la main, et c'est là que ça casse.
 
 **Avant de pousser, rejouer les commandes exactes de `.github/workflows/ci.yml`**, sans
-restreindre les chemins :
+restreindre les chemins, avec le uv épinglé (préfixer chaque `uv` ci-dessous par
+`env -u VIRTUAL_ENV uvx uv@0.14.0`, voir « Gestionnaire de paquets ») :
 
 ```bash
 uv lock --locked                  # le lock correspond au pyproject
