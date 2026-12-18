@@ -35,6 +35,41 @@ scikit-learn gradient boosting), ``"probability"`` for scikit-learn random fores
 ``base_value + sum(contributions)`` equals the raw output of the model in that
 unit.
 
+**Output.** ``predict_with_contributions()`` returns, for a binary model:
+
+.. code-block:: json
+
+   {
+       "prediction": 0.78,
+       "base_value": -0.0204,
+       "output_space": "log_odds",
+       "contributions": {"age": 0.15, "income": 0.21, "education": -0.03},
+       "values_before_processing": {"age": 35, "income": 50000, "education": "Bachelor"},
+       "values_after_processing": {"age": 35, "income": 50000, "education": "Bachelor"}
+   }
+
+``prediction`` is the probability of ``model.classes_[1]``. A multiclass model
+gives one such entry per class under ``labels`` (the softmax logit of each class
+for boosting models), and the observation once:
+
+.. code-block:: json
+
+   {
+       "labels": {
+           "Class_A": {"prediction": 0.78, "base_value": -1.0986,
+                       "output_space": "log_odds",
+                       "contributions": {"age": 0.15, "income": 0.21}},
+           "Class_B": {"prediction": 0.22, "base_value": -0.4055,
+                       "output_space": "log_odds",
+                       "contributions": {"age": -0.05, "income": 0.10}}
+       },
+       "values_before_processing": {"age": 35, "income": 50000},
+       "values_after_processing": {"age": 35, "income": 50000}
+   }
+
+``predict_with_text_explanation()`` adds ``explanation_text`` and ``top_features``
+to the binary and regression results, and to each entry of ``labels``.
+
 **Unseen categories.** A ``category`` feature of ``x_train`` is recoded with the
 categories of training, whatever the dtype of the observation. A value absent from
 them reaches the model as a missing value, and ``on_unknown`` decides what else

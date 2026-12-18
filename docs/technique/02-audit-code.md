@@ -394,7 +394,7 @@ mlexplainer/
 - **D1 — Affichage** : `explain()` renvoie-t-il des figures sans appeler `plt.show()` ? Faut-il supprimer `demo_mode` ? (Recommandé : oui aux deux. Seule la démo Streamlit est impactée.)
 - **D2 — Nommage « Multilabel »** : les classes traitent du **multiclasse**. Faut-il renommer en `MulticlassMLExplainer`/`MulticlassMLPredictor` avec des alias dépréciés, ou implémenter le vrai multilabel (multi-sorties, `OneVsRestClassifier`) ? (Recommandé : renommer, et laisser le vrai multilabel hors périmètre.)
 - **D3 — Sortie des predictors** :
-  - Réintroduire `base_value` et préciser l'unité des contributions (log-odds ou probabilité) ? Cela contredit `docs/predictors_architecture.md` (« Why Not Include `base_value`? »), mais c'est indispensable pour tester et pour un texte juste.
+  - Réintroduire `base_value` et préciser l'unité des contributions (log-odds ou probabilité) ? Cela contredit `docs/predictors_architecture.md` (devenu [predictors_architecture.md](predictors_architecture.md) ; « Why Not Include `base_value`? »), mais c'est indispensable pour tester et pour un texte juste.
   - En multiclasse, sortir les labels de la racine (`{"labels": {...}, "values_before_processing": ...}`) pour éviter le mélange labels/métadonnées ? (Rupture d'API.)
 - **D4 — `correctness_features()`** :
   - Retourner un `DataFrame` (ou une dataclass) plutôt que des listes de tuples hétérogènes ?
@@ -409,7 +409,7 @@ mlexplainer/
 
 | Affirmation (CLAUDE.md / README) | Réalité |
 |---|---|
-| `ShapWrapper.calculate_single()` « NEW » | N'existe pas. `docs/predictors_architecture.md` explique même qu'elle a été écartée |
+| `ShapWrapper.calculate_single()` « NEW » | N'existe pas. `docs/predictors_architecture.md` (devenu [predictors_architecture.md](predictors_architecture.md)) explique même qu'elle a été écartée |
 | `ShapWrapper` « Handles SHAP value computation **and caching** » | Aucun cache |
 | Predictor : retourne `base_value`, `contributions_pct`, `contributions_cumsum` | Retourne `prediction`, `contributions`, `values_before_processing`, `values_after_processing` (ces champs ont été retirés volontairement, d'après `predictors_architecture.md`) |
 | Exemple predictor : `'contributions': {'age': 0.15, …}` additif jusqu'à la probabilité | Les contributions sont en log-odds pour XGBoost/LightGBM et en probabilité pour scikit-learn (B9) |

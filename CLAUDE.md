@@ -141,7 +141,9 @@ dev, souvent dans un script ou un serveur et pas dans un notebook.
 - Audit 2026, terminé (1.0.3 à 2.2.1) : `docs/technique/` (synthèse `README.md`, avec
   l'état final et les points encore ouverts, puis `01-modernisation.md`,
   `02-audit-code.md` et `03-evolutions.md`, gardés comme trace). Epic #64 et décisions
-  d'architecture #63, fermées.
+  d'architecture #63, fermées. Les notes de conception hors Sphinx
+  (`predictors_architecture.md`, `text_explanation_feature.md`, et le rapport SLM de
+  janvier 2025) y vivent aussi, chacune avec un bandeau d'état.
 - Doc utilisateur : `README.md` et `docs/source/` (Sphinx, publiée sur Read the Docs).
 
 ## Gestionnaire de paquets
@@ -550,6 +552,9 @@ code ; ne pas en introduire de nouvelle.
   ci-dessus ; Read the Docs construit à partir de `.readthedocs.yaml`.
 - Démo Streamlit, projet uv dédié dans `docs/demo/` :
   `uv run --project docs/demo streamlit run docs/demo/Welcome.py`.
+- Pas de note Markdown à la racine de `docs/` : ce qui sert à l'utilisateur va dans
+  `docs/source/`, le contexte de conception dans `docs/technique/`, avec en tête un
+  bandeau d'état (date, ce qui est encore vrai, où est la doc à jour).
 - Une modification d'architecture ou de commande met à jour ce fichier dans la même PR.
 
 ## Release

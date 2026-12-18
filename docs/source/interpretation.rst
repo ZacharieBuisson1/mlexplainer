@@ -36,6 +36,55 @@ unknown option raises a ``TypeError`` (1.x ignored it). To write your own text
 explainer, subclass :class:`~mlexplainer.interpretation.BaseTextExplainer` and
 implement ``generate_explanation()`` with the same signature.
 
+Choosing a mode
+---------------
+
+* **Template**: instant, deterministic, no extra dependency. Suited to production
+  APIs and batch processing, and to features whose names are already readable or
+  are given readable names with ``feature_name_mapping``.
+* **LLM**: a few seconds per explanation once the model is loaded; the first use
+  downloads the model (about 3 GB for the default one) and loading it takes up to a
+  minute. Suited to interactive dashboards and reports, and to technical feature
+  names: the prompt asks the model to rewrite a name only when its meaning is
+  obvious (``NumOfProducts`` becomes "number of products") and to keep an ambiguous
+  one as it is. ``feature_name_mapping`` applies to both modes.
+
+LLM options
+-----------
+
+The default model is ``Qwen/Qwen2.5-1.5B-Instruct``, chosen for its French and
+English and its speed among small instruction models. ``TextExplainerLLM`` takes,
+after ``language``, keyword-only options:
+
+* ``model_name``: any Hugging Face causal language model with a chat template;
+* ``quantization``: ``None`` (default, full precision), ``"4bit"`` or ``"8bit"``.
+  Quantization relies on bitsandbytes, available on Linux only: keep ``None`` on
+  macOS and Windows, where a smaller model (``Qwen/Qwen2.5-0.5B-Instruct``) is
+  faster;
+* ``temperature`` (default 0.5): ``0`` makes the text reproducible;
+* ``max_new_tokens`` (default 300): upper bound on the length of the text;
+* ``trust_remote_code`` (default ``False``) and ``revision``: see the security
+  note of :class:`~mlexplainer.interpretation.LLMModelCache`.
+
+.. code-block:: python
+
+   from mlexplainer.interpretation import LLMModelCache, TextExplainerLLM
+
+   explainer = TextExplainerLLM(
+       "en", model_name="Qwen/Qwen2.5-0.5B-Instruct", temperature=0.0
+   )
+   text = explainer.generate_explanation(
+       0.78,
+       contributions={"age": 0.31, "income": -0.12},
+       values={"age": 42, "income": 31000},
+       target_name="churn",
+   )
+   LLMModelCache.default().clear_cache()  # free the memory of the loaded models
+
+Loaded models stay in a cache shared by the whole process, which holds at most two
+of them: building a second ``TextExplainerLLM`` with the same model does not load it
+again.
+
 API reference
 -------------
 

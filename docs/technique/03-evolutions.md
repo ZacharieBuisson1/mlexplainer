@@ -110,7 +110,7 @@ L'API proposée est `shap_drift(reference: ShapResult, current: ShapResult, *, n
 
 **#58 (documentation et hygiène).** État vérifié dans le code :
 
-- **Livré** : README, `installation.rst` en uv, `automodule` des predictors et de `interpretation`, `_static`, démo en projet uv avec le job CI `demo`, devcontainer 3.12 et uv, LIME et `ROOT_DIR_MODULE` supprimés, CLAUDE.md réécrit, `docs/text_explanation_feature.md` corrigé.
+- **Livré** : README, `installation.rst` en uv, `automodule` des predictors et de `interpretation`, `_static`, démo en projet uv avec le job CI `demo`, devcontainer 3.12 et uv, LIME et `ROOT_DIR_MODULE` supprimés, CLAUDE.md réécrit, `docs/text_explanation_feature.md` corrigé (déplacé depuis dans [text_explanation_feature.md](text_explanation_feature.md)).
 - **Reste** :
   - docstrings et `-W` → #86 ;
   - `string_features` et `utils.get_index`, qui sont publics → dépréciation dans #89 ;
