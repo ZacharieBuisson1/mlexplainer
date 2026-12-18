@@ -17,8 +17,8 @@ installed transformers (the workflow sets it).
 The model is SmolLM2-135M-Instruct: Apache 2.0, not gated, about 270 MB of
 weights, a standard Llama architecture (no ``trust_remote_code``) and a chat
 template. Its answers are poor, and that is fine: only stable properties are
-checked (a clean, non-empty string, greedy decoding reproducible, the cache),
-never the generated content.
+checked (a clean, non-empty string, greedy decoding reproducible, the cache,
+the prompt tokens), never the generated content.
 """
 
 import functools
@@ -206,6 +206,29 @@ def test_120_predictor_mode_llm_de_bout_en_bout(monkeypatch):
     assert total == pytest.approx(margin, abs=1e-4)
     assert len(result["top_features"]) == 3
     assert len(LLMModelCache.default()) == 1
+
+
+def test_125_prompt_sans_jeton_special_ajoute():
+    """The real tokenizer: the prompt holds the special tokens of the template only.
+
+    SmolLM2 has no BOS added by its tokenizer (its BOS is ``<|im_start|>``,
+    written by the template at each turn): it must stay so, not get one more.
+    """
+    _, tokenizer = LLMModelCache.default().get_model(
+        MODEL, quantization=None, revision=REVISION
+    )
+    messages = [
+        {"role": "system", "content": "Explain."},
+        {"role": "user", "content": "Why?"},
+    ]
+    ids = TextExplainerLLM._encode_prompt(tokenizer, messages)["input_ids"][0]
+    ids = ids.tolist()
+    text = tokenizer.apply_chat_template(
+        messages, tokenize=False, add_generation_prompt=True
+    )
+    assert ids == tokenizer(text, add_special_tokens=False)["input_ids"]
+    assert ids.count(tokenizer.bos_token_id) == text.count(tokenizer.bos_token)
+    assert ids[:2] != [tokenizer.bos_token_id] * 2
 
 
 def test_120_trust_remote_code_refuse_par_defaut(tmp_path: Path):

@@ -528,8 +528,7 @@ def fake_transformers(monkeypatch) -> Iterator[SimpleNamespace]:
     model.generate.return_value = [list(range(8))]
     tokenizer = MagicMock(name="tokenizer")
     tokenizer.pad_token = "<pad>"
-    tokenizer.apply_chat_template.return_value = "PROMPT"
-    tokenizer.return_value = _FakeInputs()
+    tokenizer.apply_chat_template.return_value = _FakeInputs()
     tokenizer.decode.return_value = "The probability of churn is 50%."
     transformers.AutoModelForCausalLM = MagicMock()
     transformers.AutoModelForCausalLM.from_pretrained.return_value = model

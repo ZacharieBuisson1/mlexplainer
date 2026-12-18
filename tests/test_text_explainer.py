@@ -387,8 +387,7 @@ def _make_tokenizer(answer="La probabilité de churn est de 78%."):
     tokenizer.pad_token = None
     tokenizer.eos_token = "<eos>"
     tokenizer.eos_token_id = 2
-    tokenizer.apply_chat_template.return_value = "PROMPT"
-    tokenizer.return_value = _FakeInputs()
+    tokenizer.apply_chat_template.return_value = _FakeInputs()
     tokenizer.decode.return_value = answer
     return tokenizer
 
@@ -603,6 +602,11 @@ def test_generate_explanation_end_to_end(fake_llm):
     assert list(decoded) == [PROMPT_LENGTH, PROMPT_LENGTH + 1, PROMPT_LENGTH + 2]
     messages = fake_llm.tokenizer.apply_chat_template.call_args.args[0]
     assert [m["role"] for m in messages] == ["system", "user"]
+    # The tokenizer tokenizes the template itself (#125): no text step.
+    template_kwargs = fake_llm.tokenizer.apply_chat_template.call_args.kwargs
+    assert template_kwargs["tokenize"] is True
+    assert template_kwargs["return_dict"] is True
+    fake_llm.tokenizer.assert_not_called()
     kwargs = fake_llm.model.generate.call_args.kwargs
     assert kwargs["do_sample"] is True
     assert kwargs["temperature"] == 0.5

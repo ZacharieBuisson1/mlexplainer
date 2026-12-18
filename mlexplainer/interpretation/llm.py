@@ -257,10 +257,7 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ]
-            text = tokenizer.apply_chat_template(
-                messages, tokenize=False, add_generation_prompt=True
-            )
-            inputs = tokenizer([text], return_tensors="pt").to(model.device)
+            inputs = self._encode_prompt(tokenizer, messages).to(model.device)
 
             # temperature=0 means greedy decoding; transformers warns when a
             # temperature is passed without sampling, so it is only sent then.
@@ -285,6 +282,24 @@ Reformulation examples (REFORMULATE ONLY IF OBVIOUS):
             raise RuntimeError(f"LLM generation failed: {e!s}") from e
 
         return self._clean_output(raw)
+
+    @staticmethod
+    def _encode_prompt(tokenizer: Any, messages: list[dict[str, str]]) -> Any:
+        """Token ids of the chat prompt, ready for ``model.generate(**inputs)``.
+
+        The chat template is tokenized by the tokenizer itself, which adds no
+        special token of its own: the template already writes the ones the
+        model expects. Rendering the template as text, then tokenizing that text
+        with the default ``add_special_tokens=True``, doubled the BOS token of
+        the models whose template starts with it (Llama 3, Gemma).
+        """
+        return tokenizer.apply_chat_template(
+            messages,
+            add_generation_prompt=True,
+            tokenize=True,
+            return_dict=True,
+            return_tensors="pt",
+        )
 
     def _build_prompts(
         self,
