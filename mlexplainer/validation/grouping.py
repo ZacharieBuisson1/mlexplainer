@@ -3,17 +3,18 @@
 The explainers draw (``explain()``) and check (``correctness_features()``) a
 numerical feature group by group, with the groups of :func:`assign_groups`.
 :func:`group_bounds` returns the bounds of these groups, to cut other data (a
-test set) the same way.
+test set) the same way; the explainers do it with :func:`freeze_groups`.
 """
 
 from numbers import Integral
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from numpy import (
     arange,
     array,
     asarray,
     bincount,
+    full,
     inf,
     isnan,
     nan,
@@ -278,3 +279,103 @@ def assign_groups(
         return x.copy(), None
     used_q = _resolve_q(x, q)
     return _cut(x, _upper_bounds(x, used_q)), used_q
+
+
+class FrozenGroups(NamedTuple):
+    """Groups of a numerical feature, fixed on a reference dataset (#33).
+
+    Built by :func:`freeze_groups` on the training data, they cut any other
+    dataset the same way: the groups of a test set are those of the training
+    set, so that their results can be compared group by group.
+    """
+
+    #: Upper bound of each group of the reference, sorted: the upper bound of
+    #: its interval (``inf`` for the last one), or its value when the feature
+    #: is grouped value by value. Only the groups that hold reference values.
+    upper: ndarray
+    #: Number of quantiles, as returned by :func:`assign_groups`; None when the
+    #: feature is grouped value by value.
+    q: int | None
+    #: Smallest and largest non-missing values of the reference (NaN if none).
+    minimum: float
+    maximum: float
+    #: Whether the reference has missing values: then a missing group exists.
+    has_missing: bool
+
+    def positions(self, x: Series) -> ndarray:
+        """Index in :attr:`upper` of the group of every value of x.
+
+        A value goes to the first group whose upper bound is greater than or
+        equal to it; values beyond the last bound go to the last group, values
+        below the first one to the first group. Missing values get NaN.
+
+        Args:
+            x (Series): Values of the feature, on any dataset.
+
+        Returns:
+            ndarray: Float positions, aligned on x.
+        """
+        values = x.to_numpy(dtype=float, na_value=nan)
+        positions = full(values.shape, nan)
+        if self.upper.size > 0:
+            # the last group also takes the values beyond the reference
+            bounds = array([*self.upper[:-1], inf])
+            observed = ~isnan(values)
+            positions[observed] = searchsorted(bounds, values[observed], side="left")
+        return positions
+
+    def groups(self, x: Series) -> Series:
+        """Group of every value of x, as :func:`assign_groups` labels it.
+
+        Args:
+            x (Series): Values of the feature, on any dataset.
+
+        Returns:
+            Series: Upper bound of the group of each value (see :attr:`upper`),
+            NaN for a missing value, aligned on x. On the reference, the groups
+            of ``assign_groups(reference, q=q)``, as floats.
+        """
+        positions = self.positions(x)
+        observed = ~isnan(positions)
+        groups = full(positions.shape, nan)
+        groups[observed] = self.upper[positions[observed].astype(int)]
+        return Series(groups, index=x.index, name=x.name)
+
+
+def freeze_groups(
+    reference: Series, *, q: QuantileSpec = "auto", threshold_nb_values: float = 15
+) -> FrozenGroups:
+    """The groups of :func:`assign_groups` on a reference, to apply them elsewhere.
+
+    Args:
+        reference (Series): Values of a numerical feature on the reference
+            dataset (the training data).
+        q (int | "auto" | None): Number of quantiles, or "auto" (or None) to
+            choose it with auto_quantiles. Defaults to "auto".
+        threshold_nb_values (float): Up to this number of distinct values, the
+            feature is grouped value by value. Defaults to 15.
+
+    Returns:
+        FrozenGroups: The non-empty groups of the reference and its range.
+
+    Raises:
+        ValueError: If q is not a positive integer, "auto" or None.
+    """
+    _check_q(q)
+    values = _non_missing_values(reference)
+    used_q: int | None = None
+    if _groups_by_value(reference, threshold_nb_values):
+        bounds = array([*unique(values), inf])
+    else:
+        used_q = _resolve_q(reference, q)
+        bounds = _upper_bounds(reference, used_q)
+    # duplicated bounds leave empty groups: only the groups holding values
+    upper = unique(bounds[searchsorted(bounds, values, side="left")])
+    observed = values.size > 0
+    return FrozenGroups(
+        upper=upper,
+        q=used_q,
+        minimum=float(values.min()) if observed else nan,
+        maximum=float(values.max()) if observed else nan,
+        has_missing=bool(reference.isna().any()),
+    )

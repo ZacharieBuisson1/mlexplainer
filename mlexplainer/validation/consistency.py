@@ -7,11 +7,11 @@ then a ``groupby`` gives the target rate and the mean SHAP value of each group.
 
 from typing import Any
 
-from numpy import argsort, asarray, full, inf, isnan, nan, ndarray, sign, where
+from numpy import arange, asarray, full, inf, nan, ndarray, sign, where
 from numpy.typing import ArrayLike
 from pandas import DataFrame, Index, MultiIndex, Series, concat, factorize, isna
 
-from mlexplainer.validation.grouping import QuantileSpec, assign_groups
+from mlexplainer.validation.grouping import FrozenGroups, QuantileSpec, freeze_groups
 
 __all__ = [
     "CONSISTENCY_COLUMNS",
@@ -27,20 +27,26 @@ MIGRATION_GUIDE = "https://mlexplainer.readthedocs.io/en/stable/migration.html"
 
 
 def _group_stats(
-    groups: ArrayLike, y_binary: Series, shap_values: ArrayLike, ymean: float
+    groups: ArrayLike,
+    y_binary: Series,
+    shap_values: ArrayLike,
+    *,
+    n_groups: int,
+    with_missing: bool = False,
 ) -> DataFrame:
-    """Target rate, mean SHAP value, size and consistency of each group.
+    """Target rate, mean SHAP value and size of each group, in a fixed layout.
 
-    Rows are matched by position: the SHAP values come from an array aligned on
-    the rows of x_train. Missing groups (NaN) form a group of their own, and
-    the groups come sorted, the missing one last. A group is consistent when
-    its target rate, compared with ymean, and its mean SHAP value, compared
-    with 0, have the same sign (both 0 included).
+    ``groups`` holds the position of the group of each row, from 0 to
+    ``n_groups - 1``, NaN for the missing group. Rows are matched by position:
+    the SHAP values come from an array aligned on the rows of the data. The
+    result has a row per group, in order, empty ones included (``n`` 0, NaN
+    rate and mean), then the missing group (NaN) if a row is missing or if
+    ``with_missing``.
     """
     stats = (
         DataFrame(
             {
-                "group": asarray(groups),
+                "group": asarray(groups, dtype=float),
                 "target": asarray(y_binary, dtype=float),
                 "shap": asarray(shap_values, dtype=float),
             }
@@ -52,15 +58,31 @@ def _group_stats(
             n=("target", "size"),
         )
     )
-    consistent = sign(stats["target_rate"] - ymean) == sign(stats["shap_mean"])
-    return stats.astype({"n": "int64"}).assign(consistent=consistent.astype(bool))
+    keys = [*arange(n_groups, dtype=float)]
+    if with_missing or stats.index.isna().any():
+        keys.append(nan)
+    stats = stats.reindex(keys)
+    return stats.assign(n=stats["n"].fillna(0).astype("int64"))
 
 
 def _with_groups(
-    stats: DataFrame, labels: list[Any], lower: ArrayLike, upper: ArrayLike
+    stats: DataFrame,
+    *,
+    ymean: float,
+    labels: list[Any],
+    lower: ArrayLike,
+    upper: ArrayLike,
 ) -> DataFrame:
-    """stats with its bounds, in the columns CONSISTENCY_COLUMNS, indexed by labels."""
-    frame = stats.assign(lower=lower, upper=upper)[CONSISTENCY_COLUMNS]
+    """stats with its consistency and bounds, in the columns CONSISTENCY_COLUMNS.
+
+    A group is consistent when its target rate, compared with ymean, and its
+    mean SHAP value, compared with 0, have the same sign (both 0 included); an
+    empty group is not.
+    """
+    consistent = sign(stats["target_rate"] - ymean) == sign(stats["shap_mean"])
+    frame = stats.assign(consistent=consistent.astype(bool), lower=lower, upper=upper)[
+        CONSISTENCY_COLUMNS
+    ]
     frame.index = Index(labels, dtype=object, name="group")
     return frame
 
@@ -95,51 +117,97 @@ def _numerical_frame(
     y_binary: Series,
     shap_values: ArrayLike,
     ymean: float,
-    q: QuantileSpec,
-    threshold_nb_values: float,
+    groups: FrozenGroups,
 ) -> DataFrame:
-    """Groups of a numerical feature: the missing one, then in increasing order."""
-    groups, used_q = assign_groups(values, q=q, threshold_nb_values=threshold_nb_values)
-    stats = _group_stats(
-        groups.to_numpy(dtype=float, na_value=nan), y_binary, shap_values, ymean
-    )
-    keys = stats.index.to_numpy(dtype=float)
-    # missing group first (stable sort: the other groups keep their order)
-    order = argsort(~isnan(keys), kind="stable")
-    stats, keys = stats.iloc[order], keys[order]
+    """Groups of a numerical feature: the missing one, then in increasing order.
 
-    n_missing = int(isnan(keys).sum())
-    upper = keys[n_missing:]
+    The groups and their bounds are those of the reference of ``groups``.
+    """
+    n_groups = groups.upper.size
+    # a missing group of the reference stays, empty, to align the rows
+    stats = _group_stats(
+        groups.positions(values),
+        y_binary,
+        shap_values,
+        n_groups=n_groups,
+        with_missing=groups.has_missing,
+    )
+    n_missing = len(stats) - n_groups
+    stats = concat([stats.iloc[n_groups:], stats.iloc[:n_groups]])  # missing first
+
+    upper = groups.upper
     lower = upper
-    if used_q is not None:
+    if groups.q is not None:
         # a quantile group spans from the upper bound of the previous one (the
         # minimum for the first one) to its own (the maximum for the last one,
         # whose upper bound is inf)
-        lower = asarray([values.min(), *upper[:-1]], dtype=float)
-        upper = where(upper == inf, values.max(), upper).astype(float)
+        lower = asarray([groups.minimum, *upper[:-1]], dtype=float)
+        upper = where(upper == inf, groups.maximum, upper).astype(float)
 
     missing = full(n_missing, nan)
     return _with_groups(
         stats,
-        [nan] * n_missing + _labels(lower, upper, intervals=used_q is not None),
-        [*missing, *lower],
-        [*missing, *upper],
+        ymean=ymean,
+        labels=[nan] * n_missing
+        + _labels(lower, upper, intervals=groups.q is not None),
+        lower=[*missing, *lower],
+        upper=[*missing, *upper],
     )
 
 
 def _categorical_frame(
-    values: Series, y_binary: Series, shap_values: ArrayLike, ymean: float
+    values: Series,
+    y_binary: Series,
+    shap_values: ArrayLike,
+    ymean: float,
+    reference: Series | None,
 ) -> DataFrame:
     """Groups of a categorical feature: its modalities in order of appearance.
 
-    Missing values (NaN, None, pd.NA) form a modality of their own.
+    With a reference, the modalities of the reference come first, in its order
+    of appearance (empty ones included), then those it does not have. Missing
+    values (NaN, None, pd.NA) form a modality of their own.
     """
+    pool = values if reference is None else concat([reference, values])
     # one code per modality in order of appearance, missing values included
-    codes, modalities = factorize(values, use_na_sentinel=False)
-    stats = _group_stats(codes, y_binary, shap_values, ymean)
+    codes, modalities = factorize(pool, use_na_sentinel=False)
+    codes = codes[len(pool) - len(values) :]
+    stats = _group_stats(codes, y_binary, shap_values, n_groups=len(modalities))
     labels = [nan if isna(m) else str(m) for m in modalities]
     bounds = full(len(labels), nan)
-    return _with_groups(stats, labels, bounds, bounds)
+    return _with_groups(stats, ymean=ymean, labels=labels, lower=bounds, upper=bounds)
+
+
+def grouped_consistency_frame(
+    values: Series,
+    *,
+    y_binary: Series,
+    shap_values: ArrayLike,
+    ymean: float,
+    groups: FrozenGroups | None,
+    reference: Series | None = None,
+) -> DataFrame:
+    """Frame of :func:`feature_consistency_frame`, with groups fixed beforehand.
+
+    Not public: the explainers call it on the training data and on other
+    datasets (#33), with the groups of the training data.
+
+    Args:
+        values (Series): Values of the feature on the dataset.
+        y_binary (Series): Target of the dataset, matched by position.
+        shap_values (ArrayLike): SHAP values of the feature on the dataset.
+        ymean (float): Mean of the target of the dataset.
+        groups (FrozenGroups | None): Groups of a numerical feature, frozen on
+            the reference; None for a categorical feature.
+        reference (Series | None): Values of a categorical feature on the
+            reference, whose modalities come first. Defaults to ``values``.
+
+    Returns:
+        DataFrame: See :func:`feature_consistency_frame`.
+    """
+    if groups is not None:
+        return _numerical_frame(values, y_binary, shap_values, ymean, groups)
+    return _categorical_frame(values, y_binary, shap_values, ymean, reference)
 
 
 def feature_consistency_frame(
@@ -200,16 +268,16 @@ def feature_consistency_frame(
         ValueError: If q is not a positive integer, "auto" or None.
     """
     values = x_train[feature]
+    groups = None
     if feature in numerical_features:
-        return _numerical_frame(
-            values,
-            y_binary,
-            feature_shap_values,
-            ymean_binary,
-            q,
-            threshold_nb_values,
-        )
-    return _categorical_frame(values, y_binary, feature_shap_values, ymean_binary)
+        groups = freeze_groups(values, q=q, threshold_nb_values=threshold_nb_values)
+    return grouped_consistency_frame(
+        values,
+        y_binary=y_binary,
+        shap_values=feature_shap_values,
+        ymean=ymean_binary,
+        groups=groups,
+    )
 
 
 def concat_consistency_frames(

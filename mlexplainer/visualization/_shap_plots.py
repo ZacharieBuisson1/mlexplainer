@@ -52,15 +52,7 @@ def draw_shap_scatter(
         shap_ax.set_ylim(-limit, limit)
 
     shap_ax.tick_params(axis="y", labelsize="large")
-    for location, label in zip(
-        shap_ax.get_yticks(), shap_ax.get_yticklabels(), strict=True
-    ):
-        if location > 0:
-            label.set_color(positive)
-        elif location < 0:
-            label.set_color(negative)
-        else:
-            label.set_color("black")
+    color_shap_ticks(shap_ax, style)
 
     if style.annotate:
         for y, text, color in (
@@ -70,6 +62,24 @@ def draw_shap_scatter(
             _side_text(shap_ax, 1.05, y, text, color)
         _side_text(shap_ax, 1.1, 0.5, "Shapley Values", "black")
     return shap_ax
+
+
+def color_shap_ticks(shap_ax: Axes, style: PlotStyle) -> None:
+    """Color the tick labels of the SHAP axis by sign, for its current limits.
+
+    Call it again after changing the limits: the ticks move with them.
+    """
+    positive = mcolors.to_rgba(style.positive_color)
+    negative = mcolors.to_rgba(style.negative_color)
+    for location, label in zip(
+        shap_ax.get_yticks(), shap_ax.get_yticklabels(), strict=True
+    ):
+        if location > 0:
+            label.set_color(positive)
+        elif location < 0:
+            label.set_color(negative)
+        else:
+            label.set_color("black")
 
 
 def _side_text(
