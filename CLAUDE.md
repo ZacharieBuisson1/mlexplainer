@@ -132,7 +132,7 @@ Remember: Your role is to orchestrate, not implement. You ensure the right speci
 `mlexplainer` est une **bibliothèque publiée sur PyPI**, pas une application :
 interprétabilité de modèles tabulaires à base d'arbres (XGBoost, LightGBM, CatBoost,
 forêts et boosting scikit-learn) par les valeurs de Shapley (`shap.TreeExplainer`).
-Licence MIT, Python ≥ 3.12, version cible 2.2.2.
+Licence MIT, Python ≥ 3.12, version cible 2.3.0.
 
 Chaque choix se juge du point de vue de l'utilisateur qui fait `pip install mlexplainer`
 dans son propre environnement : ses versions de pandas et de shap, sans nos outils de
@@ -241,6 +241,9 @@ uv sync --group docs       # + Sphinx
   `pytest.importorskip("transformers")` pour la pile LLM. CatBoost avec
   `allow_writing_files=False`. Les tests qui chargent un vrai modèle portent le marqueur
   `llm_real` et exigent en plus `MLEXPLAINER_LLM_REAL=1` (voir `llm.yml` plus bas).
+  `tests/test_llm_local.py` (marqueur `llm`) construit hors ligne un tokenizer et un
+  Llama minuscules, sauvés dans `tmp_path` : le vrai `from_pretrained` et le vrai
+  `generate()` tournent sans réseau.
 - Seuil de couverture dans `ci.yml` (`--cov-fail-under`) : à relever, jamais à baisser.
 - Les exemples du README et de `docs/source/` doivent s'exécuter tels quels.
   `tests/test_docs_examples.py` les exécute à chaque run (README, `quick_start.rst`,
@@ -301,16 +304,18 @@ macOS n'est pas testé sur les PR : `macos.yml` (non bloquant) tourne après cha
 
 Le vrai modèle LLM n'est chargé que par `llm.yml` (non bloquant, Linux, Python 3.12) :
 `tests/test_llm_real.py` (marqueur `llm_real`) télécharge SmolLM2-135M-Instruct
-(révision épinglée), le charge avec le vrai transformers 5 et génère du texte. Il tourne
+(révision épinglée), le charge avec le vrai transformers 5 et génère du texte ; le job
+lance aussi les tests `llm` (`-m "llm or llm_real"`). Il tourne
 à la demande (`gh workflow run llm.yml`), chaque lundi, et sur les PR qui touchent
-`mlexplainer/interpretation/**`, `pyproject.toml`, ce test ou le workflow. Il installe
+`mlexplainer/interpretation/**`, `mlexplainer/predictors/_base.py`, `pyproject.toml`,
+ces deux tests ou le workflow. Il installe
 l'extra avec un torch CPU (`uv pip install --torch-backend cpu`, contraint par un
 `uv export` du lock) : `uv.lock` n'est que lu. Sans `MLEXPLAINER_LLM_REAL=1`, ces tests se
 sautent, y compris dans le job à 90 %. En local (macOS compris, sans bitsandbytes) :
 
 ```bash
 uv sync --extra llm
-MLEXPLAINER_LLM_REAL=1 uv run pytest -m llm_real
+MLEXPLAINER_LLM_REAL=1 uv run pytest -m "llm or llm_real"
 uv sync                           # revenir au lock par défaut
 ```
 
@@ -491,7 +496,16 @@ Ce qu'il faut savoir avant de modifier le code :
   (`+0.53`), jamais en pourcentage ; `show_unit=True` (predictor) ou `output_space`
   (générateur) ajoute l'unité. `TextExplainerLLM` est **expérimental** (docstring,
   `interpretation.rst`, README ; pas d'avertissement à l'exécution) et a
-  `trust_remote_code=False` par défaut.
+  `trust_remote_code=False` par défaut. `predict_with_text_explanation(llm=...)` prend
+  un `TextExplainerLLM` configuré, utilisé tel quel (jamais reconstruit : une option
+  future n'exige aucun changement du predictor) ; `llm` avec `mode="template"`, avec
+  `max_new_tokens` ou `temperature`, ou avec une autre `language` lève `ValueError`.
+  Le prompt est tokenisé par `apply_chat_template(tokenize=True)` : aucun jeton
+  spécial ajouté à ceux du template (BOS doublé, #125). `dtype=None` par défaut
+  (`TextExplainerLLM`, `get_model`) : `default_dtype()` de `_model_cache.py` choisit
+  selon le matériel (bfloat16 sur CUDA ≥ Ampere, sinon float16 ; float16 sur MPS,
+  mesuré ; float32 sur CPU) ; `"auto"` lève `ValueError` (sens différent dans
+  transformers) ; la clé du cache porte le dtype effectif.
 - **Monitoring** (`monitoring/drift.py`) : fonctions pures sur deux `ShapResult` de même
   modèle, sans cible. Wasserstein-1 et PSI codés en numpy (pas de scipy à l'exécution ;
   scipy ne sert qu'à un test, via `importorskip`). Mêmes features dans le même ordre et

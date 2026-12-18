@@ -18,7 +18,7 @@ mlexplainer.BaseMLExplainer.shap_on: method (self, x: DataFrame) -> ShapResult
 mlexplainer.BaseMLExplainer: class (model: ClassifierModel, *, x_train: DataFrame, y_train: Series, features: list[str] | None = None, global_explainer: bool = True, local_explainer: bool = True) -> None
 mlexplainer.BaseMLPredictor.output_space: property
 mlexplainer.BaseMLPredictor.predict_with_contributions: method (self, observation: DataFrame | dict[str, Any], *, decimals: int = 4) -> dict[str, Any]
-mlexplainer.BaseMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None) -> dict[str, Any]
+mlexplainer.BaseMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None, llm: TextExplainerLLM | None = None) -> dict[str, Any]
 mlexplainer.BaseMLPredictor: class (model: ClassifierModel, *, x_train: DataFrame, pipeline: Pipeline | None = None, on_unknown: Literal['warn', 'raise', 'ignore'] = 'warn') -> None
 mlexplainer.BinaryMLExplainer.compare_correctness: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, q: QuantileSpec = 'auto') -> DataFrame
 mlexplainer.BinaryMLExplainer.compare_explain: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, features_to_explain: list[str] | None = None, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
@@ -32,7 +32,7 @@ mlexplainer.BinaryMLExplainer.ymean_train: property
 mlexplainer.BinaryMLExplainer: class (model: ClassifierModel, *, x_train: DataFrame, y_train: Series, features: list[str] | None = None, global_explainer: bool = True, local_explainer: bool = True) -> None
 mlexplainer.BinaryMLPredictor.output_space: property
 mlexplainer.BinaryMLPredictor.predict_with_contributions: method (self, observation: DataFrame | dict[str, Any], *, decimals: int = 4) -> dict[str, Any]
-mlexplainer.BinaryMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None) -> dict[str, Any]
+mlexplainer.BinaryMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None, llm: TextExplainerLLM | None = None) -> dict[str, Any]
 mlexplainer.BinaryMLPredictor: class (model: ClassifierModel, *, x_train: DataFrame, pipeline: Pipeline | None = None, on_unknown: Literal['warn', 'raise', 'ignore'] = 'warn') -> None
 mlexplainer.MulticlassMLExplainer.compare_correctness: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, q: QuantileSpec = 'auto') -> DataFrame
 mlexplainer.MulticlassMLExplainer.compare_explain: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, features_to_explain: list[str] | None = None, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
@@ -45,7 +45,7 @@ mlexplainer.MulticlassMLExplainer.shap_values_train: property
 mlexplainer.MulticlassMLExplainer: class (model: ClassifierModel, *, x_train: DataFrame, y_train: Series, features: list[str] | None = None, global_explainer: bool = True, local_explainer: bool = True) -> None
 mlexplainer.MulticlassMLPredictor.output_space: property
 mlexplainer.MulticlassMLPredictor.predict_with_contributions: method (self, observation: DataFrame | dict[str, Any], *, decimals: int = 4) -> dict[str, Any]
-mlexplainer.MulticlassMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None) -> dict[str, Any]
+mlexplainer.MulticlassMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None, llm: TextExplainerLLM | None = None) -> dict[str, Any]
 mlexplainer.MulticlassMLPredictor: class (model: ClassifierModel, *, x_train: DataFrame, label_names: list[str] | None = None, pipeline: Pipeline | None = None, on_unknown: Literal['warn', 'raise', 'ignore'] = 'warn') -> None
 mlexplainer.RegressionMLExplainer.compare_correctness: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, q: QuantileSpec = 'auto') -> DataFrame
 mlexplainer.RegressionMLExplainer.compare_explain: method (self, datasets: Mapping[str, tuple[DataFrame, Series]], *, features_to_explain: list[str] | None = None, q: QuantileSpec = 'auto', threshold_nb_values: int = 15, style: PlotStyle | None = None) -> dict[str, Figure]
@@ -56,7 +56,7 @@ mlexplainer.RegressionMLExplainer.shap_on: method (self, x: DataFrame) -> ShapRe
 mlexplainer.RegressionMLExplainer: class (model: RegressorModel, *, x_train: DataFrame, y_train: Series, features: list[str] | None = None, global_explainer: bool = True, local_explainer: bool = True) -> None
 mlexplainer.RegressionMLPredictor.output_space: property
 mlexplainer.RegressionMLPredictor.predict_with_contributions: method (self, observation: DataFrame | dict[str, Any], *, decimals: int = 4) -> dict[str, Any]
-mlexplainer.RegressionMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None) -> dict[str, Any]
+mlexplainer.RegressionMLPredictor.predict_with_text_explanation: method (self, observation: DataFrame | dict[str, Any], *, mode: Literal['template', 'llm'] = 'template', top_n: int = 3, language: Literal['fr', 'en'] = 'fr', target_name: str | None = None, feature_name_mapping: dict[str, str] | None = None, show_unit: bool = False, decimals: int = 4, max_new_tokens: int | None = None, temperature: float | None = None, llm: TextExplainerLLM | None = None) -> dict[str, Any]
 mlexplainer.RegressionMLPredictor: class (model: RegressorModel, *, x_train: DataFrame, pipeline: Pipeline | None = None, on_unknown: Literal['warn', 'raise', 'ignore'] = 'warn') -> None
 mlexplainer.ShapResult.feature_index: method (self, feature: str) -> int
 mlexplainer.ShapResult.n_outputs: property
@@ -92,7 +92,7 @@ mlexplainer.interpretation.BaseTextExplainer.top_features: method (self, contrib
 mlexplainer.interpretation.BaseTextExplainer: class (language: str = 'fr') -> None
 mlexplainer.interpretation.LLMModelCache.clear_cache: method (self) -> None
 mlexplainer.interpretation.LLMModelCache.default: classmethod (cls) -> LLMModelCache
-mlexplainer.interpretation.LLMModelCache.get_model: method (self, model_name: str, *, quantization: str | None = '4bit', trust_remote_code: bool = False, revision: str | None = None, device_map: Any = 'auto', dtype: Any = 'float16') -> tuple[Any, Any]
+mlexplainer.interpretation.LLMModelCache.get_model: method (self, model_name: str, *, quantization: str | None = '4bit', trust_remote_code: bool = False, revision: str | None = None, device_map: Any = 'auto', dtype: Any = None) -> tuple[Any, Any]
 mlexplainer.interpretation.LLMModelCache: class (maxsize: int | None = 2) -> None
 mlexplainer.interpretation.RegressionTextExplainerTemplate.FEATURE_TEMPLATES: attribute dict
 mlexplainer.interpretation.RegressionTextExplainerTemplate.TARGET_PHRASES: attribute dict
@@ -105,7 +105,7 @@ mlexplainer.interpretation.TextExplainerLLM.SYSTEM_PROMPTS: attribute dict
 mlexplainer.interpretation.TextExplainerLLM.USER_PROMPT_TEMPLATES: attribute dict
 mlexplainer.interpretation.TextExplainerLLM.generate_explanation: method (self, prediction: float, *, contributions: dict[str, float], values: dict[str, Any], top_n: int = 3, target_name: str | None = None, output_space: str | None = None, max_new_tokens: int | None = None, temperature: float | None = None) -> str
 mlexplainer.interpretation.TextExplainerLLM.top_features: method (self, contributions: dict[str, float], *, values: dict[str, Any], top_n: int = 3) -> list[dict[str, Any]]
-mlexplainer.interpretation.TextExplainerLLM: class (language: str = 'fr', *, model_name: str = 'Qwen/Qwen2.5-1.5B-Instruct', quantization: str | None = None, max_new_tokens: int = 300, temperature: float = 0.5, trust_remote_code: bool = False, revision: str | None = None, model_cache: LLMModelCache | None = None) -> None
+mlexplainer.interpretation.TextExplainerLLM: class (language: str = 'fr', *, model_name: str = 'Qwen/Qwen2.5-1.5B-Instruct', quantization: str | None = None, max_new_tokens: int = 300, temperature: float = 0.5, trust_remote_code: bool = False, revision: str | None = None, dtype: Any = None, model_cache: LLMModelCache | None = None) -> None
 mlexplainer.interpretation.TextExplainerTemplate.FEATURE_TEMPLATES: attribute dict
 mlexplainer.interpretation.TextExplainerTemplate.TEMPLATES: attribute dict
 mlexplainer.interpretation.TextExplainerTemplate.generate_explanation: method (self, prediction: float, *, contributions: dict[str, float], values: dict[str, Any], top_n: int = 3, target_name: str | None = None, output_space: str | None = None) -> str

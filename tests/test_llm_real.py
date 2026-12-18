@@ -17,11 +17,10 @@ installed transformers (the workflow sets it).
 The model is SmolLM2-135M-Instruct: Apache 2.0, not gated, about 270 MB of
 weights, a standard Llama architecture (no ``trust_remote_code``) and a chat
 template. Its answers are poor, and that is fine: only stable properties are
-checked (a clean, non-empty string, greedy decoding reproducible, the cache),
-never the generated content.
+checked (a clean, non-empty string, greedy decoding reproducible, the cache,
+the prompt tokens, the dtype), never the generated content.
 """
 
-import functools
 import json
 import os
 from pathlib import Path
@@ -31,9 +30,9 @@ import pandas as pd
 import pytest
 from xgboost import XGBClassifier
 
-import mlexplainer.predictors._base as predictors_base
 from mlexplainer import BinaryMLPredictor
 from mlexplainer.interpretation import LLMModelCache, TextExplainerLLM
+from mlexplainer.interpretation._model_cache import default_dtype
 
 pytestmark = pytest.mark.llm_real
 
@@ -78,8 +77,10 @@ def from_pretrained_calls(monkeypatch) -> list[str]:
     return calls
 
 
-def small_llm(language: str = "en", *, temperature: float = 0.0) -> TextExplainerLLM:
-    """The explainer of the tests: small model, full precision, greedy."""
+def small_llm(
+    language: str = "en", *, temperature: float = 0.0, dtype: str | None = None
+) -> TextExplainerLLM:
+    """The explainer of the tests: small model, not quantized, greedy."""
     return TextExplainerLLM(
         language,
         model_name=MODEL,
@@ -87,6 +88,7 @@ def small_llm(language: str = "en", *, temperature: float = 0.0) -> TextExplaine
         quantization=None,
         max_new_tokens=MAX_NEW_TOKENS,
         temperature=temperature,
+        dtype=dtype,
     )
 
 
@@ -165,7 +167,7 @@ def test_120_temperature_positive_echantillonne():
     assert_clean(text, "en")
 
 
-def test_120_predictor_mode_llm_de_bout_en_bout(monkeypatch):
+def test_120_predictor_mode_llm_de_bout_en_bout():
     """predict_with_text_explanation(mode='llm') on a real XGBoost model."""
     rng = np.random.default_rng(42)
     n = 300
@@ -179,22 +181,10 @@ def test_120_predictor_mode_llm_de_bout_en_bout(monkeypatch):
     model.fit(x, y)
     predictor = BinaryMLPredictor(model, x_train=x)
 
-    # The predictor always asks for the default model (Qwen2.5-1.5B, 3 GB):
-    # only the model name changes here, the real TextExplainerLLM runs.
-    monkeypatch.setattr(
-        predictors_base,
-        "TextExplainerLLM",
-        functools.partial(
-            TextExplainerLLM, model_name=MODEL, revision=REVISION, quantization=None
-        ),
-    )
+    # The small model, given to the predictor (#124): not the default
+    # Qwen2.5-1.5B (3 GB).
     result = predictor.predict_with_text_explanation(
-        x.iloc[[0]],
-        mode="llm",
-        language="en",
-        target_name="churn",
-        max_new_tokens=MAX_NEW_TOKENS,
-        temperature=0.0,
+        x.iloc[[0]], mode="llm", language="en", target_name="churn", llm=small_llm()
     )
 
     assert_clean(result["explanation_text"], "en")
@@ -206,6 +196,54 @@ def test_120_predictor_mode_llm_de_bout_en_bout(monkeypatch):
     assert total == pytest.approx(margin, abs=1e-4)
     assert len(result["top_features"]) == 3
     assert len(LLMModelCache.default()) == 1
+
+
+def test_125_prompt_sans_jeton_special_ajoute():
+    """The real tokenizer: the prompt holds the special tokens of the template only.
+
+    SmolLM2 has no BOS added by its tokenizer (its BOS is ``<|im_start|>``,
+    written by the template at each turn): it must stay so, not get one more.
+    """
+    _, tokenizer = LLMModelCache.default().get_model(
+        MODEL, quantization=None, revision=REVISION
+    )
+    messages = [
+        {"role": "system", "content": "Explain."},
+        {"role": "user", "content": "Why?"},
+    ]
+    ids = TextExplainerLLM._encode_prompt(tokenizer, messages)["input_ids"][0]
+    ids = ids.tolist()
+    text = tokenizer.apply_chat_template(
+        messages, tokenize=False, add_generation_prompt=True
+    )
+    assert ids == tokenizer(text, add_special_tokens=False)["input_ids"]
+    assert ids.count(tokenizer.bos_token_id) == text.count(tokenizer.bos_token)
+    assert ids[:2] != [tokenizer.bos_token_id] * 2
+
+
+def test_126_dtype_par_defaut_puis_explicite():
+    """float32 on a CPU (half precision on a GPU); an explicit dtype wins."""
+    cache = LLMModelCache.default()
+    text = small_llm().generate_explanation(
+        0.78, contributions=CONTRIBUTIONS, values=VALUES, target_name="churn"
+    )
+    assert_clean(text, "en")
+    expected = default_dtype("auto")
+    model, _ = cache.get_model(MODEL, quantization=None, revision=REVISION)
+    assert model.dtype == getattr(torch, expected)
+    if not (torch.cuda.is_available() or torch.backends.mps.is_available()):
+        assert expected == "float32"
+
+    other = "bfloat16" if expected != "bfloat16" else "float32"
+    text = small_llm(dtype=other).generate_explanation(
+        0.78, contributions=CONTRIBUTIONS, values=VALUES, target_name="churn"
+    )
+    assert_clean(text, "en")
+    explicit, _ = cache.get_model(
+        MODEL, quantization=None, revision=REVISION, dtype=other
+    )
+    assert explicit.dtype == getattr(torch, other)
+    assert len(cache) == 2
 
 
 def test_120_trust_remote_code_refuse_par_defaut(tmp_path: Path):

@@ -2,8 +2,10 @@ name: LLM (real model)
 
 # The [llm] extra with a real model (#120): tests/test_llm_real.py downloads
 # SmolLM2-135M-Instruct, loads it with the real transformers 5 and generates
-# text. ci.yml never installs the extra (its LLM tests replace from_pretrained),
-# so this is the only place where a model is loaded. Not blocking: it is not a
+# text. The tests marked `llm` run here too (tests/test_llm_local.py builds a
+# tiny model offline: prompt tokens, dtype, predictor with `llm=`). ci.yml never
+# installs the extra (its LLM tests replace transformers), so this is the only
+# place where a model is loaded. Not blocking: it is not a
 # required check, and it blocks neither PRs nor the release. It runs on demand,
 # weekly, and on the PRs that touch the LLM code. A failure here is fixed in a
 # regular PR.
@@ -11,7 +13,9 @@ on:
   pull_request:
     paths:
       - "mlexplainer/interpretation/**"
+      - "mlexplainer/predictors/_base.py"
       - "tests/test_llm_real.py"
+      - "tests/test_llm_local.py"
       - ".github/workflows/llm.yml"
       - "pyproject.toml"
   schedule:
@@ -91,4 +95,4 @@ jobs:
           key: huggingface-${{ runner.os }}-HuggingFaceTB-SmolLM2-135M-Instruct-12fd25f77366fa6b3b4b768ec3050bf629380bac
       - name: Real LLM tests (no coverage threshold)
         # --no-sync: `uv run` would otherwise sync back to the lock.
-        run: uv run --no-sync pytest -m llm_real -rA
+        run: uv run --no-sync pytest -m "llm or llm_real" -rA

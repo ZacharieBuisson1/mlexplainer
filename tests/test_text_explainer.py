@@ -17,7 +17,7 @@ from mlexplainer.interpretation import (
     TextExplainerLLM,
     TextExplainerTemplate,
 )
-from mlexplainer.interpretation._model_cache import LLMModelCache
+from mlexplainer.interpretation._model_cache import LLMModelCache, default_dtype
 
 
 class ConcreteTextExplainer(BaseTextExplainer):
@@ -387,8 +387,7 @@ def _make_tokenizer(answer="La probabilité de churn est de 78%."):
     tokenizer.pad_token = None
     tokenizer.eos_token = "<eos>"
     tokenizer.eos_token_id = 2
-    tokenizer.apply_chat_template.return_value = "PROMPT"
-    tokenizer.return_value = _FakeInputs()
+    tokenizer.apply_chat_template.return_value = _FakeInputs()
     tokenizer.decode.return_value = answer
     return tokenizer
 
@@ -407,8 +406,15 @@ def fake_llm(monkeypatch):
     torch: Any = types.ModuleType("torch")
     torch.float16 = "torch.float16"
     torch.bfloat16 = "torch.bfloat16"
+    torch.float32 = "torch.float32"
     # scipy's array-API helpers look up torch.Tensor once "torch" is imported.
     torch.Tensor = type("Tensor", (), {})
+    # The hardware seen by the default dtype: a CPU-only machine, unless a test
+    # says otherwise.
+    torch.cuda = SimpleNamespace(
+        is_available=lambda: False, get_device_capability=lambda: (8, 0)
+    )
+    torch.backends = SimpleNamespace(mps=SimpleNamespace(is_available=lambda: False))
 
     transformers: Any = types.ModuleType("transformers")
     transformers.AutoModelForCausalLM = MagicMock(name="AutoModelForCausalLM")
@@ -486,6 +492,7 @@ def test_llm_initialization_defaults(fake_llm):
     assert explainer.temperature == 0.5
     assert explainer.trust_remote_code is False
     assert explainer.revision is None
+    assert explainer.dtype is None
     assert explainer.model_cache is LLMModelCache.default()
     # Nothing is loaded at construction.
     fake_llm.from_pretrained.assert_not_called()
@@ -502,6 +509,7 @@ def test_llm_initialization_custom_parameters(fake_llm):
         temperature=0.7,
         trust_remote_code=True,
         revision="abc123",
+        dtype="bfloat16",
         model_cache=cache,
     )
     assert explainer.language == "en"
@@ -511,12 +519,18 @@ def test_llm_initialization_custom_parameters(fake_llm):
     assert explainer.temperature == 0.7
     assert explainer.trust_remote_code is True
     assert explainer.revision == "abc123"
+    assert explainer.dtype == "bfloat16"
     assert explainer.model_cache is cache
 
 
 @pytest.mark.parametrize(
     "kwargs",
-    [{"quantization": "2bit"}, {"temperature": -0.1}, {"language": "es"}],
+    [
+        {"quantization": "2bit"},
+        {"temperature": -0.1},
+        {"language": "es"},
+        {"dtype": "auto"},
+    ],
 )
 def test_llm_initialization_invalid(fake_llm, kwargs):
     """Invalid settings are rejected early."""
@@ -603,6 +617,11 @@ def test_generate_explanation_end_to_end(fake_llm):
     assert list(decoded) == [PROMPT_LENGTH, PROMPT_LENGTH + 1, PROMPT_LENGTH + 2]
     messages = fake_llm.tokenizer.apply_chat_template.call_args.args[0]
     assert [m["role"] for m in messages] == ["system", "user"]
+    # The tokenizer tokenizes the template itself (#125): no text step.
+    template_kwargs = fake_llm.tokenizer.apply_chat_template.call_args.kwargs
+    assert template_kwargs["tokenize"] is True
+    assert template_kwargs["return_dict"] is True
+    fake_llm.tokenizer.assert_not_called()
     kwargs = fake_llm.model.generate.call_args.kwargs
     assert kwargs["do_sample"] is True
     assert kwargs["temperature"] == 0.5
@@ -642,14 +661,18 @@ def test_generate_failure_is_wrapped(fake_llm):
 
 
 def test_generate_passes_loading_parameters(fake_llm):
-    """trust_remote_code and revision reach from_pretrained."""
+    """trust_remote_code, revision and dtype reach from_pretrained."""
     explainer = TextExplainerLLM(
-        trust_remote_code=True, revision="v1", model_cache=LLMModelCache()
+        trust_remote_code=True,
+        revision="v1",
+        dtype="bfloat16",
+        model_cache=LLMModelCache(),
     )
     explainer.generate_explanation(0.5, contributions={"a": 0.1}, values={"a": 1})
     kwargs = fake_llm.from_pretrained.call_args.kwargs
     assert kwargs["trust_remote_code"] is True
     assert kwargs["revision"] == "v1"
+    assert kwargs["dtype"] == fake_llm.torch.bfloat16
 
 
 @pytest.mark.parametrize(
@@ -704,13 +727,13 @@ def test_cache_returns_cached_pair(fake_llm):
 
 
 def test_cache_full_precision_kwargs(fake_llm):
-    """Defaults: trust_remote_code=False everywhere, float16, device_map auto."""
+    """Defaults: trust_remote_code=False everywhere, float32 on a CPU, auto map."""
     LLMModelCache().get_model("test/model", quantization=None)
     kwargs = fake_llm.from_pretrained.call_args.kwargs
     assert kwargs == {
         "device_map": "auto",
         "trust_remote_code": False,
-        "dtype": fake_llm.torch.float16,
+        "dtype": fake_llm.torch.float32,
     }
     assert fake_llm.tokenizer_from_pretrained.call_args.kwargs == {
         "trust_remote_code": False
@@ -726,7 +749,7 @@ def test_cache_dtype_by_name(fake_llm):
 
 def test_cache_4bit_uses_bitsandbytes_config(fake_llm):
     """4-bit goes through BitsAndBytesConfig (the default of get_model)."""
-    LLMModelCache().get_model("test/model")
+    LLMModelCache().get_model("test/model", dtype="float16")
     fake_llm.bnb_config.assert_called_once_with(
         load_in_4bit=True,
         bnb_4bit_compute_dtype=fake_llm.torch.float16,
@@ -808,18 +831,27 @@ def test_logging_llm_loaded_then_taken_from_the_cache(fake_llm, caplog):
         for record in caplog.records
         if record.name == "mlexplainer.interpretation._model_cache"
     ]
+    default = "the default for device_map='auto' on this machine"
     assert [message for _, message in records] == [
-        "Loading LLM 'a' (quantization=None, revision=None): not in the cache",
-        records[1][1],  # "LLM 'a' loaded in <seconds> s"
+        f"LLM 'a': dtype float32, {default}",
+        "Loading LLM 'a' (quantization=None, revision=None, dtype=float32): "
+        "not in the cache",
+        records[2][1],  # "LLM 'a' loaded in <seconds> s"
+        f"LLM 'a': dtype float32, {default}",
         "LLM 'a' taken from the cache",
-        "Loading LLM 'b' (quantization=None, revision=None): not in the cache",
-        records[4][1],
+        f"LLM 'b': dtype float32, {default}",
+        "Loading LLM 'b' (quantization=None, revision=None, dtype=float32): "
+        "not in the cache",
+        records[7][1],
         "LLM 'a' evicted from the cache (at most 1 models)",
     ]
-    assert records[1][1].startswith("LLM 'a' loaded in ")
+    assert records[2][1].startswith("LLM 'a' loaded in ")
     assert [level for level, _ in records] == [
+        logging.DEBUG,
         logging.INFO,
         logging.INFO,
+        logging.DEBUG,
+        logging.DEBUG,
         logging.DEBUG,
         logging.INFO,
         logging.INFO,
@@ -877,6 +909,105 @@ def test_cache_concurrent_requests_load_once(fake_llm):
     assert fake_llm.from_pretrained.call_count == 1
 
 
+# ---- Default dtype, chosen from the hardware (#126) ---------------------------
+
+
+def _hardware(fake_llm, *, cuda: bool = False, capability=(8, 0), mps: bool = False):
+    """The devices the fake torch reports."""
+    fake_llm.torch.cuda.is_available = lambda: cuda
+    fake_llm.torch.cuda.get_device_capability = lambda: capability
+    fake_llm.torch.backends.mps.is_available = lambda: mps
+
+
+@pytest.mark.parametrize(
+    ("hardware", "device_map", "expected"),
+    [
+        ({}, "auto", "float32"),
+        ({"cuda": True, "capability": (8, 0)}, "auto", "bfloat16"),
+        ({"cuda": True, "capability": (9, 0)}, "balanced", "bfloat16"),
+        ({"cuda": True, "capability": (7, 5)}, "auto", "float16"),
+        ({"mps": True}, "auto", "float16"),
+        ({"cuda": True, "mps": True}, "auto", "bfloat16"),
+        # An explicit device map is read, whatever the machine has.
+        ({"cuda": True}, "cpu", "float32"),
+        ({"cuda": True}, None, "float32"),
+        ({"mps": True}, "mps", "float16"),
+        ({"cuda": True}, "cuda:1", "bfloat16"),
+        ({"cuda": True}, {"": 0}, "bfloat16"),
+        ({"cuda": True}, {"model": 0, "lm_head": "cpu"}, "bfloat16"),
+        ({"cuda": True}, {"model": "cpu", "lm_head": "disk"}, "float32"),
+    ],
+)
+def test_126_dtype_par_defaut_selon_le_materiel(
+    fake_llm, hardware, device_map, expected
+):
+    """Half precision on a GPU, float32 on a CPU; nothing is loaded."""
+    _hardware(fake_llm, **hardware)
+    assert default_dtype(device_map) == expected
+    fake_llm.from_pretrained.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("hardware", "expected"),
+    [({}, "float32"), ({"cuda": True}, "bfloat16"), ({"mps": True}, "float16")],
+)
+def test_126_get_model_charge_dans_le_dtype_par_defaut(fake_llm, hardware, expected):
+    _hardware(fake_llm, **hardware)
+    LLMModelCache().get_model("test/model", quantization=None)
+    assert fake_llm.from_pretrained.call_args.kwargs["dtype"] == getattr(
+        fake_llm.torch, expected
+    )
+
+
+def test_126_dtype_explicite_prioritaire(fake_llm, caplog):
+    """A given dtype is used as is, on any hardware, without the default log."""
+    caplog.set_level(logging.DEBUG, logger="mlexplainer")
+    _hardware(fake_llm)  # a CPU: the default would be float32
+    explainer = TextExplainerLLM(dtype="float16", model_cache=LLMModelCache())
+    explainer.generate_explanation(0.5, contributions={"a": 0.1}, values={"a": 1})
+    assert fake_llm.from_pretrained.call_args.kwargs["dtype"] == "torch.float16"
+    assert not any("the default for device_map" in r.message for r in caplog.records)
+
+
+def test_126_quantification_4bit_calcule_dans_le_dtype_par_defaut(fake_llm):
+    _hardware(fake_llm, cuda=True, capability=(8, 6))
+    LLMModelCache().get_model("test/model", quantization="4bit")
+    compute = fake_llm.bnb_config.call_args.kwargs["bnb_4bit_compute_dtype"]
+    assert compute == fake_llm.torch.bfloat16
+
+
+def test_126_cle_du_cache_sur_le_dtype_effectif(fake_llm):
+    """The default shares the entry of the dtype it resolves to, not another."""
+    cache = LLMModelCache(maxsize=None)
+    cache.get_model("test/model", quantization=None)  # float32 on this CPU
+    cache.get_model("test/model", quantization=None, dtype="float32")
+    cache.get_model("test/model", quantization=None, dtype=fake_llm.torch.float32)
+    assert fake_llm.from_pretrained.call_count == 1
+    cache.get_model("test/model", quantization=None, dtype="float16")
+    assert fake_llm.from_pretrained.call_count == 2
+    # The same call on a GPU machine resolves to another dtype: another entry.
+    _hardware(fake_llm, cuda=True)
+    cache.get_model("test/model", quantization=None)
+    assert fake_llm.from_pretrained.call_args.kwargs["dtype"] == "torch.bfloat16"
+    assert fake_llm.from_pretrained.call_count == 3
+    assert len(cache) == 3
+
+
+def test_126_dtype_auto_refuse(fake_llm):
+    """'auto' means the checkpoint dtype in transformers: refused, not guessed."""
+    with pytest.raises(ValueError, match="dtype=None"):
+        LLMModelCache().get_model("test/model", quantization=None, dtype="auto")
+    with pytest.raises(ValueError, match="dtype='auto' is not supported"):
+        TextExplainerLLM(dtype="auto")
+    fake_llm.from_pretrained.assert_not_called()
+
+
+def test_126_dtype_par_defaut_sans_extra(no_llm_extra):
+    """Resolving the default needs torch: the usual install message."""
+    with pytest.raises(ImportError, match=r"mlexplainer\[llm\]"):
+        default_dtype()
+
+
 # ---- Real transformers (local check with the [llm] extra, skipped in CI) ----
 
 
@@ -899,7 +1030,8 @@ def test_real_transformers_accepts_loading_kwargs(monkeypatch):
     monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", tokenizer_loader)
 
     LLMModelCache().get_model("test/model", quantization=None)
-    assert model_loader.call_args.kwargs["dtype"] is torch.float16
+    expected = default_dtype("auto")
+    assert model_loader.call_args.kwargs["dtype"] is getattr(torch, expected)
     # transformers 5 still exposes BitsAndBytesConfig with load_in_8bit.
     config = transformers.BitsAndBytesConfig(load_in_8bit=True)
     assert config.load_in_8bit is True
