@@ -1,4 +1,4 @@
-"""The LLM path with the real transformers, offline (#125, #126).
+"""The LLM path with the real transformers, offline (#125, #126, #124).
 
 A tiny tokenizer and a tiny randomly initialised Llama are built here and
 saved to a temporary directory: nothing is downloaded, and our code loads them
@@ -13,8 +13,12 @@ Needs the ``[llm]`` extra (marker ``llm``): skipped without it, run by
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import pandas as pd
 import pytest
+from xgboost import XGBClassifier
 
+from mlexplainer import BinaryMLPredictor
 from mlexplainer.interpretation import LLMModelCache, TextExplainerLLM
 from mlexplainer.interpretation._model_cache import default_dtype
 
@@ -184,3 +188,30 @@ def test_126_charge_dans_le_dtype_par_defaut_du_materiel(tiny_model):
     assert len(cache) == 2
     again, _ = cache.get_model(path, quantization=None, dtype=getattr(torch, expected))
     assert again is model
+
+
+# ---- A predictor with a configured LLM (#124) ---------------------------------------
+
+
+def test_124_predictor_avec_un_llm_local(tiny_model):
+    """The predictor generates with the given instance: a local model, no Hub."""
+    path, _ = tiny_model
+    rng = np.random.default_rng(42)
+    n = 200
+    a = rng.normal(size=n)
+    b = rng.normal(size=n).astype("float32")
+    y = (a - b + rng.normal(scale=0.5, size=n) > 0).astype(int)
+    a[::17] = np.nan
+    x = pd.DataFrame({"b": b, "a": a})
+    model = XGBClassifier(n_estimators=10, max_depth=2).fit(x, y)
+    cache = LLMModelCache()
+    llm = TextExplainerLLM(
+        "en", model_name=path, max_new_tokens=3, temperature=0.0, model_cache=cache
+    )
+
+    result = BinaryMLPredictor(model, x_train=x).predict_with_text_explanation(
+        x.iloc[[0]], mode="llm", language="en", llm=llm
+    )
+    assert isinstance(result["explanation_text"], str)
+    assert len(cache) == 1
+    assert len(LLMModelCache.default()) == 0

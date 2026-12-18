@@ -496,7 +496,16 @@ Ce qu'il faut savoir avant de modifier le code :
   (`+0.53`), jamais en pourcentage ; `show_unit=True` (predictor) ou `output_space`
   (générateur) ajoute l'unité. `TextExplainerLLM` est **expérimental** (docstring,
   `interpretation.rst`, README ; pas d'avertissement à l'exécution) et a
-  `trust_remote_code=False` par défaut.
+  `trust_remote_code=False` par défaut. `predict_with_text_explanation(llm=...)` prend
+  un `TextExplainerLLM` configuré, utilisé tel quel (jamais reconstruit : une option
+  future n'exige aucun changement du predictor) ; `llm` avec `mode="template"`, avec
+  `max_new_tokens` ou `temperature`, ou avec une autre `language` lève `ValueError`.
+  Le prompt est tokenisé par `apply_chat_template(tokenize=True)` : aucun jeton
+  spécial ajouté à ceux du template (BOS doublé, #125). `dtype=None` par défaut
+  (`TextExplainerLLM`, `get_model`) : `default_dtype()` de `_model_cache.py` choisit
+  selon le matériel (bfloat16 sur CUDA ≥ Ampere, sinon float16 ; float16 sur MPS,
+  mesuré ; float32 sur CPU) ; `"auto"` lève `ValueError` (sens différent dans
+  transformers) ; la clé du cache porte le dtype effectif.
 - **Monitoring** (`monitoring/drift.py`) : fonctions pures sur deux `ShapResult` de même
   modèle, sans cible. Wasserstein-1 et PSI codés en numpy (pas de scipy à l'exécution ;
   scipy ne sert qu'à un test, via `importorskip`). Mêmes features dans le même ordre et

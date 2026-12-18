@@ -21,7 +21,6 @@ checked (a clean, non-empty string, greedy decoding reproducible, the cache,
 the prompt tokens, the dtype), never the generated content.
 """
 
-import functools
 import json
 import os
 from pathlib import Path
@@ -31,7 +30,6 @@ import pandas as pd
 import pytest
 from xgboost import XGBClassifier
 
-import mlexplainer.predictors._base as predictors_base
 from mlexplainer import BinaryMLPredictor
 from mlexplainer.interpretation import LLMModelCache, TextExplainerLLM
 from mlexplainer.interpretation._model_cache import default_dtype
@@ -169,7 +167,7 @@ def test_120_temperature_positive_echantillonne():
     assert_clean(text, "en")
 
 
-def test_120_predictor_mode_llm_de_bout_en_bout(monkeypatch):
+def test_120_predictor_mode_llm_de_bout_en_bout():
     """predict_with_text_explanation(mode='llm') on a real XGBoost model."""
     rng = np.random.default_rng(42)
     n = 300
@@ -183,22 +181,10 @@ def test_120_predictor_mode_llm_de_bout_en_bout(monkeypatch):
     model.fit(x, y)
     predictor = BinaryMLPredictor(model, x_train=x)
 
-    # The predictor always asks for the default model (Qwen2.5-1.5B, 3 GB):
-    # only the model name changes here, the real TextExplainerLLM runs.
-    monkeypatch.setattr(
-        predictors_base,
-        "TextExplainerLLM",
-        functools.partial(
-            TextExplainerLLM, model_name=MODEL, revision=REVISION, quantization=None
-        ),
-    )
+    # The small model, given to the predictor (#124): not the default
+    # Qwen2.5-1.5B (3 GB).
     result = predictor.predict_with_text_explanation(
-        x.iloc[[0]],
-        mode="llm",
-        language="en",
-        target_name="churn",
-        max_new_tokens=MAX_NEW_TOKENS,
-        temperature=0.0,
+        x.iloc[[0]], mode="llm", language="en", target_name="churn", llm=small_llm()
     )
 
     assert_clean(result["explanation_text"], "en")

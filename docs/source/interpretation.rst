@@ -99,6 +99,42 @@ of them: building a second ``TextExplainerLLM`` with the same model does not loa
 again. The cache tells models apart by all their loading options, the dtype
 included: the default dtype shares the entry of the dtype it resolves to.
 
+From a predictor
+----------------
+
+``predict_with_text_explanation(mode="llm")`` builds a ``TextExplainerLLM`` with the
+default model. To choose the model or any other option, build the
+``TextExplainerLLM`` yourself and pass it as ``llm``: the predictor uses it as is.
+
+.. code-block:: python
+
+   # doc: skip (needs the llm extra and downloads a model)
+   from mlexplainer.interpretation import TextExplainerLLM
+
+   # predictor: a BinaryMLPredictor; observation: one row (dict or DataFrame)
+   llm = TextExplainerLLM(
+       "en",
+       model_name="Qwen/Qwen2.5-0.5B-Instruct",
+       temperature=0.0,
+       max_new_tokens=150,
+   )
+   result = predictor.predict_with_text_explanation(
+       observation, mode="llm", language="en", target_name="churn", llm=llm
+   )
+   result["explanation_text"]
+
+``llm`` carries its own settings, so these calls raise a ``ValueError`` rather than
+pick one of two values:
+
+* ``llm`` with ``mode="template"`` (the default mode): pass ``mode="llm"``;
+* ``llm`` with ``max_new_tokens`` or ``temperature``: set them on the
+  ``TextExplainerLLM``;
+* a ``language`` other than the language of ``llm``: give the same one.
+
+Without ``llm``, ``max_new_tokens`` and ``temperature`` still configure the default
+``TextExplainerLLM``. ``RegressionMLPredictor`` has no LLM mode, with or without
+``llm``.
+
 The ``llm`` extra asks for transformers 4.56 or later. The LLM mode is tested every
 week with a real (small) model, on transformers 5 (5.27 in December 2026) and a
 CPU-only torch.

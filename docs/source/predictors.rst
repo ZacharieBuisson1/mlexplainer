@@ -84,9 +84,26 @@ output the columns in any order. A pipeline that returns an array without
 
 **Text explanations.** ``predict_with_text_explanation()`` takes explicit
 keyword-only options (``mode``, ``top_n``, ``language``, ``target_name``,
-``feature_name_mapping``, ``show_unit``, ``decimals``, and ``max_new_tokens`` and
-``temperature`` for ``mode="llm"``); an unknown keyword raises a ``TypeError``. See
-:doc:`interpretation`.
+``feature_name_mapping``, ``show_unit``, ``decimals``, and ``max_new_tokens``,
+``temperature`` and ``llm`` for ``mode="llm"``); an unknown keyword raises a
+``TypeError``. ``llm`` takes a
+:class:`~mlexplainer.interpretation.TextExplainerLLM` you configured (model,
+revision, quantization, dtype...), used as is:
+
+.. code-block:: python
+
+   # doc: skip (needs the llm extra and downloads a model)
+   from mlexplainer.interpretation import TextExplainerLLM
+
+   # predictor: a BinaryMLPredictor; observation: one row (dict or DataFrame)
+   llm = TextExplainerLLM("en", model_name="Qwen/Qwen2.5-0.5B-Instruct", temperature=0.0)
+   result = predictor.predict_with_text_explanation(
+       observation, mode="llm", language="en", llm=llm
+   )
+
+Its settings are its own: ``llm`` with ``mode="template"``, with
+``max_new_tokens`` or ``temperature``, or with another ``language`` raises a
+``ValueError``. See :doc:`interpretation`.
 
 **Multilabel models** (several labels per row, such as a ``MultiOutputClassifier``)
 are not supported: the constructor raises a ``ValueError``, and so does a prediction

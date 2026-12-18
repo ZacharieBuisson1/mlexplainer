@@ -202,7 +202,8 @@ Two modes are available:
   ``Qwen/Qwen2.5-1.5B-Instruct``, to write the explanation. It requires the ``llm``
   extra and downloads the model on first use. The model's own Python code never runs
   unless you pass ``trust_remote_code=True`` to
-  :class:`~mlexplainer.interpretation.TextExplainerLLM`. This mode is
+  :class:`~mlexplainer.interpretation.TextExplainerLLM`. To use another model,
+  pass a configured ``TextExplainerLLM`` as ``llm=``. This mode is
   experimental: see :doc:`interpretation`.
 
 Both modes quote the raw SHAP values (``contribution: +4.66``), never percentages:

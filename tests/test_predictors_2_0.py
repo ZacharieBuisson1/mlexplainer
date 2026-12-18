@@ -6,6 +6,7 @@ extra column, an unnamed target. Expected values come from the model's own API
 (raw margin, ``predict_proba``), never from mlexplainer.
 """
 
+import inspect
 import sys
 import types
 import warnings
@@ -18,19 +19,23 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import (
+    GradientBoostingClassifier,
+    RandomForestClassifier,
+    RandomForestRegressor,
+)
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
 from xgboost import XGBClassifier
 
-from mlexplainer import BinaryMLPredictor, MulticlassMLPredictor
+from mlexplainer import BinaryMLPredictor, MulticlassMLPredictor, RegressionMLPredictor
 from mlexplainer.core._features import (
     cast_categories,
     detect_features,
     model_feature_names,
     resolve_feature_names,
 )
-from mlexplainer.interpretation import LLMModelCache
+from mlexplainer.interpretation import LLMModelCache, TextExplainerLLM
 
 N = 400
 MODEL_ORDER = ["b", "c", "a"]
@@ -542,7 +547,14 @@ def fake_transformers(monkeypatch) -> Iterator[SimpleNamespace]:
     transformers.AutoTokenizer.from_pretrained.return_value = tokenizer
     monkeypatch.setitem(sys.modules, "torch", torch)
     monkeypatch.setitem(sys.modules, "transformers", transformers)
-    yield SimpleNamespace(model=model, tokenizer=tokenizer)
+    monkeypatch.setitem(sys.modules, "bitsandbytes", types.ModuleType("bitsandbytes"))
+    LLMModelCache.default().clear_cache()
+    yield SimpleNamespace(
+        model=model,
+        tokenizer=tokenizer,
+        from_pretrained=transformers.AutoModelForCausalLM.from_pretrained,
+        bnb_config=transformers.BitsAndBytesConfig,
+    )
     LLMModelCache.default().clear_cache()
 
 
@@ -569,3 +581,179 @@ def test_61_llm_mode_gets_its_options_and_the_readable_names(
     generate = fake_transformers.model.generate.call_args.kwargs
     assert generate["max_new_tokens"] == 40
     assert generate["do_sample"] is False  # temperature 0: greedy
+
+
+# --- An LLM configured by the user (#124) ---------------------------------------
+
+
+def test_124_le_predictor_genere_avec_l_instance_donnee(
+    rf_predictor, fake_transformers
+):
+    """Its model, revision, dtype, options and cache are used, not the defaults."""
+    predictor, x = rf_predictor
+    cache = LLMModelCache()
+    llm = TextExplainerLLM(
+        "en",
+        model_name="org/small-model",
+        revision="v1",
+        dtype="bfloat16",
+        max_new_tokens=12,
+        temperature=0.0,
+        model_cache=cache,
+    )
+    result = predictor.predict_with_text_explanation(
+        x.iloc[[0]], mode="llm", language="en", target_name="churn", llm=llm
+    )
+
+    assert result["explanation_text"] == "The probability of churn is 50%."
+    load = fake_transformers.from_pretrained.call_args
+    assert load.args == ("org/small-model",)
+    assert load.kwargs["revision"] == "v1"
+    assert load.kwargs["dtype"] == "torch.bfloat16"
+    generate = fake_transformers.model.generate.call_args.kwargs
+    assert generate["max_new_tokens"] == 12
+    assert generate["do_sample"] is False
+    # The model lives in the cache of the instance: a second call reuses it.
+    assert len(cache) == 1
+    assert len(LLMModelCache.default()) == 0
+    predictor.predict_with_text_explanation(
+        x.iloc[[1]], mode="llm", language="en", llm=llm
+    )
+    assert fake_transformers.from_pretrained.call_count == 1
+
+
+# One non-default value per parameter of TextExplainerLLM. A new option of the
+# constructor fails the first assertion below until it is added here: the
+# predictor takes the instance as is, so the option needs no predictor change.
+LLM_OPTIONS: dict[str, Any] = {
+    "language": "en",
+    "model_name": "org/other-model",
+    "quantization": "8bit",
+    "max_new_tokens": 7,
+    "temperature": 0.0,
+    "trust_remote_code": True,
+    "revision": "abc123",
+    "dtype": "float16",
+}
+
+
+def test_124_chaque_option_de_l_instance_s_applique(rf_predictor, fake_transformers):
+    """Robust to future options: every one of them reaches the model."""
+    parameters = set(inspect.signature(TextExplainerLLM).parameters)
+    assert parameters == {*LLM_OPTIONS, "model_cache"}
+    cache = LLMModelCache()
+    llm = TextExplainerLLM(**LLM_OPTIONS, model_cache=cache)
+    assert predictor_generator(llm) is llm  # never rebuilt nor copied
+
+    predictor, x = rf_predictor
+    predictor.predict_with_text_explanation(
+        x.iloc[[0]], mode="llm", language="en", llm=llm
+    )
+    load = fake_transformers.from_pretrained.call_args
+    assert load.args == ("org/other-model",)
+    assert load.kwargs["trust_remote_code"] is True
+    assert load.kwargs["revision"] == "abc123"
+    assert (
+        load.kwargs["quantization_config"] is fake_transformers.bnb_config.return_value
+    )
+    fake_transformers.bnb_config.assert_called_once_with(load_in_8bit=True)
+    generate = fake_transformers.model.generate.call_args.kwargs
+    assert generate["max_new_tokens"] == 7
+    assert generate["do_sample"] is False
+    assert len(cache) == 1
+    # dtype: float16, not the float32 default of this CPU machine.
+    assert cache.get_model(
+        "org/other-model",
+        quantization="8bit",
+        trust_remote_code=True,
+        revision="abc123",
+        dtype="float16",
+    ) == (fake_transformers.model, fake_transformers.tokenizer)
+    assert fake_transformers.from_pretrained.call_count == 1
+
+
+def predictor_generator(llm: TextExplainerLLM) -> Any:
+    """The text generator the predictor uses for ``llm``."""
+    return BinaryMLPredictor._text_generator(
+        mode="llm",
+        language=llm.language,
+        feature_name_mapping=None,
+        max_new_tokens=None,
+        temperature=None,
+        llm=llm,
+    )
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({}, "llm only apply to mode='llm', not to mode='template'"),
+        (
+            {"mode": "template", "temperature": 0.2},
+            "llm, temperature only apply to mode='llm'",
+        ),
+        (
+            {"mode": "llm", "language": "en", "max_new_tokens": 10},
+            r"max_new_tokens cannot be given with llm: set it on the "
+            r"TextExplainerLLM, e.g. TextExplainerLLM\(..., max_new_tokens=...\)",
+        ),
+        (
+            {"mode": "llm", "language": "en", "temperature": 0.0},
+            "temperature cannot be given with llm",
+        ),
+        (
+            {"mode": "llm", "language": "en", "max_new_tokens": 1, "temperature": 0},
+            "max_new_tokens, temperature cannot be given with llm: set them",
+        ),
+        (
+            {"mode": "llm"},
+            "llm explains in 'en' but language='fr': pass language='en'",
+        ),
+    ],
+)
+def test_124_conflits_avec_llm(rf_predictor, fake_transformers, kwargs, message):
+    """Two values for one setting: a clear error, never a silent choice."""
+    predictor, x = rf_predictor
+    llm = TextExplainerLLM("en", model_cache=LLMModelCache())
+    with pytest.raises(ValueError, match=message):
+        predictor.predict_with_text_explanation(x.iloc[[0]], llm=llm, **kwargs)
+    fake_transformers.from_pretrained.assert_not_called()
+
+
+def test_124_llm_doit_etre_un_textexplainerllm(rf_predictor, fake_transformers):
+    predictor, x = rf_predictor
+    with pytest.raises(TypeError, match="llm must be a TextExplainerLLM, got: str"):
+        predictor.predict_with_text_explanation(
+            x.iloc[[0]],
+            mode="llm",
+            llm="Qwen/Qwen2.5-0.5B-Instruct",  # a model name, not an instance
+        )
+    fake_transformers.from_pretrained.assert_not_called()
+
+
+def test_124_multiclasse_une_explication_par_classe_avec_llm(fake_transformers):
+    x, y = make_data("random_forest", n_classes=3)
+    predictor = MulticlassMLPredictor(
+        fit_model("random_forest", x, y), x_train=x, label_names=["lo", "mid", "hi"]
+    )
+    llm = TextExplainerLLM("en", model_name="org/small-model", temperature=0.0)
+    result = predictor.predict_with_text_explanation(
+        x.iloc[[0]], mode="llm", language="en", llm=llm
+    )
+    assert set(result["labels"]) == {"lo", "mid", "hi"}
+    assert fake_transformers.model.generate.call_count == 3
+    assert fake_transformers.from_pretrained.call_args.args == ("org/small-model",)
+    assert fake_transformers.from_pretrained.call_count == 1
+
+
+def test_124_regression_refuse_toujours_le_mode_llm(fake_transformers):
+    """The regression prompts would quote a probability: llm changes nothing."""
+    x, y = make_data("random_forest", n_classes=2)
+    model = RandomForestRegressor(n_estimators=5, random_state=0).fit(x, y * 1.5)
+    predictor = RegressionMLPredictor(model, x_train=x)
+    llm = TextExplainerLLM("fr", model_cache=LLMModelCache())
+    with pytest.raises(ValueError, match="mode='llm' is not available"):
+        predictor.predict_with_text_explanation(x.iloc[[0]], mode="llm", llm=llm)
+    with pytest.raises(ValueError, match="llm only apply to mode='llm'"):
+        predictor.predict_with_text_explanation(x.iloc[[0]], llm=llm)
+    fake_transformers.from_pretrained.assert_not_called()

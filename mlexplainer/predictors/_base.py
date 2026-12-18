@@ -267,6 +267,7 @@ class BaseMLPredictor(ABC):
         decimals: int = 4,
         max_new_tokens: int | None = None,
         temperature: float | None = None,
+        llm: TextExplainerLLM | None = None,
     ) -> dict[str, Any]:
         """Predict one observation and explain it in a sentence.
 
@@ -289,6 +290,15 @@ class BaseMLPredictor(ABC):
                 tokens (``mode="llm"`` only). Default: 300.
             temperature (float | None): Sampling temperature of the LLM
                 (``mode="llm"`` only). Default: 0.5.
+            llm (TextExplainerLLM | None): The LLM explainer to use with
+                ``mode="llm"``, configured by you: model, revision,
+                quantization, dtype, generation options... It is used as is,
+                and its model stays in its cache from one call to the next.
+                Default: None, a :class:`~mlexplainer.interpretation.TextExplainerLLM`
+                with its default model, built from ``language``,
+                ``max_new_tokens`` and ``temperature``. With ``llm``, set the
+                generation options on it rather than here, and give the same
+                ``language``.
 
         Returns:
             dict[str, Any]: The result of :meth:`predict_with_contributions`,
@@ -297,8 +307,12 @@ class BaseMLPredictor(ABC):
             ``contribution`` and ``impact``).
 
         Raises:
-            ValueError: If ``mode`` or ``language`` is invalid, or if an LLM
-                option is given with ``mode="template"``.
+            ValueError: If ``mode`` or ``language`` is invalid, if an LLM
+                option (``llm``, ``max_new_tokens``, ``temperature``) is given
+                with ``mode="template"``, if ``llm`` is given with
+                ``max_new_tokens`` or ``temperature``, or if the language of
+                ``llm`` is not ``language``.
+            TypeError: If ``llm`` is not a TextExplainerLLM.
             ImportError: With ``mode="llm"``, if the ``[llm]`` extra is missing.
         """
         generator = self._text_generator(
@@ -307,6 +321,7 @@ class BaseMLPredictor(ABC):
             feature_name_mapping=feature_name_mapping,
             max_new_tokens=max_new_tokens,
             temperature=temperature,
+            llm=llm,
         )
         prepared = self._prepare_observation(observation)
         entries = self._explain(prepared, decimals)
@@ -339,8 +354,13 @@ class BaseMLPredictor(ABC):
         feature_name_mapping: dict[str, str] | None,
         max_new_tokens: int | None,
         temperature: float | None,
+        llm: TextExplainerLLM | None = None,
     ) -> BaseTextExplainer:
-        """Build the text explainer of ``mode``, checking its options."""
+        """Build the text explainer of ``mode``, checking its options.
+
+        A given ``llm`` is returned itself, never rebuilt: every option it was
+        configured with, present or future, is used.
+        """
         if mode not in _TEXT_MODES:
             raise ValueError(f"mode must be 'llm' or 'template', got: {mode!r}")
         if mode == "llm" and not cls._llm_mode:
@@ -348,12 +368,14 @@ class BaseMLPredictor(ABC):
                 f"mode='llm' is not available for {cls.__name__}: the prompts of "
                 "TextExplainerLLM quote a probability. Use mode='template'."
             )
+        llm_options = {
+            "max_new_tokens": max_new_tokens,
+            "temperature": temperature,
+        }
+        given = [key for key, value in llm_options.items() if value is not None]
         if mode == "template":
-            llm_options = {
-                "max_new_tokens": max_new_tokens,
-                "temperature": temperature,
-            }
-            given = [key for key, value in llm_options.items() if value is not None]
+            if llm is not None:
+                given.insert(0, "llm")
             if given:
                 raise ValueError(
                     f"{', '.join(given)} only apply to mode='llm', not to "
@@ -362,12 +384,42 @@ class BaseMLPredictor(ABC):
             return cls._template_class(
                 language=language, feature_name_mapping=feature_name_mapping
             )
+        if llm is not None:
+            return cls._given_llm(llm, language=language, given=given)
         options: dict[str, Any] = {}
         if max_new_tokens is not None:
             options["max_new_tokens"] = max_new_tokens
         if temperature is not None:
             options["temperature"] = temperature
         return TextExplainerLLM(language=language, **options)
+
+    @staticmethod
+    def _given_llm(
+        llm: TextExplainerLLM, *, language: str, given: list[str]
+    ) -> TextExplainerLLM:
+        """Check the ``llm`` given to predict_with_text_explanation and return it.
+
+        Its options are its own: an option also given to the predictor, or
+        another language, would leave two values for one setting.
+        """
+        if not isinstance(llm, TextExplainerLLM):
+            raise TypeError(
+                f"llm must be a TextExplainerLLM, got: {type(llm).__name__}"
+            )
+        if given:
+            names = ", ".join(given)
+            raise ValueError(
+                f"{names} cannot be given with llm: set "
+                f"{'them' if len(given) > 1 else 'it'} on the TextExplainerLLM, "
+                f"e.g. TextExplainerLLM(..., {given[0]}=...)."
+            )
+        if llm.language != language:
+            raise ValueError(
+                f"llm explains in {llm.language!r} but language={language!r}: "
+                f"pass language={llm.language!r}, or build the TextExplainerLLM "
+                f"with language={language!r}."
+            )
+        return llm
 
     def _explain(
         self, prepared: _PreparedObservation, decimals: int
