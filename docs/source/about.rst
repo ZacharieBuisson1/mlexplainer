@@ -21,8 +21,13 @@ Features
   numerical features and by category for categorical ones.
 * **Consistency check**: ``correctness_features()`` flags the quantiles or categories
   where the SHAP values contradict the observed target rate.
-* **Single-prediction explanations** (predictors): predicted probability and SHAP
-  contribution of each feature, as a JSON-serialisable dict, from a dict or a
+* **Comparison with other datasets**: ``compare_correctness()`` and
+  ``compare_explain()`` check a test set or a later period against the groups of the
+  training data, to reveal overfitting or a relation that changed.
+* **Monitoring**: ``shap_drift()`` compares the SHAP values of a reference set and of
+  a current set, feature by feature, without a target (see :doc:`monitoring`).
+* **Single-prediction explanations** (predictors): predicted probability (or value,
+  for a regressor) and SHAP contribution of each feature, as a JSON-serialisable dict, from a dict or a
   one-row DataFrame, with an optional scikit-learn preprocessing ``Pipeline``.
 * **Text explanations**: a short sentence built from a template, or written by a
   local LLM with the ``llm`` extra.
@@ -39,6 +44,7 @@ Supported tasks
   (renamed in 2.0.0, see :doc:`migration`).
   Multilabel models (several labels per row) are not supported: the explainers and
   the predictors raise a ``ValueError``.
+* Regression: ``RegressionMLExplainer``, ``RegressionMLPredictor``.
 
 Links
 -----

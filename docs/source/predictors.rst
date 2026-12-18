@@ -6,7 +6,7 @@ the feature names from the model, accept a dict or a one-row DataFrame, can appl
 scikit-learn ``Pipeline`` to raw input, and return a JSON-serialisable dict. See
 :doc:`quick_start` and :doc:`explainers_examples`.
 
-.. code-block:: python
+.. code-block:: text
 
    BinaryMLPredictor(model, *, x_train, pipeline=None, on_unknown="warn")
    MulticlassMLPredictor(model, *, x_train, label_names=None, pipeline=None,

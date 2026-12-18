@@ -83,7 +83,8 @@ multiclass target), with the columns:
 
 * ``lower`` and ``upper``: bounds of the group, ``NaN`` for a category or for the
   group of missing values;
-* ``target_rate``: share of the positive class in the group;
+* ``target_rate``: share of the positive class in the group (the mean of the target
+  for a regression);
 * ``shap_mean``: mean SHAP value of the feature in the group;
 * ``n``: number of rows;
 * ``consistent``: whether the target rate and the SHAP values agree.
@@ -153,6 +154,8 @@ Key concepts
   and :class:`~mlexplainer.MulticlassMLPredictor`. Multilabel models (several labels
   per row, such as a ``MultiOutputClassifier``) are not supported: the constructors
   raise a ``ValueError``.
+* Continuous target: :class:`~mlexplainer.RegressionMLExplainer` and
+  :class:`~mlexplainer.RegressionMLPredictor`.
 
 **Feature types**
 
@@ -171,5 +174,9 @@ columns. The explainers work on a copy and never modify ``x_train``.
 Next steps
 ----------
 
-* More complete examples: :doc:`explainers_examples`
-* API reference: :doc:`explainers`, :doc:`predictors`, :doc:`interpretation`
+* More complete examples, including the comparison with a test set and a
+  regression: :doc:`explainers_examples`
+* Drift of the SHAP values on new data: :doc:`monitoring`
+* Coming from 1.x: :doc:`migration`
+* API reference: :doc:`explainers`, :doc:`predictors`, :doc:`interpretation`,
+  :doc:`monitoring`

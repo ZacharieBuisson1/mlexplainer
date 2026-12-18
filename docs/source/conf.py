@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.abspath("../../"))
 
 # -- Project information -----------------------------------------------------
 project = "MLExplainer"
-copyright = "2025, Zacharie Buisson"
+copyright = "2025-2026, Zacharie Buisson"
 author = "Zacharie Buisson"
 # Single source of truth: the version in pyproject.toml (installed metadata).
 try:
@@ -34,9 +34,10 @@ exclude_patterns = []
 html_theme = "sphinx_rtd_theme"
 html_static_path = ["_static"]
 
-# GitHub Pages configuration
-html_baseurl = "https://zacharie-buisson1.github.io/mlexplainer/"
-html_extra_path = [".nojekyll"]
+# Canonical URL: Read the Docs sets it for each version it builds.
+html_baseurl = os.environ.get(
+    "READTHEDOCS_CANONICAL_URL", "https://mlexplainer.readthedocs.io/en/stable/"
+)
 
 # -- Extension configuration -------------------------------------------------
 autodoc_default_options = {

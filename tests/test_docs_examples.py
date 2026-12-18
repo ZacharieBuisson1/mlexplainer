@@ -79,6 +79,7 @@ DOCUMENTED_FILES = {
     "README.md": markdown_blocks,
     "docs/source/quick_start.rst": rst_blocks,
     "docs/source/explainers_examples.rst": rst_blocks,
+    "docs/source/monitoring.rst": rst_blocks,
 }
 
 

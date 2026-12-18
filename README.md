@@ -286,6 +286,7 @@ uv sync                      # Python 3.12+, test and lint tools
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
+uv run ty check
 ```
 
 `uv sync --all-extras` also installs the LLM stack. The demo is a
