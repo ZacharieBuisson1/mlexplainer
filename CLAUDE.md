@@ -276,6 +276,27 @@ Flux git : une branche par issue, PR directement vers `main` (il n'y a plus de b
 d'intégration `dev`), commits conventionnels (`feat:`, `fix:`, `docs:`, `test:`, `ci:`,
 `refactor:`), car les notes de version en sont générées.
 
+Nettoyage après merge. Pourquoi : des branches et des worktrees mergés qui traînent font
+travailler sur une base périmée.
+
+- Après le merge d'une PR, supprimer sa branche sur GitHub et en local, ainsi que le
+  worktree qui a servi, notamment `.claude/worktrees/agent-*` pour les agents.
+- Ne jamais supprimer une branche dont la PR est encore ouverte, ni le worktree d'un agent
+  qui travaille encore. Avant de supprimer, vérifier aussi qu'il ne reste aucun commit
+  non poussé.
+- `git branch --merged main` liste ce qui est mergé. Le dépôt n'utilise que des merge
+  commits : `-d` suffit toujours pour une branche réellement mergée.
+- Si le réglage GitHub « Automatically delete head branches » (Settings → General) est
+  coché, GitHub supprime lui-même la branche distante au merge.
+
+```bash
+git fetch --prune
+git worktree remove <chemin>          # jamais --force sur une branche non mergée
+git branch -d <branche>               # -d refuse une branche non mergée : c'est voulu
+git push origin --delete <branche>    # si GitHub ne l'a pas déjà supprimée
+git worktree prune
+```
+
 ## Architecture réelle
 
 ```
