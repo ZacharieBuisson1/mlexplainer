@@ -53,6 +53,12 @@ make the features readable at loading.
 Every page is driven through its full scenario (dataset, training, explanation)
 with `streamlit.testing.v1.AppTest`; a test fails on any exception or `st.error`.
 
+The pages of an app share one `st.session_state`. Each page therefore prefixes its
+keys with its own name (`binary_`, `multiclass_text_`, `regression_`...) and records
+the dataset its model was trained on: part 3 only shows when that dataset is the
+selected one. Two tests check it (#116): changing the dataset after a training, and
+going from one page to another in the same session (`AppTest.switch_page`).
+
 ```bash
 cd docs/demo
 uv run --group test pytest
@@ -88,7 +94,7 @@ which cannot be read from the repository. Checked so far:
 | Check | How | Result |
 |---|---|---|
 | The lock matches `pyproject.toml`, including the `../..` path source | `uv lock --locked --project docs/demo` (also the `demo` CI job) | OK |
-| Every page runs its full scenario | `uv run --locked --group test pytest` in `docs/demo` (also the `demo` CI job) | OK, 28 tests |
+| Every page runs its full scenario | `uv run --locked --group test pytest` in `docs/demo` (also the `demo` CI job) | OK, 34 tests |
 | Files Community Cloud expects next to the entrypoint | `Welcome.py`, `pages/`, `uv.lock`, `pyproject.toml`, `datasets/` are versioned in `docs/demo/` | OK; no `.streamlit/config.toml`, none needed |
 | The public app answers | `https://mlexplainer.streamlit.app/~/+/_stcore/health` | `ok`; the app reports Streamlit 1.68.0 |
 

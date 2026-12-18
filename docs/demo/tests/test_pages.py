@@ -8,6 +8,7 @@ exception and displayed no ``st.error``: the text pages catch their own errors
 and show them, so ``at.exception`` alone would miss them.
 """
 
+import json
 from pathlib import Path
 
 import pytest
@@ -116,3 +117,141 @@ def test_text_explanation_page(
     at = click(at, "🚀 Generate Prediction & Explanation")
     assert_clean(at)
     assert any("Prediction" in s.value for s in at.success), "no prediction shown"
+
+
+# Features each page keeps for training (identifiers and the target dropped).
+TITANIC_FEATURES = ["Pclass", "Sex", "Age", "SibSp", "Parch", "Fare", "Cabin", "Embarked"]
+BANK_FEATURES = [
+    "CreditScore",
+    "Geography",
+    "Gender",
+    "Age",
+    "Tenure",
+    "Balance",
+    "NumOfProducts",
+    "HasCrCard",
+    "IsActiveMember",
+    "EstimatedSalary",
+]
+IRIS_FEATURES = ["SepalLengthCm", "SepalWidthCm", "PetalLengthCm", "PetalWidthCm"]
+
+
+def explains(at: AppTest) -> bool:
+    """The page shows its part 3, the explanation of a trained model."""
+    return any(h.value.startswith("3.") for h in at.header)
+
+
+def explained_features(at: AppTest) -> list[str]:
+    """Features of the model explained by the page.
+
+    Explainer pages: the options of the feature multiselect. Text pages: the
+    contributions of the JSON output of the predictor, computed by the model.
+    """
+    if at.multiselect:
+        return list(at.multiselect[0].options)
+    outputs = [json.loads(j.value) for j in at.json]
+    (result,) = [o for o in outputs if "values_after_processing" in o]
+    if "labels" in result:
+        result = next(iter(result["labels"].values()))
+    return list(result["contributions"])
+
+
+def run_explanation(at: AppTest) -> AppTest:
+    """Run part 3 of a page whose model is trained: explain, or predict."""
+    if any(b.label == "Explain XGBoost Model" for b in at.button):
+        nb_figures = len(at.get("image"))
+        at = click(at, "Explain XGBoost Model")
+        assert_clean(at)
+        assert len(at.get("image")) > nb_figures, "the explanation displayed no figure"
+    else:
+        at = click(at, "🚀 Generate Prediction & Explanation")
+        assert_clean(at)
+    return at
+
+
+@pytest.mark.parametrize(
+    "page", ["Binary_Classification.py", "Binary_Text_Explanation.py"]
+)
+def test_b116_changer_de_jeu_demande_un_reentrainement(page: str) -> None:
+    """#116: a model trained on titanic is never explained with bank's data.
+
+    Selecting bank after training on titanic hides part 3 until the model is
+    trained again; the new model is then the bank one.
+    """
+    at = run_page(PAGES_DIR / page)
+    at = at.selectbox[0].select("titanic").run()
+    at = click(at, "Train XGBoost Model")
+    assert_clean(at)
+    assert explains(at)
+
+    at = at.selectbox[0].select("bank").run()
+    assert_clean(at)
+    assert not explains(at), "the titanic model is explained on bank"
+    assert not at.get("image"), "a figure of the titanic model is displayed"
+
+    at = click(at, "Train XGBoost Model")
+    assert_clean(at)
+    assert explains(at)
+    at = run_explanation(at)
+    assert explained_features(at) == BANK_FEATURES
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "first_dataset", "second_features"),
+    [
+        (
+            "Binary_Classification.py",
+            "Multiclass_Classification.py",
+            "titanic",
+            IRIS_FEATURES,
+        ),
+        (
+            "Multiclass_Classification.py",
+            "Binary_Classification.py",
+            "iris",
+            TITANIC_FEATURES,
+        ),
+        (
+            "Binary_Text_Explanation.py",
+            "Multiclass_Text_Explanation.py",
+            "titanic",
+            IRIS_FEATURES,
+        ),
+        (
+            "Multiclass_Text_Explanation.py",
+            "Binary_Text_Explanation.py",
+            "iris",
+            TITANIC_FEATURES,
+        ),
+    ],
+    ids=[
+        "binary-to-multiclass",
+        "multiclass-to-binary",
+        "binary-text-to-multiclass-text",
+        "multiclass-text-to-binary-text",
+    ],
+)
+def test_b116_changer_de_page_demande_un_reentrainement(
+    first: str, second: str, first_dataset: str, second_features: list[str]
+) -> None:
+    """#116: the model trained on a page is never explained by another page.
+
+    One app, one session: the pages share ``st.session_state`` as in the
+    browser. The second page explains nothing until it trains its own model.
+    """
+    at = AppTest.from_file(str(DEMO_DIR / "Welcome.py"), default_timeout=TIMEOUT)
+    at = at.run()
+    at = at.switch_page(f"pages/{first}").run()
+    at = at.selectbox[0].select(first_dataset).run()
+    at = click(at, "Train XGBoost Model")
+    assert_clean(at)
+    assert explains(at)
+
+    at = at.switch_page(f"pages/{second}").run()
+    assert_clean(at)
+    assert not explains(at), f"the model of {first} is explained by {second}"
+
+    at = click(at, "Train XGBoost Model")
+    assert_clean(at)
+    at = run_explanation(at)
+    assert explained_features(at) == second_features
