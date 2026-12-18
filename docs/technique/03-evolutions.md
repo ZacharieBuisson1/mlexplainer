@@ -7,9 +7,9 @@ Ce document fait suite à la [synthèse](README.md) et aux audits [01](01-modern
 
 ---
 
-## 0. État à la 2.0.0
+## 0. État à la 2.1.0
 
-Les jalons 3 (1.2.0) et 4 (2.0.0) sont livrés. Les sections suivantes gardent le raisonnement d'origine ; les chemins de fichiers qu'elles citent sont ceux de la 1.x.
+Les jalons 3 (1.2.0), 4 (2.0.0) et 5 (2.1.0) sont livrés. Les sections suivantes gardent le raisonnement d'origine ; les chemins de fichiers qu'elles citent sont ceux de la 1.x.
 
 - **Livré en 2.0.0** : #59 (`correctness_features` en `DataFrame`, `q="auto"` par défaut), #60 (base commune `BaseMLExplainer`, `explain()` renvoie des `Figure`, `PlotStyle`), #61 (sortie des predictors avec `base_value` et `output_space`), #62 (noms `Multiclass*`, arguments mot-clé, retraits des alias et de `ShapWrapper`).
 - **Arborescence 2.0** : `compute_shap()` vit dans `core/shap.py` ; les bases dans `explainers/_base.py` et `predictors/_base.py` ; la validation dans `validation/consistency.py` et `validation/grouping.py` (ex `utils/quantiles.py`) ; `utils/` n'existe plus. La table « ancien chemin → nouveau chemin » est dans `docs/source/migration.rst`.
