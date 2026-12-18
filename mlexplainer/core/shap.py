@@ -13,6 +13,7 @@ scikit-learn random forest returns two (``model.classes_`` order). By default
 that both families give the same shape and the same sign.
 """
 
+import logging
 from collections.abc import Hashable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -35,6 +36,8 @@ _ADDITIVITY_RTOL = 1e-4
 _ADDITIVITY_ATOL = 1e-5
 
 __all__ = ["ShapResult", "compute_shap", "explained_output_space"]
+
+_logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -204,10 +207,15 @@ def explained_output_space(explainer: TreeExplainer) -> str:
     """
     model_output = getattr(explainer, "model_output", "raw")
     if isinstance(model_output, str) and model_output in _PROBABILITY_OUTPUTS:
+        _logger.debug(
+            "output_space 'probability': TreeExplainer model_output=%r", model_output
+        )
         return "probability"
     # shap records what the trees output; None for an XGBoost multiclass model.
     tree_output = getattr(getattr(explainer, "model", None), "tree_output", None)
-    return "probability" if tree_output == "probability" else "log_odds"
+    space = "probability" if tree_output == "probability" else "log_odds"
+    _logger.debug("output_space %r: tree output %r", space, tree_output)
+    return space
 
 
 def _adds_up(raw_output: np.ndarray, expected: np.ndarray) -> bool:
@@ -247,8 +255,17 @@ def regression_output_space(
     raw_output = shap_result.base_values[0] + shap_result.output(0).sum(axis=1)
     predicted = np.asarray(predictions, dtype=float).ravel()
     if _adds_up(raw_output, predicted):
+        _logger.debug(
+            "output_space 'identity': the SHAP sums equal model.predict on %d rows",
+            predicted.size,
+        )
         return "identity"
     if (predicted > 0).all() and _adds_up(raw_output, np.log(predicted)):
+        _logger.debug(
+            "output_space 'log': the SHAP sums equal log(model.predict) on %d rows, "
+            "not model.predict",
+            predicted.size,
+        )
         return "log"
     warn_deprecated(
         "The SHAP values of this regressor add up neither to model.predict nor "
@@ -284,6 +301,12 @@ def compute_shap(
     """
     if explainer is None:
         explainer = TreeExplainer(model)
+    _logger.debug(
+        "SHAP values of %s on %d rows and %d features",
+        type(model).__name__,
+        len(data),
+        data.shape[1],
+    )
     raw_values = explainer.shap_values(data)
     model_output = getattr(explainer, "model_output", "raw")
     return normalize_shap_output(

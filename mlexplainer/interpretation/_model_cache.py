@@ -6,8 +6,10 @@ install it.
 """
 
 import importlib.util
+import logging
 import sys
 import threading
+import time
 from collections import OrderedDict
 from typing import Any
 
@@ -15,6 +17,8 @@ LLM_INSTALL_HINT = "pip install 'mlexplainer[llm]'"
 QUANTIZATIONS = (None, "4bit", "8bit")
 
 _CacheKey = tuple[str, str | None, bool, str | None, str, str]
+
+_logger = logging.getLogger(__name__)
 
 
 def _module_available(name: str) -> bool:
@@ -163,6 +167,7 @@ class LLMModelCache:
 
         cached = self._lookup(key)
         if cached is not None:
+            _logger.debug("LLM %r taken from the cache", model_name)
             return cached
 
         with self._lock:
@@ -171,7 +176,17 @@ class LLMModelCache:
             # Another thread may have loaded it while this one was waiting.
             cached = self._lookup(key)
             if cached is not None:
+                _logger.debug(
+                    "LLM %r taken from the cache, loaded by another thread", model_name
+                )
                 return cached
+            _logger.info(
+                "Loading LLM %r (quantization=%s, revision=%s): not in the cache",
+                model_name,
+                quantization,
+                revision,
+            )
+            start = time.perf_counter()
             try:
                 pair = self._load(
                     model_name,
@@ -184,6 +199,9 @@ class LLMModelCache:
             finally:
                 with self._lock:
                     self._loading_locks.pop(key, None)
+            _logger.info(
+                "LLM %r loaded in %.1f s", model_name, time.perf_counter() - start
+            )
             self._store(key, pair)
             return pair
 
@@ -206,7 +224,12 @@ class LLMModelCache:
             self._models[key] = pair
             self._models.move_to_end(key)
             while self.maxsize is not None and len(self._models) > self.maxsize:
-                self._models.popitem(last=False)
+                evicted, _ = self._models.popitem(last=False)
+                _logger.debug(
+                    "LLM %r evicted from the cache (at most %d models)",
+                    evicted[0],
+                    self.maxsize,
+                )
 
     @staticmethod
     def _load(

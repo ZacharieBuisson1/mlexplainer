@@ -6,6 +6,7 @@ numerical feature group by group, with the groups of :func:`assign_groups`.
 test set) the same way; the explainers do it with :func:`freeze_groups`.
 """
 
+import logging
 from numbers import Integral
 from typing import Literal, NamedTuple
 
@@ -29,6 +30,8 @@ from pandas import Series
 from mlexplainer._deprecation import warn_deprecated
 
 __all__ = ["QuantileSpec", "assign_groups", "auto_quantiles", "group_bounds"]
+
+_logger = logging.getLogger(__name__)
 
 QuantileSpec = int | Literal["auto"] | None
 """Accepted values of ``q``: a number of quantiles, ``"auto"`` or ``None``.
@@ -121,6 +124,14 @@ def auto_quantiles(x: Series, *, max_q: int = 20, min_group_size: int = 50) -> i
     if values.size > 0:
         for q in range(max_q, 1, -1):
             if _smallest_group_size(values, q) >= min_group_size:
+                _logger.debug(
+                    "Feature %r: q='auto' gives %d quantiles (%d non-missing values, "
+                    "at least %d per group)",
+                    x.name,
+                    q,
+                    values.size,
+                    min_group_size,
+                )
                 return q
 
     # attributed to the user's line, whatever the depth of the call
@@ -207,7 +218,7 @@ def group_bounds(
     """Upper bounds of the groups of x, to group other data the same way.
 
     Pass them to ``assign_groups(other, bins=...)``: the groups of a test set
-    are then those of the training set (#33).
+    are then those of the training set.
     ``assign_groups(x, bins=group_bounds(x, q=q))`` gives the groups of
     ``assign_groups(x, q=q)``, as floats.
 
@@ -372,10 +383,18 @@ def freeze_groups(
     # duplicated bounds leave empty groups: only the groups holding values
     upper = unique(bounds[searchsorted(bounds, values, side="left")])
     observed = values.size > 0
+    has_missing = bool(reference.isna().any())
+    _logger.debug(
+        "Feature %r: %d groups frozen on the training data (%s)%s",
+        reference.name,
+        upper.size,
+        "value by value" if used_q is None else f"{used_q} quantiles",
+        ", plus a missing group" if has_missing else "",
+    )
     return FrozenGroups(
         upper=upper,
         q=used_q,
         minimum=float(values.min()) if observed else nan,
         maximum=float(values.max()) if observed else nan,
-        has_missing=bool(reference.isna().any()),
+        has_missing=has_missing,
     )

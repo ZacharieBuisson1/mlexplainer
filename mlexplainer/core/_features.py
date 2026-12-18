@@ -19,6 +19,7 @@ Model attributes are probed with ``getattr`` and a default, never with
 ``x_train``, and any other failure surfaces.
 """
 
+import logging
 import os
 import warnings
 from collections.abc import Hashable, Mapping, Sequence
@@ -31,6 +32,8 @@ from pandas.api.extensions import ExtensionDtype
 from pandas.api.types import is_bool_dtype, is_integer_dtype, is_numeric_dtype
 
 from mlexplainer.core._feature_types import split_feature_types
+
+_logger = logging.getLogger(__name__)
 
 OnUnknown = Literal["warn", "raise", "ignore"]
 """What to do with a category unseen in ``x_train``: warn, raise or stay silent."""
@@ -58,10 +61,16 @@ def model_feature_names(model: object) -> list[str] | None:
         list[str] | None: ``feature_names_in_`` (scikit-learn, XGBoost, LightGBM)
         or CatBoost's ``feature_names_``; None when the model records neither.
     """
+    recorded = _recorded_names(model)
+    return None if recorded is None else recorded[1]
+
+
+def _recorded_names(model: object) -> tuple[str, list[str]] | None:
+    """The attribute holding the input names of the model, and these names."""
     for attribute in _NAME_ATTRIBUTES:
         names = getattr(model, attribute, None)
         if names is not None:
-            return [str(name) for name in names]
+            return attribute, [str(name) for name in names]
     return None
 
 
@@ -99,7 +108,8 @@ def resolve_feature_names(model: object, x_train: DataFrame) -> list[str]:
             number of columns than a model that records no name.
     """
     columns = list(x_train.columns)
-    names = model_feature_names(model)
+    recorded = _recorded_names(model)
+    attribute, names = recorded if recorded is not None else (None, None)
     if names is not None and not _generated_names(names):
         missing = [name for name in names if name not in columns]
         if missing:
@@ -107,6 +117,12 @@ def resolve_feature_names(model: object, x_train: DataFrame) -> list[str]:
                 f"x_train lacks features of the model: {missing}. Pass the data "
                 "the model was trained on, after preprocessing."
             )
+        _logger.debug(
+            "%d feature names read from %s.%s",
+            len(names),
+            type(model).__name__,
+            attribute,
+        )
         return names
 
     n_inputs = getattr(model, "n_features_in_", None) if names is None else len(names)
@@ -116,6 +132,12 @@ def resolve_feature_names(model: object, x_train: DataFrame) -> list[str]:
             f"x_train has {len(columns)} columns: pass exactly the columns the "
             "model was trained on, in the same order."
         )
+    _logger.debug(
+        "%d feature names read from the columns of x_train: %s records %s",
+        len(columns),
+        type(model).__name__,
+        "no name" if attribute is None else f"placeholder names in {attribute}",
+    )
     return columns
 
 

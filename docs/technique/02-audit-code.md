@@ -320,7 +320,7 @@ Dépendances non importées par le code : `seaborn`, `pyarrow`, `coverage` (et `
 
 - **Typage** : moderniser (`List` → `list`, `Optional[X]` → `X | None` : 101 alertes UP, corrigibles automatiquement par `ruff --fix`). Remplacer `model: Callable` par un `Protocol` (`predict_proba`, `feature_names_in_`). Corriger les 20 erreurs mypy.
 - **`**kwargs` non documentés et non validés** dans `explain()` : une faute de frappe (`figsize` mal orthographié) est ignorée sans erreur. Préférer des paramètres nommés explicites (`q`, `threshold_nb_values`, `style`).
-- **Pas de `logging`** : la lib ne logue rien (pas de `print` non plus, c'est bien). Ajouter `logger = logging.getLogger(__name__)` et `warnings.warn` pour les cas dégradés (catégorie inconnue, feature ignorée car de type non supporté).
+- **Pas de `logging`** : la lib ne logue rien (pas de `print` non plus, c'est bien). Ajouter `logger = logging.getLogger(__name__)` et `warnings.warn` pour les cas dégradés (catégorie inconnue, feature ignorée car de type non supporté). → `logging` fait en 2.2.2 (DEBUG pour les décisions internes, `NullHandler` sur le logger `mlexplainer`, règle 10 de CLAUDE.md, `docs/source/logging.rst`).
 - **Messages d'erreur** : `get_index_of_features` lève `"Feature is not in dataframe."` sans le nom de la feature.
 - **Validation tardive** : `BinaryMLExplainer.__init__` appelle `y_train.nunique()` avant la validation de la base. Avec `y_train=None`, on obtient donc `AttributeError` au lieu de `ValueError`.
 - **Chaînes Unicode** : `"−"` (U+2212) dans `shap_plots.py:97, 441`. Ce n'est pas faux (matplotlib l'utilise), mais il vaut mieux le nommer dans une constante `MPL_MINUS = "−"`.
@@ -394,7 +394,7 @@ mlexplainer/
 - **D1 — Affichage** : `explain()` renvoie-t-il des figures sans appeler `plt.show()` ? Faut-il supprimer `demo_mode` ? (Recommandé : oui aux deux. Seule la démo Streamlit est impactée.)
 - **D2 — Nommage « Multilabel »** : les classes traitent du **multiclasse**. Faut-il renommer en `MulticlassMLExplainer`/`MulticlassMLPredictor` avec des alias dépréciés, ou implémenter le vrai multilabel (multi-sorties, `OneVsRestClassifier`) ? (Recommandé : renommer, et laisser le vrai multilabel hors périmètre.)
 - **D3 — Sortie des predictors** :
-  - Réintroduire `base_value` et préciser l'unité des contributions (log-odds ou probabilité) ? Cela contredit `docs/predictors_architecture.md` (« Why Not Include `base_value`? »), mais c'est indispensable pour tester et pour un texte juste.
+  - Réintroduire `base_value` et préciser l'unité des contributions (log-odds ou probabilité) ? Cela contredit `docs/predictors_architecture.md` (devenu [predictors_architecture.md](predictors_architecture.md) ; « Why Not Include `base_value`? »), mais c'est indispensable pour tester et pour un texte juste.
   - En multiclasse, sortir les labels de la racine (`{"labels": {...}, "values_before_processing": ...}`) pour éviter le mélange labels/métadonnées ? (Rupture d'API.)
 - **D4 — `correctness_features()`** :
   - Retourner un `DataFrame` (ou une dataclass) plutôt que des listes de tuples hétérogènes ?
@@ -409,7 +409,7 @@ mlexplainer/
 
 | Affirmation (CLAUDE.md / README) | Réalité |
 |---|---|
-| `ShapWrapper.calculate_single()` « NEW » | N'existe pas. `docs/predictors_architecture.md` explique même qu'elle a été écartée |
+| `ShapWrapper.calculate_single()` « NEW » | N'existe pas. `docs/predictors_architecture.md` (devenu [predictors_architecture.md](predictors_architecture.md)) explique même qu'elle a été écartée |
 | `ShapWrapper` « Handles SHAP value computation **and caching** » | Aucun cache |
 | Predictor : retourne `base_value`, `contributions_pct`, `contributions_cumsum` | Retourne `prediction`, `contributions`, `values_before_processing`, `values_after_processing` (ces champs ont été retirés volontairement, d'après `predictors_architecture.md`) |
 | Exemple predictor : `'contributions': {'age': 0.15, …}` additif jusqu'à la probabilité | Les contributions sont en log-odds pour XGBoost/LightGBM et en probabilité pour scikit-learn (B9) |

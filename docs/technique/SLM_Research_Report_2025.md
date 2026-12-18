@@ -1,3 +1,10 @@
+> **Document historique (janvier 2025), non mis à jour.** Déplacé de `docs/` dans
+> `docs/technique/` le 2026-12-18 pour la 2.2.2, sans réécriture. Il explique le choix de
+> `Qwen/Qwen2.5-1.5B-Instruct`, toujours le modèle par défaut de `TextExplainerLLM` en
+> 2.2.1. Les comparatifs, vitesses et versions de modèles datent de janvier 2025 : de
+> nouveaux petits modèles sont sortis depuis. Doc à jour pour l'utilisateur :
+> `docs/source/interpretation.rst` (page « Text explanations » de Read the Docs).
+
 # Small Language Models (SLMs) Research Report
 ## Real-Time Text Generation for ML Explainability
 

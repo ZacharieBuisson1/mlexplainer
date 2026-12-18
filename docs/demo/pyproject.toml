@@ -25,6 +25,8 @@ test = ["pytest>=9.0"]
 [tool.uv]
 package = false  # an app, not a library: nothing to build or install
 default-groups = []
+# No `required-version`: Streamlit Community Cloud and Dependabot run their own uv,
+# whose version we do not choose; a mismatch would fail the deploy or the update.
 
 [tool.uv.sources]
 # The demo runs the code of the repository, not the PyPI release: the demo shows

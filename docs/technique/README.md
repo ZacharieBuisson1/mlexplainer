@@ -31,6 +31,12 @@ Un troisième document prend le relais après la 1.1.0 :
 
 - [03-evolutions.md](03-evolutions.md) : audit des tickets ouverts en 2025, dette de dépréciation, feuille de route 1.2.0 → 2.2.0.
 
+Trois notes de conception, sorties de `docs/` pour la 2.2.2 (hors Sphinx ; chacune porte en tête un bandeau d'état) :
+
+- [predictors_architecture.md](predictors_architecture.md) : architecture et décisions des predictors.
+- [text_explanation_feature.md](text_explanation_feature.md) : explications en texte, modes template et LLM.
+- [SLM_Research_Report_2025.md](SLM_Research_Report_2025.md) : choix du petit modèle de langage (janvier 2025, historique).
+
 Les identifiants de ce document renvoient à ces deux fichiers. Par exemple, `01-B1` est le constat B1 de `01-modernisation.md`, et `02-C2` le constat C2 de `02-audit-code.md`.
 
 ---
@@ -128,7 +134,7 @@ Les avertissements posés en 1.2.0 (#89, [03-evolutions.md](03-evolutions.md) §
 | D4 | Streamlit et affichage | **Extra + import paresseux en 1.1.0, puis `explain()` qui renvoie les figures et suppression de `demo_mode` en 2.0.0** | Une lib ne doit pas piloter l'affichage. Seule la démo est impactée | Appliquée : extra en 1.1.0, retiré en 2.0.0 avec `demo_mode` (#60) ; la démo a son projet uv |
 | D5 | Module LLM (`interpretation/llm`) | **Le garder en extra `[llm]` en 1.1.0 (`trust_remote_code=False`) et décider de sa sortie en 2.0.0** | Le mode template couvre la production ; torch et transformers sortent du périmètre « SHAP tabulaire » | Tranchée (#63) : module gardé en extra `[llm]`, marqué expérimental ; `trust_remote_code=False` (#56) |
 | D6 | Nommage « Multilabel » | **Renommer en `Multiclass*`, avec alias dépréciés** | Le vrai multilabel n'est pas supporté (02-B13) ; le nom actuel trompe | Appliquée : alias en 1.2.0 (#89), retirés en 2.0.0 (#62) |
-| D7 | Sortie des predictors | **Réintroduire `base_value` et l'unité des contributions, sortir les labels de la racine en multiclasse** | Indispensable pour vérifier l'additivité et produire un texte juste. Contredit `docs/predictors_architecture.md`, à mettre à jour | Appliquée en 1.2.0 (#89) et 2.0.0 (#61) ; `docs/predictors_architecture.md` mis à jour |
+| D7 | Sortie des predictors | **Réintroduire `base_value` et l'unité des contributions, sortir les labels de la racine en multiclasse** | Indispensable pour vérifier l'additivité et produire un texte juste. Contredit `docs/predictors_architecture.md`, à mettre à jour | Appliquée en 1.2.0 (#89) et 2.0.0 (#61) ; la note mise à jour est désormais [predictors_architecture.md](predictors_architecture.md) |
 | D8 | `correctness_features()` | **Retour en DataFrame, `q=None` en quantiles adaptatifs** | Conforme à la docstring ; les listes de tuples hétérogènes sont inexploitables | Appliquée en 2.0.0 (#59), `q="auto"` (#17) |
 | D9 | Signatures | **`model` en premier puis keyword-only, et auto-détection des features dans les explainers** | Cohérence explainer/predictor, et 02-B2 disparaît à la racine | Appliquée en 2.0.0 (#62), API figée par `tests/public_api.txt` |
 | D10 | Placeholder LIME | **Le supprimer** | Code mort, aucune roadmap | Appliquée en 1.1.0 (#58) |
@@ -148,7 +154,7 @@ Liste d'origine, reprise point par point le 2026-12-18 sur `main` (2.2.1). Statu
 
 | Point | Statut | Preuve |
 |---|---|---|
-| Statut « preview » de `uv audit` dans uv 0.13 (01 §Sources) | **Résolu : toujours en preview**, le drapeau reste nécessaire | Le job `audit` installe le dernier uv (`setup-uv` sans `version`) : uv 0.14.0 au run du 2026-12-18. `uv audit --locked` sans drapeau affiche, avec uv 0.13.17 comme avec 0.14.0, « `uv audit` is experimental and may change without warning ». `--preview-features audit-command` ne fait que taire cet avertissement |
+| Statut « preview » de `uv audit` dans uv 0.13 (01 §Sources) | **Résolu : toujours en preview**, le drapeau reste nécessaire | Le job `audit` installait le dernier uv (`setup-uv` sans `version`) : uv 0.14.0 au run du 2026-12-18 ; depuis, uv est épinglé en 0.14.0 dans tous les workflows (CLAUDE.md, « Gestionnaire de paquets »). `uv audit --locked` sans drapeau affiche, avec uv 0.13.17 comme avec 0.14.0, « `uv audit` is experimental and may change without warning ». `--preview-features audit-command` ne fait que taire cet avertissement |
 | `versioning-strategy: lockfile-only` pour l'écosystème Dependabot `uv` (01 §3.5) | **Résolu** (configuration) | `.github/dependabot.yml` (#57) : `lockfile-only` sur les deux entrées `uv` (racine et `docs/demo`), avec un délai de 7 jours ; l'écosystème `uv` l'accepte depuis dependabot-core#12162. Aucune PR Dependabot n'a encore été ouverte : le comportement réel se lira sur la première |
 | Échec réel de Poetry 1.7.1 face au lock 2.1 (01-B6) | **Sans objet** | Poetry est retiré en 1.1.0 (#42) : uv seul, `uv.lock` versionné |
 

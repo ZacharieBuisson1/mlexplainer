@@ -12,6 +12,7 @@ nothing here. Running the examples needs xgboost, which is in the ``test`` group
 and no extra.
 """
 
+import logging
 import re
 import warnings
 from collections.abc import Iterator
@@ -79,6 +80,8 @@ DOCUMENTED_FILES = {
     "README.md": markdown_blocks,
     "docs/source/quick_start.rst": rst_blocks,
     "docs/source/explainers_examples.rst": rst_blocks,
+    "docs/source/interpretation.rst": rst_blocks,
+    "docs/source/logging.rst": rst_blocks,
     "docs/source/monitoring.rst": rst_blocks,
 }
 
@@ -95,10 +98,21 @@ def no_figures_left() -> Iterator[None]:
     plt.close("all")
 
 
+@pytest.fixture
+def mlexplainer_logger_restored() -> Iterator[None]:
+    """Undo what the logging guide does to the ``mlexplainer`` logger."""
+    logger = logging.getLogger("mlexplainer")
+    handlers, level = list(logger.handlers), logger.level
+    yield
+    logger.handlers[:] = handlers
+    logger.setLevel(level)
+
+
 @pytest.mark.parametrize("relative_path", sorted(DOCUMENTED_FILES))
 def test_90_documented_examples_run(
     relative_path: str,
     no_figures_left: None,
+    mlexplainer_logger_restored: None,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

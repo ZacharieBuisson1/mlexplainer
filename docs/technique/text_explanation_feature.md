@@ -1,3 +1,14 @@
+> **État au 2026-12-18 (2.2.1).** Note de conception, hors Sphinx, déplacée de `docs/`
+> dans `docs/technique/` pour la 2.2.2. Encore vrai : les deux modes, les valeurs SHAP
+> brutes jamais en pourcentage, le caractère expérimental du mode LLM, le modèle par
+> défaut et les règles du prompt. Périmé : le modèle par défaut pèse environ 3 Go et non
+> 1,5 Go ; `BaseTextExplainer` est une simple classe de base abstraite, pas un Template
+> Method ; la section « Migration Guide » décrit l'ajout de la 1.x. Les chiffres de
+> performance sont des ordres de grandeur non remesurés. Doc à jour pour l'utilisateur :
+> `docs/source/interpretation.rst` (page « Text explanations » de Read the Docs), qui
+> reprend le choix du mode et les options du LLM ; la note de choix du modèle est
+> [SLM_Research_Report_2025.md](SLM_Research_Report_2025.md).
+
 # Text Explanation Feature - Natural Language Explanations for Predictions
 
 ## Overview
@@ -120,7 +131,7 @@ mlexplainer/
 
 ### Recommended Model: Qwen2.5-1.5B-Instruct
 
-Selected after comprehensive benchmarking of 8+ Small Language Models (see `docs/SLM_Research_Report_2025.md`).
+Selected after comprehensive benchmarking of 8+ Small Language Models (see [SLM_Research_Report_2025.md](SLM_Research_Report_2025.md)).
 
 **Why Qwen2.5-1.5B?**
 - ✅ Best balance: speed (1-3s) + quality
@@ -237,4 +248,4 @@ Potential improvements for future versions:
 
 ---
 
-**For technical details on model selection, see:** `docs/SLM_Research_Report_2025.md`
+**For technical details on model selection, see:** [SLM_Research_Report_2025.md](SLM_Research_Report_2025.md)

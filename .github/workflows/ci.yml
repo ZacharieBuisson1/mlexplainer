@@ -29,6 +29,12 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
+          # uv is pinned, in every job of ci.yml, release.yml and macos.yml, in
+          # .pre-commit-config.yaml and in .devcontainer/devcontainer.json: a new
+          # uv must not change the lock or the checks behind our back. Bump all
+          # of them in one PR (CLAUDE.md, "Gestionnaire de paquets"); Dependabot
+          # does not bump this input.
+          version: "0.14.0"
           python-version: "3.12"
           enable-cache: true
       - name: Lockfile up to date
@@ -64,6 +70,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
+          version: "0.14.0"
           python-version: ${{ matrix.python }}
           enable-cache: true
       - name: Lockfile up to date
@@ -87,6 +94,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
+          version: "0.14.0"
           python-version: "3.12"
       - name: Resolve at the lower bounds (no --locked, re-resolution on purpose)
         run: uv sync --no-default-groups --group test
@@ -104,6 +112,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
+          version: "0.14.0"
           python-version: "3.12"
       - run: uv build --no-sources
       - name: Wheel and sdist import on their own (no dev groups, no extras)
@@ -150,6 +159,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
+          version: "0.14.0"
           # Python of Streamlit Community Cloud, where the demo is deployed.
           python-version: "3.12"
           enable-cache: true
@@ -173,6 +183,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
+          version: "0.14.0"
           # Python of Read the Docs (.readthedocs.yaml); Sphinx 9.2 needs >= 3.13.
           python-version: "3.14"
           enable-cache: true
@@ -192,12 +203,14 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
+          version: "0.14.0"
           python-version: "3.12"
       - name: Known vulnerabilities in uv.lock (OSV)
         # Scans the whole lockfile (every group and extra) and fails on any known
         # vulnerability; --locked also asserts uv.lock matches pyproject.toml.
-        # Still a preview command in uv 0.13 (checked 2026-12-17 with uv 0.13.17):
-        # the flag below only silences the "experimental" warning.
+        # Still a preview command in uv 0.14 (checked 2026-12-18 with uv 0.14.0,
+        # the version pinned above): the flag below only silences the
+        # "experimental" warning.
         #
         # Exceptions (feedwren convention): upgrade the dependency first. If no fixed
         # version exists and the vulnerable code is outside our paths, add

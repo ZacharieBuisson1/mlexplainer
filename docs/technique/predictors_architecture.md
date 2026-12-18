@@ -1,3 +1,12 @@
+> **État au 2026-12-18 (2.2.1).** Note de conception, hors Sphinx, déplacée de `docs/`
+> dans `docs/technique/` pour la 2.2.2. Encore vrai : l'architecture (`core/_features.py`,
+> `BaseMLPredictor` et ses trois méthodes `_positive_class_only`, `_explained_outputs`,
+> `_layout`), la préparation d'une observation, les formats de sortie, les décisions
+> (`base_value` et `output_space`, mots-clés explicites) et la stratégie de test. Les
+> « Future Enhancements » sont des idées sans ticket. Doc à jour pour l'utilisateur :
+> `docs/source/predictors.rst` (page « Predictors » de Read the Docs), qui reprend les
+> formats de sortie.
+
 # Predictors Architecture - Inference Mode
 
 ## Overview

@@ -1,5 +1,6 @@
 """Tests for text explanation classes."""
 
+import logging
 import sys
 import threading
 import time
@@ -793,6 +794,38 @@ def test_cache_lru_eviction(fake_llm):
     assert fake_llm.from_pretrained.call_count == 3
     cache.get_model("b", quantization=None)  # reloaded
     assert fake_llm.from_pretrained.call_count == 4
+
+
+def test_logging_llm_loaded_then_taken_from_the_cache(fake_llm, caplog):
+    """INFO when a model is loaded (long), DEBUG when the cache serves it."""
+    caplog.set_level(logging.DEBUG, logger="mlexplainer")
+    cache = LLMModelCache(maxsize=1)
+    cache.get_model("a", quantization=None)
+    cache.get_model("a", quantization=None)
+    cache.get_model("b", quantization=None)  # evicts 'a'
+    records = [
+        (record.levelno, record.getMessage())
+        for record in caplog.records
+        if record.name == "mlexplainer.interpretation._model_cache"
+    ]
+    assert [message for _, message in records] == [
+        "Loading LLM 'a' (quantization=None, revision=None): not in the cache",
+        records[1][1],  # "LLM 'a' loaded in <seconds> s"
+        "LLM 'a' taken from the cache",
+        "Loading LLM 'b' (quantization=None, revision=None): not in the cache",
+        records[4][1],
+        "LLM 'a' evicted from the cache (at most 1 models)",
+    ]
+    assert records[1][1].startswith("LLM 'a' loaded in ")
+    assert [level for level, _ in records] == [
+        logging.INFO,
+        logging.INFO,
+        logging.DEBUG,
+        logging.INFO,
+        logging.INFO,
+        logging.DEBUG,
+    ]
+    assert fake_llm.from_pretrained.call_count == 2
 
 
 def test_cache_clear(fake_llm):
