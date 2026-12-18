@@ -62,11 +62,19 @@ jobs:
         # from the PyTorch CPU index (no nvidia-* package), and the constraints
         # exported from uv.lock keep every version of the lock (torch==X matches
         # X+cpu). uv.lock is only read: the other jobs are unaffected.
+        # The extra must add no CUDA package (xgboost of the test group already
+        # brings nvidia-nccl on Linux: it is in both lists).
         run: |
+          gpu_packages() {
+            uv pip list --format freeze | grep -Ei '^(nvidia|cuda|triton)' | sort || true
+          }
+          gpu_packages > "$RUNNER_TEMP/gpu-before.txt"
           uv export --locked --no-default-groups --group test --extra llm \
             --no-hashes --no-emit-project --output-file "$RUNNER_TEMP/llm-constraints.txt"
           uv pip install --torch-backend cpu \
             --constraints "$RUNNER_TEMP/llm-constraints.txt" -e ".[llm]"
+          gpu_packages > "$RUNNER_TEMP/gpu-after.txt"
+          diff "$RUNNER_TEMP/gpu-before.txt" "$RUNNER_TEMP/gpu-after.txt"
       - name: Versions (CPU torch, transformers 5)
         run: |
           uv run --no-sync python - <<'EOF'
@@ -76,9 +84,6 @@ jobs:
           print("accelerate", accelerate.__version__)
           assert torch.version.cuda is None, "CUDA torch installed, expected CPU"
           EOF
-          if uv pip list | grep -Ei '^(nvidia|triton)'; then
-            echo "CUDA packages installed, expected a CPU-only torch"; exit 1
-          fi
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cache/huggingface
