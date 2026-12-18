@@ -1,5 +1,7 @@
 # 01 — Audit de modernisation : packaging, outillage, CI/CD
 
+> **État au 2026-12-18 : livré.** Le hotfix 1.0.3 (#40) et la migration décrite ici (§4, PR 1 à 11) sont sortis en 1.1.0 (#41 à #58), le job CI `docs` en 1.2.0 (#86). Ce document reste la trace de l'état de départ : les chemins, versions et commandes qu'il cite sont ceux de la 1.0.2. Le statut des points non vérifiés (§Sources) est dans la [synthèse](README.md) §5 ; la référence à jour est `CLAUDE.md`.
+
 > Date : 2026-12-17 · Branche auditée : `dev` (identique au contenu publié en 1.0.2 : `origin/main` = merge de `dev`, tag `1.0.2` = `9c02096`)
 > Périmètre : packaging, dépendances, outillage qualité, tests (forme), CI/CD, docs/RTD, démo.
 > L'audit du code lui-même (redondance, complexité) fait l'objet d'un document séparé.

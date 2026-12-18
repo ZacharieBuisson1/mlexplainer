@@ -87,4 +87,4 @@ To build this documentation locally:
 
 .. code-block:: bash
 
-   uv run --group docs sphinx-build -b html docs/source docs/_build/html
+   uv run --group docs sphinx-build -W --keep-going -b html docs/source docs/_build/html

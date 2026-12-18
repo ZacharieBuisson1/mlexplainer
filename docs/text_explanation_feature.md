@@ -2,7 +2,7 @@
 
 ## Overview
 
-MLExplainer now supports **automatic natural language generation** to explain model predictions. This feature transforms technical SHAP contributions into clear, readable explanations in French or English.
+MLExplainer supports **automatic natural language generation** to explain model predictions. This feature transforms technical SHAP contributions into clear, readable explanations in French or English.
 
 ## Two Modes Available
 
@@ -35,6 +35,8 @@ print(result['explanation_text'])
 ```
 
 `mode='template'` is the default of `predict_with_text_explanation()`.
+`RegressionMLPredictor` uses `RegressionTextExplainerTemplate` ("La prédiction est de
+182.4."); `mode='llm'` is not available for a regressor.
 
 **Contributions are raw SHAP values, never percentages.** Their sign gives the
 direction of the impact and their absolute value its relative weight. For boosting
@@ -100,18 +102,18 @@ The model's own Python code is never run unless you pass `trust_remote_code=True
 mlexplainer/
 ├── interpretation/
 │   ├── base.py                      # BaseTextExplainer, abstract base class
-│   ├── template.py                  # Template-based generation
+│   ├── template.py                  # Template-based generation (and its regression variant)
 │   ├── llm.py                       # LLM-based generation (experimental)
 │   └── _model_cache.py              # Bounded cache for LLM models
 └── predictors/
     └── _base.py                     # predict_with_text_explanation(), shared by
-                                     # BinaryMLPredictor and MulticlassMLPredictor
+                                     # the binary, multiclass and regression predictors
 ```
 
 ### Design Patterns
 
 - **Template Method Pattern**: `BaseTextExplainer` defines the explanation interface
-- **Singleton Pattern**: `LLMModelCache` ensures models are loaded only once
+- **Shared cache**: a module-level `LLMModelCache` (at most 2 models, thread-safe) loads each model once
 - **Mode switch**: `predict_with_text_explanation(mode=...)` picks the template or the LLM explainer
 
 ## LLM Configuration
@@ -134,7 +136,7 @@ from mlexplainer.interpretation import TextExplainerLLM
 custom_explainer = TextExplainerLLM(
     language='en',
     model_name='Qwen/Qwen2.5-1.5B-Instruct',
-    quantization=None,  # or '4bit', '8bit' (requires CUDA)
+    quantization=None,  # or '4bit', '8bit' (bitsandbytes: Linux only)
     temperature=0.5,    # 0.0 = deterministic, 1.0 = creative
     max_new_tokens=300
 )
@@ -230,7 +232,6 @@ result = predictor.predict_with_text_explanation(
 Potential improvements for future versions:
 - [ ] API-based LLM support (OpenAI GPT-4, Claude, Mistral API)
 - [ ] Customizable explanation templates
-- [ ] Support for regression tasks
 - [ ] Multi-language expansion (Spanish, German, etc.)
 - [ ] Explanation caching for repeated predictions
 

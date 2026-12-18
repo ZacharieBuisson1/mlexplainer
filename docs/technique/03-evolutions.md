@@ -1,5 +1,7 @@
 # 03 — Évolutions après la 1.1.0 : audit des anciens tickets et feuille de route
 
+> **État au 2026-12-18 : tout est livré.** 1.2.0, 2.0.0 (2026-12-17), 2.1.0, 2.2.0 et 2.2.1 (2026-12-18) ; l'epic #64 et les décisions #63 sont fermées. Le détail est au §0 ; les versions et leurs dates, dans la [synthèse](README.md) §0.
+
 > Date : 2026-12-17 · Base : `main` au commit `0fccaf6`, après la publication de la 1.0.3 et de la 1.1.0.
 > Nouveaux tickets issus de cet audit : #89 (dépréciations 1.2.0) et #90 (hygiène 1.2.0, reliquat de #58).
 
@@ -7,9 +9,9 @@ Ce document fait suite à la [synthèse](README.md) et aux audits [01](01-modern
 
 ---
 
-## 0. État à la 2.2.0
+## 0. État à la 2.2.1
 
-Les jalons 3 (1.2.0), 4 (2.0.0), 5 (2.1.0) et 6 (2.2.0) sont livrés. Les sections suivantes gardent le raisonnement d'origine ; les chemins de fichiers qu'elles citent sont ceux de la 1.x.
+Les jalons 3 (1.2.0), 4 (2.0.0), 5 (2.1.0) et 6 (2.2.0) sont livrés, suivis du correctif 2.2.1 (#110 : `None` dans une feature numérique d'une observation). Les sections suivantes gardent le raisonnement d'origine ; les chemins de fichiers qu'elles citent sont ceux de la 1.x.
 
 - **Livré en 2.0.0** : #59 (`correctness_features` en `DataFrame`, `q="auto"` par défaut), #60 (base commune `BaseMLExplainer`, `explain()` renvoie des `Figure`, `PlotStyle`), #61 (sortie des predictors avec `base_value` et `output_space`), #62 (noms `Multiclass*`, arguments mot-clé, retraits des alias et de `ShapWrapper`).
 - **Arborescence 2.0** : `compute_shap()` vit dans `core/shap.py` ; les bases dans `explainers/_base.py` et `predictors/_base.py` ; la validation dans `validation/consistency.py` et `validation/grouping.py` (ex `utils/quantiles.py`) ; `utils/` n'existe plus. La table « ancien chemin → nouveau chemin » est dans `docs/source/migration.rst`.
@@ -98,7 +100,7 @@ L'API proposée est `shap_drift(reference: ShapResult, current: ShapResult, *, n
 |---|---|---|
 | #12 Documentation Sphinx | `docs/source/` complet, avec un `automodule` par module public | Soldé |
 | #13 Déploiement Sphinx | `.readthedocs.yaml` en uv ; `https://mlexplainer.readthedocs.io/en/latest/` répond 200 | Soldé |
-| #13 (suite) Version `latest` de Read the Docs | `latest` suit la branche `dev`, supprimée : elle reste figée sur la 1.0.1 et `/en/latest/migration.html` renvoie une 404. Les liens destinés aux utilisateurs (README, `[project.urls]`, messages d'erreur) pointent désormais vers `/en/stable/` (dernier tag) | Cause à corriger par le mainteneur : passer la branche par défaut du projet RTD à `main` |
+| #13 (suite) Version `latest` de Read the Docs | `latest` suit la branche `dev`, supprimée : elle reste figée sur la 1.0.1 et `/en/latest/migration.html` renvoie une 404. Les liens destinés aux utilisateurs (README, `[project.urls]`, messages d'erreur) pointent désormais vers `/en/stable/` (dernier tag) | Cause à corriger par le mainteneur : passer la branche par défaut du projet RTD à `main`. **Fait** : l'API de Read the Docs donne `default_branch: main`, et `/en/latest/migration.html` répond 200 (vérifié le 2026-12-18) |
 | #15 Refactoring de l'analyse multilabel | Bugs corrigés en 1.1.0 (#47 classes alignées, #51 titre et importance) ; la duplication et le nom restent | Soldé pour 2025 ; la suite est dans #60 et #62 |
 | #21 Docstrings | Complètes, mais 19 avertissements docutils en local (18 relevés dans #85) | Repris par #86 |
 | #23 README | Réécrit pour la 1.1.0 (#85) : installation, extras, exemples explainer et predictor | Soldé, mais les exemples ne sont pas exécutés en CI (#90) |
@@ -215,7 +217,7 @@ graph LR
 
 ## 6. Points non vérifiés
 
-- Le déploiement Streamlit Community Cloud de la démo depuis `docs/demo/uv.lock` (point déjà ouvert dans la synthèse, §5).
-- Le nombre exact d'avertissements Sphinx sous Python 3.14 et Sphinx 9.2, la configuration de RTD : 19 en local sous Python 3.12 et Sphinx 9.1.
+- Le déploiement Streamlit Community Cloud de la démo depuis `docs/demo/uv.lock` (point déjà ouvert dans la synthèse, §5). **Toujours ouvert** : voir la [synthèse](README.md) §5.
+- ~~Le nombre exact d'avertissements Sphinx sous Python 3.14 et Sphinx 9.2, la configuration de RTD : 19 en local sous Python 3.12 et Sphinx 9.1.~~ Résolu par #86 (1.2.0) : zéro avertissement, garanti par le job CI `docs` (Python 3.14, `sphinx-build -W`) et par `fail_on_warning: true` dans `.readthedocs.yaml`.
 - ~~La détection empirique de `output_space` pour la régression (#16) sur les objectifs Tweedie et Gamma de chaque bibliothèque.~~ Vérifiée en 2.2.0 par `tests/test_regression.py` : Poisson, Tweedie et Gamma de XGBoost et LightGBM, Poisson et Tweedie de CatBoost donnent `log`.
-- Le coût de `TreeExplainer` sur un gros jeu de production pour #34 : l'échantillonnage reste à la charge de l'utilisateur, et la doc devra le dire.
+- ~~Le coût de `TreeExplainer` sur un gros jeu de production pour #34 : l'échantillonnage reste à la charge de l'utilisateur, et la doc devra le dire.~~ La doc le dit (#34) : `monitoring.rst` et le README conseillent d'échantillonner (`x_prod.sample(10_000, random_state=0)`).

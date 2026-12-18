@@ -132,15 +132,16 @@ Remember: Your role is to orchestrate, not implement. You ensure the right speci
 `mlexplainer` est une **bibliothèque publiée sur PyPI**, pas une application :
 interprétabilité de modèles tabulaires à base d'arbres (XGBoost, LightGBM, CatBoost,
 forêts et boosting scikit-learn) par les valeurs de Shapley (`shap.TreeExplainer`).
-Licence MIT, Python ≥ 3.12, version cible 2.2.1.
+Licence MIT, Python ≥ 3.12, dernière version publiée 2.2.1.
 
 Chaque choix se juge du point de vue de l'utilisateur qui fait `pip install mlexplainer`
 dans son propre environnement : ses versions de pandas et de shap, sans nos outils de
 dev, souvent dans un script ou un serveur et pas dans un notebook.
 
-- Audit 2026 et feuille de route : `docs/technique/` (synthèse `README.md`, puis
-  `01-modernisation.md`, `02-audit-code.md` et `03-evolutions.md`). Epic #64, décisions
-  d'architecture #63.
+- Audit 2026, terminé (1.0.3 à 2.2.1) : `docs/technique/` (synthèse `README.md`, avec
+  l'état final et les points encore ouverts, puis `01-modernisation.md`,
+  `02-audit-code.md` et `03-evolutions.md`, gardés comme trace). Epic #64 et décisions
+  d'architecture #63, fermées.
 - Doc utilisateur : `README.md` et `docs/source/` (Sphinx, publiée sur Read the Docs).
 
 ## Gestionnaire de paquets
@@ -219,7 +220,7 @@ uv sync --group docs       # + Sphinx
 - Seuil de couverture dans `ci.yml` (`--cov-fail-under`) : à relever, jamais à baisser.
 - Les exemples du README et de `docs/source/` doivent s'exécuter tels quels.
   `tests/test_docs_examples.py` les exécute à chaque run (README, `quick_start.rst`,
-  `explainers_examples.rst`, sous `Agg`, sans extras) : les blocs Python d'un fichier
+  `explainers_examples.rst`, `monitoring.rst`, sous `Agg`, sans extras) : les blocs Python d'un fichier
   tournent dans l'ordre, dans un espace de noms partagé. Un nouveau guide `.rst` avec
   du code s'ajoute à `DOCUMENTED_FILES` ; un bloc qui ne doit pas tourner porte
   `# doc: skip`.
